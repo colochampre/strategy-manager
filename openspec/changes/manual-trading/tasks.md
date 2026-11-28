@@ -35,7 +35,7 @@ The owner's words are quoted as written.
     - What fails without a log line: `AnnounceNeedsOwner` logs at INFO how many rows it routed to their users, by id, so a real orphan sent the wrong way still leaves a trace. A failed touched query fails the read, as any read today; it never falls back to "never touched".
     - Unchanged: the scan, the classification, the resolution, the key-delete guard (an open row still blocks deleting that key) and the user's own mark on an open position.
     - Privacy: the Notice shows a user their own position, which the panel already shows them. No new sharing, so no privacy version bump.
-    - Risk: items 4 and 6 (an operator alert silenced by mistake would hide a real orphan); an independent verifier after the gates.
+    - Risk: items 2 and 6 (the operator alert is a guard, and one silenced by mistake would hide a real orphan with no failing test); an independent verifier after the gates.
 - [ ] MT.3 (S4) The automatic booking of a shared close. Contract first.
 
 ## Log
