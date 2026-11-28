@@ -54,7 +54,7 @@ The owner's words are quoted as written.
       - Both services restarted, `strategy-api` and `strategy-worker` `active`.
       - The bundle (pps.6), built from a clean worktree of `origin/main` at `651c0336dd6f`: 29 entries, SHA-256 `26faf92d9a7f2dc2a6868aacb8f83e5afb01aab8c6f829f8aa1eacbf53d11a5b`. The VPS answered the checksum `OK`, `readable`, `bundle 651c0336dd6f`, `panel: 200 text/html`.
       - `401` without identity on `/api/notifications` and on `/api/reconciliation/discrepancies`, and 0 ERROR, CRITICAL or Traceback lines since the restart.
-- [ ] MT.3 (S4) The automatic booking of a shared close. Contract first.
+- [x] MT.3 (S4) The automatic booking of a shared close. Contract first.
   - Mapped 2026-11-28 by a read-only Sonnet explorer. What it found:
     - The scan already classifies a flat venue under several allocations as `ATTRIBUTABLE_FULL_CLOSE`; the row carries the allocations' ids and their TOTAL net, not each one's.
     - "Several allocations" is refused in four layers that change together: `prepare_booking.py` (`SEVERAL_ALLOCATIONS`), the CHECK `ck_booking_proposals_single_allocation` (migration 0023), `approve_booking.py`'s freshness test (`open_allocation_ids == (proposal.allocation_id,)`), and `attention.py`'s NEEDS_OWNER reason.
@@ -75,6 +75,22 @@ The owner's words are quoted as written.
     - **What fails without a log line:** each shared booking logs at INFO the discrepancy, the allocations and their quantities (no price, no fee, no e-mail); each new refusal is logged as today's refusals are, and reaches the operator through `announce_needs_owner`.
     - Unchanged: the single-allocation path, the scan, the USD rate read at approval, no safety event, no LEAVING subscription ended (as today for any venue booking).
     - Risk: items 1 (a migration and ledger rows), 4 (concurrent approval and closes), and 6; an independent verifier after the gates.
+  - **Built** (`20dd1712`), by a Sonnet writer cut off by the usage limit near the end; its report, with the RED evidence, was lost. The parent found the tree complete (focused tests, `ruff` and `mypy` green), updated `openspec/specs/venue-close-booking/spec.md`, and committed. The verifier then proved the new tests non-vacuous by mutation.
+    - `domain/close_split.py`: the exact split; `application/shared_close.py:shares_problem`, asserted where a proposal is written and again at approval; `application/read_allocation_nets.py`, the per-allocation nets through the scan's `ledger_by_market` (made public, unchanged).
+    - Migration `0049_shared_close_bookings`: `booking_proposal_shares`, `ck_booking_proposals_allocation_observed` in place of the single-allocation CHECK, and `ux_ledger_exchange_fill` widened to the allocation; downgrades refused while a shared proposal or a fill under two allocations exists.
+    - **Deviation from the contract, recorded:** opposite sides do not reach the owner at confirmation as `SEVERAL_ALLOCATIONS` did. The scan's row carries only the total net, so the sweep refuses with `OPPOSITE_SIDES`, and the owner is told as NOT_BOOKED after the 300 s grace (plus up to one 60 s sweep), with the Telegram ERROR and the reminder naming `OPPOSITE_SIDES`. After a restart the first sweep refuses it again before announcing. The panel shows the generic NOT_BOOKED; the `SEVERAL_ALLOCATIONS` copy stays for old clients and is no longer shown.
+    - `f99b4a4a`: the strategy-history guard counts `fk_booking_proposal_shares_strategy` under `ledger_entries` (a share names an allocation whose ledger rows of the same strategy already block its deletion). Its three guard tests failed first on assertions.
+  - **Gates:** backend `ruff` 0, `mypy src` 0 (430 files), `pytest` exit 0. No frontend file changed.
+  - **Independent verifier:** every contract bullet and S4 PASS, no blockers.
+    - Its own probe of the split: about 12,000 random cases (2-7 allocations, 1-17 fills, 1e-18 up to 1e25 units, longs and shorts, shuffled), both sums exact every time; about 6% refused as `SPLIT_REFUSED`, all with nets and fills under about 1e3 units of 1e-18, never a wrong split.
+    - The baseline's reconciliation and strategies tests on the new code: 9 failures, all the requested change.
+    - No writer of `ledger_entries` other than the shared close can record one fill under two allocations: settle and the stop watcher record only their own order's fills under their own allocation.
+    - Mutations killed: the split's checks, one savepoint per attempt, freshness per allocation, in-flight on the second strategy, a newly opened allocation, the INFO quantities, the `#n` numbering, the history mapping.
+    - Advisories:
+      - A1, a fired stop over two allocations booked as a manual close: checked by the parent, and prevented. The scan does not confirm a flat market while a stop for it RESTS (subscriber-safety SS.7), and a stop the watcher refuses stays RESTING, so the shared close never books it; the watcher's ERROR tells the operator.
+      - A3, the approval-time re-check of the stored shares had no test: committed by the parent (`test_stored_shares_that_no_longer_add_up_make_the_proposal_stale`), proven by mutation.
+      - A4: the explicit downgrade refusals duplicate the restored constraints; the tests' `match=` cannot tell which fired. Left as is.
+      - A5: approval takes key-share locks on several reservations in id order; no path locks them in another order.
 
 ## Log
 
