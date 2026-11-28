@@ -21,7 +21,7 @@ The owner's words are quoted as written.
 - [x] MT.0 (S1) The guide's prototype: ex17 in `openspec/changes/panel-redesign/visual/project/Redesign.html`, beside the panel's other screens. Route: inline, by the parent. Rendered with headless Edge before the owner sees it.
   - Drafted 2026-11-28: a Guide entry in the sidebar; a Reminders card (the TradingView alert expiry dates an author enters, with a notice 7 days before and on the day); the recommendations by topic, foldable, each naming the exchanges it applies to. Rendered with headless Edge at 1400 and 1600 px. Approved with the Reminders (L4).
 - [ ] MT.1 (S1) The guide in the panel, as the approved ex17. Waits on MT.0's approval.
-- [ ] MT.2 (S2, S3) The alert routing. Contract first, from a mapping of `reconciliation/` and `notifications/`.
+- [x] MT.2 (S2, S3) The alert routing. Contract first, from a mapping of `reconciliation/` and `notifications/`.
   - Mapped 2026-11-28 by a read-only Sonnet explorer. What it found:
     - `attention.py:sort_confirmed` has two callers: `AnnounceNeedsOwner` (the Telegram ERROR and the daily reminder) and `ReadConfirmed` (`GET /reconciliation/confirmed`, which feeds the nav badge, the Discrepancies page and the admin's Notifications feed).
     - `GET /reconciliation/discrepancies` (the raw list) and the key-delete exposure guard read the rows without it.
@@ -36,6 +36,18 @@ The owner's words are quoted as written.
     - Unchanged: the scan, the classification, the resolution, the key-delete guard (an open row still blocks deleting that key) and the user's own mark on an open position.
     - Privacy: the Notice shows a user their own position, which the panel already shows them. No new sharing, so no privacy version bump.
     - Risk: items 2 and 6 (the operator alert is a guard, and one silenced by mistake would hide a real orphan with no failing test); an independent verifier after the gates.
+  - **Built** (`ff3758ba`), by a Sonnet writer, RED first on assertions; the tests that passed at once were proven by mutation (the rehearsal filter, the user, pool and market match, the dry-run guard, the user filter, "all touched" and "none touched"):
+    - `SqlAlchemyTouchedMarkets`: one `UNION` over `execution_attempts` and live `ledger_entries`, matched through `market_spellings`, no lock; tested on real PostgreSQL with a different spelling on each side.
+    - `AttentionGroup.USER_ONLY` (`is_user_only`), skipped by `AnnounceNeedsOwner`, `ReadConfirmed` and `GET /reconciliation/discrepancies` (filtered before the limit; resolved history stays).
+    - The Notice: `SqlAlchemyManualPositionSource`, event `MANUAL_POSITION`, the same dry-run rule as the admin's discrepancy source (nothing under the brake). The admin gets it as a user, and no DISCREPANCY item for the same row.
+    - The confirmed route's statement count went from 5 to 6: the touched question, asked once whatever the number of rows.
+    - The writer wrote parts of two test files with shell scripts, against the rule; the verifier read them and found them clean.
+  - **Gates:** backend `ruff` 0, `mypy src` 0 (427 files), `pytest` exit 0; frontend `npm run lint` 0, `vitest` 185 files and 4371 tests.
+  - **Independent verifier:** S2 and S3 PASS, every contract bullet PASS, no blockers. A differential of `sort_confirmed` over 192 combinations: with touched rows the output equals the baseline's; untouched, only the 12 CONFIRMED, unresolved NO_MATCHING_ALLOCATION cases change. The baseline's router tests run on the new code fail only on the 4 untouched rows they seed. Advisories:
+    - Committed as regression tests by the parent: one INFO line per run (the test's name promised it, its body did not check it), and a manual row that becomes touched is announced on the next run. Both proven by mutation.
+    - "Touched" only grows. Hard-deleting attempts or ledger rows (the PNUT precedent) would make a market untouched again and silence it.
+    - The INFO line repeats at every booking-prepare run while a manual position stays open.
+    - `status=resolved` on `/discrepancies` still asks the touched question: one statement, harmless.
 - [ ] MT.3 (S4) The automatic booking of a shared close. Contract first.
 
 ## Log
