@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from strategy_manager.identity.infrastructure.dependencies import UNAUTHORIZED_DETAIL
 from strategy_manager.main import create_app
 from strategy_manager.reconciliation.application.auto_book_pending import AUTO_BOOKING_ACTOR
+from strategy_manager.reconciliation.application.market_key import market_key
 from strategy_manager.reconciliation.application.ports import (
     NewBookingProposal,
     ProposedFillSnapshot,
@@ -49,6 +50,7 @@ from tests.reconciliation.infrastructure.conftest import (
     seed_signal,
     seed_strategy,
 )
+from tests.reconciliation.infrastructure.touch_support import seed_attempt
 
 pytestmark = pytest.mark.integration
 
@@ -164,7 +166,15 @@ async def _discrepancy(
     venue_net_base: Decimal = Decimal("0"),
     ledger_net_base: Decimal = Decimal("0.5"),
     user_id: UUID = OWNER_ID,
+    touched: bool = True,
 ) -> UUID:
+    """One CONFIRMED, open discrepancy. A ``NO_MATCHING_ALLOCATION`` is, unless
+    ``touched`` says otherwise, on a market the system touched for its user (an
+    execution attempt of theirs on it), which is what routes it to the operator;
+    ``touched=False`` is a position its user opened by hand (manual-trading MT.2)."""
+    if touched and kind is DiscrepancyKind.NO_MATCHING_ALLOCATION:
+        # The signal's spelling, a different one from the discrepancy's own.
+        await seed_attempt(factory, user_id, market=POOL, symbol=f"{market_key(symbol)}.P")
     async with factory() as session:
         await SqlAlchemyDiscrepancyRepository(session).upsert_open(
             user_id,
@@ -516,6 +526,14 @@ async def test_the_statement_count_is_the_same_for_one_and_for_twenty_open_discr
         allocation_id=allocation_id,
         symbol="HHH0USDT",
     )
+    # One open orphan from the start, so the touched-markets question (MT.2) is
+    # asked in both reads: it is one statement for the whole set, not one per row.
+    await _discrepancy(
+        pg_session_factory,
+        symbol="HHHAUSDT",
+        kind=DiscrepancyKind.NO_MATCHING_ALLOCATION,
+        allocations=[],
+    )
     one, body_one = await _count_statements(client, pg_engine)
 
     for i in range(1, 20):
@@ -528,10 +546,11 @@ async def test_the_statement_count_is_the_same_for_one_and_for_twenty_open_discr
     twenty, body_twenty = await _count_statements(client, pg_engine)
 
     assert len(body_one["booked"]) == 1
-    assert len(body_twenty["needs_owner"]) == 19
-    # The fourth is the users' e-mails (B.8), one query for every item, and the
-    # fifth whether a live user is scanned (E.6).
-    assert one == twenty == 5
+    assert len(body_twenty["needs_owner"]) == 20
+    # The fourth is whether the system touched the open orphans' markets (MT.2),
+    # the fifth the users' e-mails (B.8), one query for every item, and the
+    # sixth whether a live user is scanned (E.6).
+    assert one == twenty == 6
 
 
 @pytest.mark.usefixtures("nobody_is_live")
@@ -632,6 +651,48 @@ async def test_each_confirmed_discrepancy_names_the_e_mail_of_its_user(
         item["discrepancy_id"]: item.get("user_email") for item in response.json()["needs_owner"]
     }
     assert emails == {str(mine): OWNER_EMAIL, str(theirs): other_email}
+
+
+async def test_a_position_the_system_never_touched_is_in_none_of_the_confirmed_lists(
+    client: AsyncClient, pg_session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    """MT.2: the nav badge, the Discrepancies page and the admin's feed read this
+    route. An orphan on a market the system never touched for its user is theirs
+    alone; the same orphan after an execution attempt of theirs on it is not."""
+    await _discrepancy(
+        pg_session_factory,
+        symbol="MANUALUSDT",
+        kind=DiscrepancyKind.NO_MATCHING_ALLOCATION,
+        touched=False,
+    )
+    ours = await _discrepancy(
+        pg_session_factory, symbol="OURSUSDT", kind=DiscrepancyKind.NO_MATCHING_ALLOCATION
+    )
+
+    body = (await client.get("/reconciliation/confirmed", headers=ADMIN_HEADERS)).json()
+
+    assert [item["discrepancy_id"] for item in body["needs_owner"]] == [str(ours)]
+    assert body["needs_owner_count"] == 1
+    assert body["being_booked"] == []
+
+
+async def test_another_users_attempt_does_not_touch_this_users_market(
+    client: AsyncClient, pg_session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    async with pg_session_factory() as session:
+        other = await seed_other_user(session)
+        await session.commit()
+    await seed_attempt(pg_session_factory, other, market=POOL, symbol="MANUALUSDT.P")
+    await _discrepancy(
+        pg_session_factory,
+        symbol="MANUALUSDT",
+        kind=DiscrepancyKind.NO_MATCHING_ALLOCATION,
+        touched=False,
+    )
+
+    body = (await client.get("/reconciliation/confirmed", headers=ADMIN_HEADERS)).json()
+
+    assert body["needs_owner"] == []
 
 
 async def test_the_discrepancies_route_answers_as_before(

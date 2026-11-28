@@ -629,6 +629,21 @@ class SystemOrderIdsPort(Protocol):
         ...
 
 
+class TouchedMarketsPort(Protocol):
+    """Which of the given discrepancies sit on a market this system has touched
+    for the row's own user (manual-trading S3): the user has, on the row's
+    ``(exchange, venue, settlement_currency)`` and market, ANY execution attempt
+    (whatever its status) or any LIVE ledger fill, ever. A rehearsal fill does
+    not count.
+
+    One question for the whole set, never one per row. The answer holds the ids
+    of the touched rows only. A failed read raises; the caller never reads a
+    failure as "never touched", because that would send a real orphan to nobody.
+    No lock is taken: the answer only ever moves from untouched to touched."""
+
+    async def touched(self, rows: Sequence[DiscrepancyRecord]) -> frozenset[UUID]: ...
+
+
 class ApprovedObservationsPort(Protocol):
     """The observations frozen by every APPROVED proposal of each discrepancy
     in ``discrepancy_ids`` (design § D rule 2: an APPROVED proposal that froze

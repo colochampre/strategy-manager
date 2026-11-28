@@ -15,6 +15,7 @@ answers the venue's market key, ``STXUSDT``.
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -26,7 +27,14 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from strategy_manager.allocation.domain.pool_key import PoolKey
 from strategy_manager.execution.domain.fill import REHEARSAL_FILL_ID_PREFIX
 from strategy_manager.main import create_app
-from strategy_manager.reconciliation.domain.discrepancy import DiscrepancyKind
+from strategy_manager.reconciliation.domain.discrepancy import (
+    DiscrepancyKind,
+    DiscrepancyStatus,
+    Observation,
+)
+from strategy_manager.reconciliation.infrastructure.repository import (
+    SqlAlchemyDiscrepancyRepository,
+)
 from strategy_manager.safety.infrastructure.models import SafetyEventRow
 from strategy_manager.shared import db as shared_db
 from strategy_manager.shared.config import get_settings
@@ -613,6 +621,160 @@ async def test_no_discrepancy_item_while_dry_run_is_on(
     await _discrepancy(
         pg_session_factory, symbol="AAAUSDT", kind=DiscrepancyKind.NO_MATCHING_ALLOCATION
     )
+
+    async with _api(pg_session_factory, dry_run=True) as client:
+        body = await _get(client)
+
+    assert body == {"items": [], "next_cursor": None}
+
+
+# --- MANUAL_POSITION ---------------------------------------------------------------------
+# A position the system never touched for its user (manual-trading MT.2): the user's own
+# quiet notice, and no operator's discrepancy.
+
+
+BYBIT_MARKET = ("bybit", "usdt-m", "USDT")
+
+
+async def _resolve(factory: async_sessionmaker[AsyncSession], discrepancy_id: UUID) -> None:
+    async with factory() as session:
+        await session.execute(
+            text("UPDATE reconciliation_discrepancies SET resolved_at = now() WHERE id = :id"),
+            {"id": discrepancy_id},
+        )
+        await session.commit()
+
+
+async def _manual(
+    factory: async_sessionmaker[AsyncSession],
+    symbol: str = "AAAUSDT",
+    *,
+    user_id: UUID = OWNER_ID,
+) -> UUID:
+    async with factory() as session:
+        await ensure_pool(session, BYBIT_MARKET, user_id=user_id)
+        await session.commit()
+    return await _discrepancy(
+        factory,
+        symbol=symbol,
+        kind=DiscrepancyKind.NO_MATCHING_ALLOCATION,
+        touched=False,
+        user_id=user_id,
+    )
+
+
+async def test_the_owner_of_an_untouched_orphan_gets_one_quiet_manual_position_notice(
+    client: AsyncClient, pg_session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    manual = await _manual(pg_session_factory, "AAAUSDT")
+
+    body = await _get(client, headers=OTHER_HEADERS)
+
+    (item,) = body["items"]
+    assert set(item) == ITEM_KEYS
+    assert item["id"] == f"manual:{manual}"
+    assert (item["kind"], item["event"]) == ("NOTICE", "MANUAL_POSITION")
+    assert (item["exchange"], item["venue"], item["currency"]) == ("bybit", "usdt-m", "USDT")
+    assert item["pair"] == "AAAUSDT"
+    assert item["reason"] is None
+    assert (item["strategy_id"], item["strategy_name"], item["rehearsal"]) == (None, None, False)
+    assert item["side"] is None and item["leverage"] is None and item["pnl"] is None
+    assert item["detail"] == {}
+    occurred = datetime.fromisoformat(item["occurred_at"])
+    assert timedelta(minutes=30) < datetime.now(UTC) - occurred < timedelta(hours=2)
+
+
+async def test_an_admin_who_trades_by_hand_gets_it_as_a_user_and_no_discrepancy_item(
+    client: AsyncClient, pg_session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    manual = await _manual(pg_session_factory)
+
+    everything = await _get(client)
+    only_discrepancies = await _get(client, kind="DISCREPANCY")
+
+    assert _ids(everything) == [f"manual:{manual}"]
+    assert only_discrepancies == {"items": [], "next_cursor": None}
+
+
+async def test_the_notice_is_listed_under_notice_and_counted_as_one_in_unseen(
+    client: AsyncClient, pg_session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    manual = await _manual(pg_session_factory)
+
+    assert _ids(await _get(client, kind="NOTICE")) == [f"manual:{manual}"]
+    assert await _unseen(client, _at(0)) == ["NOTICE"]
+    assert await _unseen(client, datetime.now(UTC)) == []
+
+
+async def test_another_users_untouched_orphan_is_not_in_my_feed(
+    client: AsyncClient, pg_session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    async with pg_session_factory() as session:
+        other = await seed_other_user(session)
+        await session.commit()
+    await _manual(pg_session_factory, user_id=other)
+
+    assert await _get(client) == {"items": [], "next_cursor": None}
+    assert await _unseen(client, _at(0)) == []
+
+
+async def test_the_notice_disappears_when_the_orphan_resolves(
+    client: AsyncClient, pg_session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    manual = await _manual(pg_session_factory)
+    assert _ids(await _get(client)) == [f"manual:{manual}"]
+
+    await _resolve(pg_session_factory, manual)
+
+    assert await _get(client) == {"items": [], "next_cursor": None}
+
+
+async def test_an_orphan_the_system_touched_is_a_discrepancy_for_the_admin_not_a_notice(
+    client: AsyncClient, pg_session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    ours = await _discrepancy(
+        pg_session_factory, symbol="AAAUSDT", kind=DiscrepancyKind.NO_MATCHING_ALLOCATION
+    )
+
+    assert _ids(await _get(client)) == [f"discrepancy:{ours}"]
+    assert await _get(client, headers=OTHER_HEADERS) == {"items": [], "next_cursor": None}
+
+
+async def test_only_an_orphan_gets_the_manual_notice(
+    client: AsyncClient, pg_session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    ambiguous = await _discrepancy(
+        pg_session_factory, symbol="AAAUSDT", kind=DiscrepancyKind.AMBIGUOUS_PARTIAL_REDUCE
+    )
+
+    assert _ids(await _get(client, headers=OTHER_HEADERS)) == []
+    assert _ids(await _get(client)) == [f"discrepancy:{ambiguous}"]
+
+
+async def test_an_orphan_still_only_observed_is_no_notice_yet(
+    client: AsyncClient, pg_session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    async with pg_session_factory() as session:
+        await SqlAlchemyDiscrepancyRepository(session).upsert_open(
+            OWNER_ID,
+            ("bybit", "usdt-m", "USDT"),
+            "AAAUSDT",
+            Observation(DiscrepancyKind.NO_MATCHING_ALLOCATION, Decimal("1"), Decimal("0")),
+            [],
+            consecutive_scans=1,
+            status=DiscrepancyStatus.OBSERVED,
+            scan_id=uuid4(),
+            at=datetime.now(UTC),
+        )
+        await session.commit()
+
+    assert await _get(client) == {"items": [], "next_cursor": None}
+
+
+async def test_dry_run_treats_the_manual_notice_as_it_treats_the_discrepancy_item(
+    pg_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    await _manual(pg_session_factory)
 
     async with _api(pg_session_factory, dry_run=True) as client:
         body = await _get(client)

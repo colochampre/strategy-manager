@@ -76,6 +76,9 @@ from strategy_manager.reconciliation.infrastructure.repository import (
 from strategy_manager.reconciliation.infrastructure.system_order_ids_adapter import (
     SystemOrderIdsAdapter,
 )
+from strategy_manager.reconciliation.infrastructure.touched_markets import (
+    SqlAlchemyTouchedMarkets,
+)
 from strategy_manager.shared.application.job import ClaimedJob, Job, JobKind
 from strategy_manager.shared.config import get_settings
 from tests.ledger.infrastructure.conftest import (
@@ -333,6 +336,7 @@ def build_handler(
             clock=FrozenClock(at),
             grace_seconds=GRACE_SECONDS,
             reminder_seconds=REMINDER_SECONDS,
+            touched=SqlAlchemyTouchedMarkets(session),
         ),
         queue=queue,
         clock=FrozenClock(at),

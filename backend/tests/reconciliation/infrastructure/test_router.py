@@ -59,6 +59,7 @@ from tests.reconciliation.infrastructure.conftest import (
     seed_signal,
     seed_strategy,
 )
+from tests.reconciliation.infrastructure.touch_support import seed_attempt
 
 pytestmark = pytest.mark.integration
 
@@ -238,6 +239,80 @@ async def test_each_row_carries_the_e_mail_of_the_user_it_belongs_to(
     assert response.status_code == 200
     emails = sorted(row["user_email"] for row in response.json())
     assert emails == sorted([OWNER_EMAIL, other_email])
+
+
+_NO_MATCH = Observation(DiscrepancyKind.NO_MATCHING_ALLOCATION, Decimal("1"), Decimal("0"))
+_MARKET = ("bybit", "usdt-m", "USDT")
+
+
+async def _symbols(client: AsyncClient, **params: str) -> set[str]:
+    response = await client.get(
+        "/reconciliation/discrepancies", headers=ADMIN_HEADERS, params=params
+    )
+    assert response.status_code == 200
+    return {row["symbol"] for row in response.json()}
+
+
+async def test_an_untouched_confirmed_orphan_is_not_in_the_admin_list(
+    pg_session_factory: async_sessionmaker[AsyncSession],
+    authenticated_client: AsyncClient,
+) -> None:
+    """MT.2: a position its user opened by hand reaches no operator surface,
+    the raw list included. A touched one, and every other kind, stays."""
+    await _seed(
+        pg_session_factory, pool=_MARKET, symbol="MANUALUSDT",
+        status=DiscrepancyStatus.CONFIRMED, observation=_NO_MATCH,
+    )  # fmt: skip
+    await _seed(
+        pg_session_factory, pool=_MARKET, symbol="OURSUSDT",
+        status=DiscrepancyStatus.CONFIRMED, observation=_NO_MATCH,
+    )  # fmt: skip
+    await seed_attempt(pg_session_factory, OWNER_ID, market=_MARKET, symbol="OURSUSDT.P")
+    await _seed(pg_session_factory, pool=_MARKET, symbol="BOOKABLEUSDT",
+        status=DiscrepancyStatus.CONFIRMED)  # fmt: skip
+
+    assert await _symbols(authenticated_client) == {"OURSUSDT", "BOOKABLEUSDT"}
+
+
+async def test_an_untouched_orphan_still_observed_is_listed_as_before(
+    pg_session_factory: async_sessionmaker[AsyncSession],
+    authenticated_client: AsyncClient,
+) -> None:
+    await _seed(
+        pg_session_factory, pool=_MARKET, symbol="SEENUSDT",
+        status=DiscrepancyStatus.OBSERVED, observation=_NO_MATCH,
+    )  # fmt: skip
+
+    assert await _symbols(authenticated_client) == {"SEENUSDT"}
+
+
+async def test_a_resolved_untouched_orphan_is_still_in_the_resolved_history(
+    pg_session_factory: async_sessionmaker[AsyncSession],
+    authenticated_client: AsyncClient,
+) -> None:
+    await _seed(
+        pg_session_factory, pool=_MARKET, symbol="GONEUSDT",
+        status=DiscrepancyStatus.CONFIRMED, observation=_NO_MATCH, resolve=True,
+    )  # fmt: skip
+
+    assert await _symbols(authenticated_client, status="resolved") == {"GONEUSDT"}
+    assert await _symbols(authenticated_client, status="all") == {"GONEUSDT"}
+
+
+async def test_an_untouched_orphan_of_another_user_is_not_made_touched_by_ours(
+    pg_session_factory: async_sessionmaker[AsyncSession],
+    authenticated_client: AsyncClient,
+) -> None:
+    async with pg_session_factory() as session:
+        other = await seed_other_user(session)
+        await session.commit()
+    await _seed(
+        pg_session_factory, pool=_MARKET, symbol="SHAREDUSDT",
+        status=DiscrepancyStatus.CONFIRMED, observation=_NO_MATCH, user_id=other,
+    )  # fmt: skip
+    await seed_attempt(pg_session_factory, OWNER_ID, market=_MARKET, symbol="SHAREDUSDT.P")
+
+    assert await _symbols(authenticated_client) == set()
 
 
 async def test_there_is_at_least_one_route_to_protect() -> None:

@@ -12,6 +12,8 @@ builds it. None of them writes, signs or calls an exchange.
 * ``SqlAlchemyNoticeSource``: the user's rejected deliveries and their strategy.
   ``outcome_detail`` is never selected.
 * ``SqlAlchemyLoweredSeatSource``: the user's own seats an author's wider stop lowered.
+* ``SqlAlchemyManualPositionSource``: the user's own open orphans on a market the system
+  never touched for them (manual-trading MT.2).
 * ``ReconciliationDiscrepancySource``: ``ReadConfirmed``, assembled exactly as
   ``GET /reconciliation/confirmed`` assembles it.
 """
@@ -33,6 +35,7 @@ from strategy_manager.notifications.application.ports import (
     DiscrepancyFacts,
     DiscrepancyReading,
     LoweredSeatFacts,
+    ManualPositionFacts,
     NoticeFacts,
     OperationFacts,
     RefusalFacts,
@@ -50,7 +53,9 @@ from strategy_manager.performance.infrastructure.my_trades_source import SqlAlch
 from strategy_manager.performance.infrastructure.open_position_facts_source import (
     SqlAlchemyOpenPositionFactsSource,
 )
+from strategy_manager.reconciliation.application.confirmed_row import user_only_ids
 from strategy_manager.reconciliation.application.read_confirmed import ReadConfirmed
+from strategy_manager.reconciliation.domain.discrepancy import DiscrepancyStatus
 from strategy_manager.reconciliation.infrastructure.booking_proposal_repository import (
     SqlAlchemyBookingProposalRepository,
 )
@@ -62,6 +67,9 @@ from strategy_manager.reconciliation.infrastructure.repository import (
 )
 from strategy_manager.reconciliation.infrastructure.strategy_name_adapter import (
     StrategyNameAdapter,
+)
+from strategy_manager.reconciliation.infrastructure.touched_markets import (
+    SqlAlchemyTouchedMarkets,
 )
 from strategy_manager.safety.infrastructure.repository import SqlAlchemySafetyEventReader
 from strategy_manager.shared.config import Settings
@@ -250,6 +258,7 @@ class ReconciliationDiscrepancySource:
             clock=SystemClock(),
             grace_seconds=self._settings.reconciliation_auto_booking_grace_seconds,
             dry_run=dry_run,
+            touched=SqlAlchemyTouchedMarkets(self._session),
         ).read()
         return DiscrepancyReading(
             dry_run=reading.dry_run,
@@ -266,6 +275,41 @@ class ReconciliationDiscrepancySource:
                 for d in reading.needs_owner
             ),
         )
+
+
+class SqlAlchemyManualPositionSource:
+    """Implements ``ManualPositionSourcePort``: the user's own open, CONFIRMED
+    ``NO_MATCHING_ALLOCATION`` rows on a market the system never touched for them
+    (``user_only_ids``, the rule the operator surfaces leave them out by). The
+    ``user_id`` filter is the only way in. Under ``dry_run``, as the discrepancy
+    source reads it, there is nothing: the rows are stale then, not compared."""
+
+    def __init__(self, session: AsyncSession, settings: Settings) -> None:
+        self._session = session
+        self._settings = settings
+
+    async def manual_positions(self, user_id: UUID) -> Sequence[ManualPositionFacts]:
+        dry_run = self._settings.dry_run or not await SqlAlchemyReconciledUsers(
+            self._session
+        ).anyone()
+        if dry_run:
+            return []
+        rows = await SqlAlchemyDiscrepancyRepository(self._session).list_discrepancies(
+            status=DiscrepancyStatus.CONFIRMED, open_only=True, user_id=user_id
+        )
+        user_only = await user_only_ids(SqlAlchemyTouchedMarkets(self._session), rows)
+        return [
+            ManualPositionFacts(
+                discrepancy_id=row.id,
+                exchange=row.exchange,
+                venue=row.venue,
+                currency=row.settlement_currency,
+                symbol=row.symbol,
+                occurred_at=row.confirmed_at or row.last_observed_at,
+            )
+            for row in rows
+            if row.id in user_only
+        ]
 
 
 class SqlAlchemyLoweredSeatSource:

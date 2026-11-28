@@ -231,6 +231,9 @@ from strategy_manager.reconciliation.infrastructure.router import (
 from strategy_manager.reconciliation.infrastructure.system_order_ids_adapter import (
     SystemOrderIdsAdapter,
 )
+from strategy_manager.reconciliation.infrastructure.touched_markets import (
+    SqlAlchemyTouchedMarkets,
+)
 from strategy_manager.reconciliation.infrastructure.user_venue_fill_readers import (
     UserVenueFillReaders,
 )
@@ -2391,6 +2394,7 @@ def build_worker_runner(
                         clock=SystemClock(),
                         grace_seconds=settings.reconciliation_auto_booking_grace_seconds,
                         reminder_seconds=settings.reconciliation_needs_owner_reminder_seconds,
+                        touched=SqlAlchemyTouchedMarkets(session),
                     ),
                     queue=_job_queue(session, settings),
                     clock=SystemClock(),

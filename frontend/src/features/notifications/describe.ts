@@ -153,6 +153,19 @@ export function describeItem(item: NotificationItem, t: TFunction, i18n: I18nIns
     };
   }
 
+  // A position the user opened by hand on a market the system never touched for them (manual-trading MT.2): it
+  // tells them nothing needs doing, so it has no link, and it wears the person icon the manual close wears.
+  if (item.event === "MANUAL_POSITION") {
+    return {
+      ...base,
+      icon: User,
+      iconTone: "text-ink-3",
+      titleKey: "MANUAL_POSITION",
+      titleValues: { pair },
+      sentence: [{ key: "MANUAL_POSITION", values: { exchange, pair } }],
+    };
+  }
+
   if (item.event === "DISCREPANCY") {
     const known = item.reason === "NO_MATCHING_ALLOCATION";
     return {

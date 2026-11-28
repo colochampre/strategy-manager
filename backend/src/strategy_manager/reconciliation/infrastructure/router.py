@@ -50,6 +50,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from strategy_manager.identity.infrastructure.dependencies import require_admin
 from strategy_manager.identity.infrastructure.models import UserRow
+from strategy_manager.reconciliation.application.confirmed_row import user_only_ids
 from strategy_manager.reconciliation.application.market_key import market_key
 from strategy_manager.reconciliation.application.ports import DiscrepancyRecord
 from strategy_manager.reconciliation.application.read_confirmed import (
@@ -72,6 +73,9 @@ from strategy_manager.reconciliation.infrastructure.repository import (
 )
 from strategy_manager.reconciliation.infrastructure.strategy_name_adapter import (
     StrategyNameAdapter,
+)
+from strategy_manager.reconciliation.infrastructure.touched_markets import (
+    SqlAlchemyTouchedMarkets,
 )
 from strategy_manager.shared.config import Settings, get_settings
 from strategy_manager.shared.db import get_session
@@ -162,6 +166,12 @@ async def list_discrepancies(
     # read. ``resolved`` has no port-level mirror (see module docstring), so
     # it is filtered below, on the already-small result set.
     records = await repository.list_discrepancies(open_only=resolution == "open")
+
+    # MT.2: a position its user opened by hand (an open CONFIRMED orphan on a
+    # market the system never touched for them) reaches no operator surface, this
+    # list included. Resolved rows are history and stay.
+    user_only = await user_only_ids(SqlAlchemyTouchedMarkets(session), records)
+    records = [record for record in records if record.id not in user_only]
 
     if resolution == "resolved":
         records = [record for record in records if record.resolved_at is not None]
@@ -299,6 +309,7 @@ async def read_confirmed(
         clock=SystemClock(),
         grace_seconds=settings.reconciliation_auto_booking_grace_seconds,
         dry_run=dry_run,
+        touched=SqlAlchemyTouchedMarkets(session),
     ).read()
     emails = await _user_emails(
         session, {i.user_id for i in (*reading.needs_owner, *reading.being_booked)}

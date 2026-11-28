@@ -81,6 +81,7 @@
       "CLOSED_STRATEGY_STOPPED_CLOSED": "Close in {{strategy}}, which stopped",
       "OPENING_REFUSED": "Opening refused in {{strategy}}",
       "LEVERAGE_LOWERED": "Leverage lowered in {{strategy}}",
+      "MANUAL_POSITION": "Position outside the system on {{pair}}",
       "DISCREPANCY_NO_MATCHING_ALLOCATION": "Position without an allocation on {{exchange}}",
       "DISCREPANCY": "Discrepancy on {{exchange}}",
       "unknown": "Notification"
@@ -103,6 +104,7 @@
       "LEVERAGE_CONFLICT": "You already hold <num>{{pair}}</num> at another leverage, and the leverage of a position is never changed. No capital was reserved.",
       "LEVERAGE_NOT_APPLIED": "The exchange did not apply the leverage you chose. No capital was reserved.",
       "LEVERAGE_LOWERED": "The stop of {{strategy}} changed, so your leverage went from <num>{{from}}x</num> to <num>{{to}}x</num>. A position already open keeps its own.",
+      "MANUAL_POSITION": "Your {{exchange}} account holds a <num>{{pair}}</num> position that no strategy opened. If you opened it yourself, there is nothing to do: no strategy counts it. It leaves this list when the position closes.",
       "openingRefused": "The opening was refused. No capital was reserved.",
       "DISCREPANCY_NO_MATCHING_ALLOCATION": "The <num>{{pair}}</num> position on the exchange matches no allocation. It needs your decision.",
       "discrepancy": "Reconciliation found a difference that needs your decision.",

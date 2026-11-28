@@ -28,6 +28,7 @@ from strategy_manager.reconciliation.application.read_confirmed import (
 from strategy_manager.reconciliation.domain.attention import NeedsOwnerReason
 from strategy_manager.reconciliation.domain.discrepancy import DiscrepancyKind, DiscrepancyStatus
 from tests.owner import OWNER_ID
+from tests.reconciliation.application.fake_touched import FakeTouched
 
 T0 = datetime(2026, 10, 16, 12, 0, 0, tzinfo=UTC)
 GRACE = 300
@@ -142,6 +143,7 @@ def _use_case(
     proposals: Sequence[ApprovedProposalSummary] = (),
     names: FakeNames | None = None,
     dry_run: bool = False,
+    touched: FakeTouched | None = None,
 ) -> tuple[ReadConfirmed, FakeProposals, FakeNames]:
     fake_proposals = FakeProposals(proposals)
     fake_names = names or FakeNames()
@@ -152,8 +154,67 @@ def _use_case(
         clock=FixedClock(),
         grace_seconds=GRACE,
         dry_run=dry_run,
+        touched=touched or FakeTouched(),
     )
     return use_case, fake_proposals, fake_names
+
+
+# --- MT.2: a position the system never touched is its user's alone -----------
+
+
+async def test_an_untouched_no_matching_allocation_is_in_none_of_the_lists() -> None:
+    orphan = _row(kind=DiscrepancyKind.NO_MATCHING_ALLOCATION, allocations=[])
+    use_case, _, names = _use_case([orphan], touched=FakeTouched(touched=[]))
+
+    reading = await use_case.read()
+
+    assert (reading.needs_owner, reading.being_booked) == ((), ())
+    assert reading.needs_owner_count == 0
+    assert names.asked == []
+
+
+async def test_a_touched_no_matching_allocation_still_needs_the_owner() -> None:
+    orphan = _row(kind=DiscrepancyKind.NO_MATCHING_ALLOCATION, allocations=[])
+    use_case, _, _ = _use_case([orphan], touched=FakeTouched(touched=[orphan.id]))
+
+    reading = await use_case.read()
+
+    [item] = reading.needs_owner
+    assert item.discrepancy_id == orphan.id
+    assert item.reason is NeedsOwnerReason.NOT_BOOKABLE
+
+
+async def test_only_the_untouched_orphan_is_left_out_of_a_mixed_read() -> None:
+    manual = _row(kind=DiscrepancyKind.NO_MATCHING_ALLOCATION, allocations=[], symbol="AAAUSDT")
+    ours = _row(kind=DiscrepancyKind.NO_MATCHING_ALLOCATION, allocations=[], symbol="BBBUSDT")
+    ambiguous = _row(kind=DiscrepancyKind.AMBIGUOUS_PARTIAL_REDUCE)
+    use_case, _, _ = _use_case(
+        [manual, ours, ambiguous], touched=FakeTouched(touched=[ours.id])
+    )
+
+    reading = await use_case.read()
+
+    assert [d.discrepancy_id for d in reading.needs_owner] == [ours.id, ambiguous.id]
+
+
+async def test_the_touched_question_is_one_batch_about_the_open_orphans_only() -> None:
+    first = _row(kind=DiscrepancyKind.NO_MATCHING_ALLOCATION, allocations=[], symbol="AAAUSDT")
+    second = _row(kind=DiscrepancyKind.NO_MATCHING_ALLOCATION, allocations=[], symbol="BBBUSDT")
+    other_kind = _row(kind=DiscrepancyKind.AMBIGUOUS_PARTIAL_REDUCE)
+    touched = FakeTouched()
+    use_case, _, _ = _use_case([first, other_kind, second], touched=touched)
+
+    await use_case.read()
+
+    assert touched.asked == [[first.id, second.id]]
+
+
+async def test_a_failed_touched_read_fails_the_read_and_is_never_read_as_untouched() -> None:
+    orphan = _row(kind=DiscrepancyKind.NO_MATCHING_ALLOCATION, allocations=[])
+    use_case, _, _ = _use_case([orphan], touched=FakeTouched(fail=True))
+
+    with pytest.raises(RuntimeError, match="the touched read failed"):
+        await use_case.read()
 
 
 async def test_the_three_lists_are_what_sort_confirmed_says() -> None:

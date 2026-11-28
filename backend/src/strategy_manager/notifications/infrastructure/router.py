@@ -49,6 +49,7 @@ from strategy_manager.notifications.domain.notification import (
 from strategy_manager.notifications.infrastructure.sources import (
     ReconciliationDiscrepancySource,
     SqlAlchemyLoweredSeatSource,
+    SqlAlchemyManualPositionSource,
     SqlAlchemyNoticeSource,
     SqlAlchemyOperationSource,
     SqlAlchemyRefusalSource,
@@ -80,6 +81,7 @@ def get_read_notifications(session: SessionDep, settings: SettingsDep) -> ReadNo
         SqlAlchemyNoticeSource(session),
         ReconciliationDiscrepancySource(session, settings),
         SqlAlchemyLoweredSeatSource(session),
+        SqlAlchemyManualPositionSource(session, settings),
     )
 
 
@@ -118,7 +120,14 @@ class NotificationBody(BaseModel):
 
     id: str
     kind: Literal["OPERATION", "SAFETY", "NOTICE", "DISCREPANCY"]
-    event: Literal["OPENED", "CLOSED", "OPENING_REFUSED", "LEVERAGE_LOWERED", "DISCREPANCY"]
+    event: Literal[
+        "OPENED",
+        "CLOSED",
+        "OPENING_REFUSED",
+        "LEVERAGE_LOWERED",
+        "MANUAL_POSITION",
+        "DISCREPANCY",
+    ]
     occurred_at: Instant
     reason: str | None
     strategy_id: UUID | None

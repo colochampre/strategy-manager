@@ -20,6 +20,7 @@ from strategy_manager.reconciliation.domain.attention import (
     AttentionGroup,
     ConfirmedRow,
     NeedsOwnerReason,
+    is_user_only,
     sort_confirmed,
 )
 from strategy_manager.reconciliation.domain.discrepancy import (
@@ -57,6 +58,7 @@ def _row(
     status: DiscrepancyStatus = DiscrepancyStatus.CONFIRMED,
     resolved: bool = False,
     approved: tuple[Observation, ...] = (),
+    touched: bool = True,
 ) -> ConfirmedRow:
     return ConfirmedRow(
         status=status,
@@ -65,6 +67,7 @@ def _row(
         open_allocation_count=allocations,
         confirmed_at=confirmed_at,
         approved_observations=approved,
+        touched=touched,
     )
 
 
@@ -270,6 +273,70 @@ def test_a_row_confirmed_long_ago_demoted_and_confirmed_again_counts_at_once() -
     row = _row(_FULL, confirmed_at=_LONG_AGO)
 
     assert sort_confirmed(row, _NOW, _GRACE) == Attention(_NEEDS, NeedsOwnerReason.NOT_BOOKED)
+
+
+# --- MT.2: a position the system never touched belongs to its user only -----
+
+
+def test_an_untouched_no_matching_allocation_is_for_its_user_only() -> None:
+    row = _row(_NO_MATCH, allocations=0, touched=False)
+
+    assert sort_confirmed(row, _NOW, _GRACE) == Attention(AttentionGroup.USER_ONLY)
+
+
+@pytest.mark.parametrize("confirmed_at", [_INSIDE, _PAST, _LONG_AGO])
+def test_an_untouched_no_matching_allocation_is_user_only_whatever_its_age(
+    confirmed_at: datetime,
+) -> None:
+    row = _row(_NO_MATCH, allocations=0, touched=False, confirmed_at=confirmed_at)
+
+    assert sort_confirmed(row, _NOW, _GRACE) == Attention(AttentionGroup.USER_ONLY)
+
+
+def test_a_touched_no_matching_allocation_still_needs_the_owner() -> None:
+    row = _row(_NO_MATCH, allocations=0, touched=True)
+
+    assert sort_confirmed(row, _NOW, _GRACE) == Attention(_NEEDS, NeedsOwnerReason.NOT_BOOKABLE)
+
+
+@pytest.mark.parametrize(
+    ("status", "resolved"),
+    [
+        (DiscrepancyStatus.OBSERVED, False),
+        (DiscrepancyStatus.CONFIRMED, True),
+        (DiscrepancyStatus.OBSERVED, True),
+    ],
+)
+def test_an_untouched_row_that_is_observed_or_resolved_belongs_to_no_group(
+    status: DiscrepancyStatus, resolved: bool
+) -> None:
+    row = _row(_NO_MATCH, allocations=0, touched=False, status=status, resolved=resolved)
+
+    assert sort_confirmed(row, _NOW, _GRACE) is None
+    # The predicate the notice reads on its own carries the same guard.
+    assert is_user_only(row) is False
+
+
+def test_is_user_only_is_true_for_exactly_the_open_confirmed_untouched_no_matching() -> None:
+    assert is_user_only(_row(_NO_MATCH, allocations=0, touched=False)) is True
+    assert is_user_only(_row(_NO_MATCH, allocations=0, touched=True)) is False
+    assert is_user_only(_row(_AMBIGUOUS, touched=False)) is False
+    assert is_user_only(_row(_SINGLE, touched=False)) is False
+
+
+@pytest.mark.parametrize("touched", [True, False])
+def test_the_ambiguous_partial_reduce_ignores_touched(touched: bool) -> None:
+    row = _row(_AMBIGUOUS, touched=touched)
+
+    assert sort_confirmed(row, _NOW, _GRACE) == Attention(_NEEDS, NeedsOwnerReason.NOT_BOOKABLE)
+
+
+@pytest.mark.parametrize("kind", [_SINGLE, _FULL])
+def test_a_bookable_kind_ignores_touched(kind: DiscrepancyKind) -> None:
+    untouched = sort_confirmed(_row(kind, touched=False), _NOW, _GRACE)
+
+    assert untouched == sort_confirmed(_row(kind, touched=True), _NOW, _GRACE)
+    assert untouched == Attention(AttentionGroup.BEING_BOOKED)
 
 
 def test_the_domain_module_imports_no_framework() -> None:
