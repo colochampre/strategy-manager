@@ -739,6 +739,32 @@ async def test_a_net_that_moved_since_the_proposal_makes_it_stale_whichever_allo
     assert await _attempts(session_factory, scenario) == attempts_before
 
 
+async def test_stored_shares_that_no_longer_add_up_make_the_proposal_stale(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    scenario = await seed_shared_scenario(session_factory, nets=("0.2", "0.3"))
+    proposal = await _the_proposal(session_factory, scenario, _fills(scenario, "0.5"))
+    # A fee share changed in storage: every net still matches, so only the re-check of
+    # the shares themselves can tell that they no longer add up to the fill's fee.
+    async with session_factory() as session:
+        await session.execute(
+            text(
+                "UPDATE booking_proposal_shares SET fee = fee + 0.001 "
+                "WHERE proposal_id = :proposal AND allocation_id = :allocation"
+            ),
+            {"proposal": proposal.id, "allocation": scenario.allocation_ids[0]},
+        )
+        await session.commit()
+    attempts_before = await _attempts(session_factory, scenario)
+
+    result = await _approve(session_factory, proposal.id)
+
+    assert result.outcome is ApproveOutcome.SUPERSEDED
+    assert "not a consistent split" in (result.reason or "")
+    assert await _closing_rows(session_factory, scenario) == []
+    assert await _attempts(session_factory, scenario) == attempts_before
+
+
 async def test_a_change_in_the_set_of_allocations_makes_the_proposal_stale(
     session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
