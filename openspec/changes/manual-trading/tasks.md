@@ -91,6 +91,12 @@ The owner's words are quoted as written.
       - A3, the approval-time re-check of the stored shares had no test: committed by the parent (`test_stored_shares_that_no_longer_add_up_make_the_proposal_stale`), proven by mutation.
       - A4: the explicit downgrade refusals duplicate the restored constraints; the tests' `match=` cannot tell which fired. Left as is.
       - A5: approval takes key-share locks on several reservations in id order; no path locks them in another order.
+  - *Delivered 2026-11-28 as PR #158* (merge `b6336b229d18`), six commits: the mapping and the contract (L6), MT.3, the strategy-history guard, the regression test of the stored shares, and the record. Rebased onto `main` after PR #157; the one conflict, in this file, kept both records.
+    - **Rehearsal, run by the owner**, by `rehearse_0049.sh`, on a copy restored from a fresh backup (`pre-0049-rehearsal-20261128T220952Z.dump`, 4.2M): 0048 → 0049 → 0048 → 0049, the schema exactly as expected at each step, and every existing row unchanged at each step (fingerprint of every table but the new one). Production holds no booking proposal, so the probes of the shares table and of the refused downgrade were skipped; the migration's tests cover both on real PostgreSQL.
+    - **Deploy, run by the owner**, by `deploy_b6336b229d18.sh`, at 22:10 UTC (130 minutes into the 4h candle). No frontend change, so no bundle; the panel still serves `651c0336dd6f`.
+      - Backup `pre-0049-20261128T221055Z.dump` (4.2M); 0 pending booking proposals before the migration.
+      - Production at `0049`: `booking_proposal_shares` present and empty, CHECKs single/observed 0/1, `ux_ledger_exchange_fill` on (user_id, exchange, venue, exchange_fill_id, allocation_id).
+      - Both services restarted, `strategy-api` and `strategy-worker` `active`; `401` without identity on `/api/reconciliation/discrepancies`, and 0 ERROR, CRITICAL or Traceback lines since the restart.
 
 ## Log
 
