@@ -3,9 +3,10 @@ owner and which are on their way to being booked without them (design.md's
 PR 15 addendum § D; owner decision 66 Q3 and Q9, 2026-10-16).
 
 One pure function sorts every open CONFIRMED discrepancy into exactly one of
-three groups; an ``OBSERVED`` or a resolved row belongs to none. It reads the
-confirmation STATE, never the presence of ``confirmed_at`` (which survives a
-demotion), and compares observations by ``Decimal`` value.
+four groups (``USER_ONLY`` is manual-trading MT.2's); an ``OBSERVED`` or a
+resolved row belongs to none. It reads the confirmation STATE, never the
+presence of ``confirmed_at`` (which survives a demotion), and compares
+observations by ``Decimal`` value.
 
 No framework imports, no I/O, no clock: ``now`` and the grace are arguments.
 """
@@ -31,6 +32,7 @@ class AttentionGroup(StrEnum):
     NEEDS_OWNER = "NEEDS_OWNER"
     BOOKED = "BOOKED"
     BEING_BOOKED = "BEING_BOOKED"
+    USER_ONLY = "USER_ONLY"
 
 
 class NeedsOwnerReason(StrEnum):
@@ -53,6 +55,10 @@ class ConfirmedRow:
     open_allocation_count: int
     confirmed_at: datetime | None
     approved_observations: Sequence[Observation]
+    touched: bool
+    """Whether the row's user has ever had an execution attempt or a live fill
+    of this system on the row's pool and market (manual-trading MT.2). It is
+    read only for a ``NO_MATCHING_ALLOCATION``; every other kind ignores it."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,12 +67,29 @@ class Attention:
     reason: NeedsOwnerReason | None = None
 
 
+def is_user_only(row: ConfirmedRow) -> bool:
+    """A CONFIRMED, unresolved ``NO_MATCHING_ALLOCATION`` on a market this
+    system never touched for the row's user: a position its user opened by
+    hand, which no operator can act on and so no operator surface lists
+    (manual-trading S3)."""
+
+    return (
+        row.status == DiscrepancyStatus.CONFIRMED
+        and not row.resolved
+        and row.observation.kind is DiscrepancyKind.NO_MATCHING_ALLOCATION
+        and not row.touched
+    )
+
+
 def sort_confirmed(row: ConfirmedRow, now: datetime, grace: timedelta) -> Attention | None:
     """The group (and, for NEEDS_OWNER, the reason) of ``row``, or ``None``
     when it is OBSERVED or resolved. Design § D, first match wins."""
 
     if row.status != DiscrepancyStatus.CONFIRMED or row.resolved:
         return None
+
+    if is_user_only(row):
+        return Attention(AttentionGroup.USER_ONLY)
 
     if row.observation.kind in _NEVER_BOOKABLE:
         return Attention(AttentionGroup.NEEDS_OWNER, NeedsOwnerReason.NOT_BOOKABLE)

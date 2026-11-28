@@ -116,6 +116,28 @@ class LoweredSeatSourcePort(Protocol):
 
 
 @dataclass(frozen=True, slots=True)
+class ManualPositionFacts:
+    """One position the user's exchange account holds that no strategy opened, on a
+    market this system never touched for the user (manual-trading S3): a position
+    they opened by hand. ``occurred_at`` is when the reconciliation confirmed it."""
+
+    discrepancy_id: UUID
+    exchange: str
+    venue: str
+    currency: str
+    symbol: str
+    occurred_at: datetime
+
+
+class ManualPositionSourcePort(Protocol):
+    async def manual_positions(self, user_id: UUID) -> Sequence[ManualPositionFacts]:
+        """The user's own open ones, and nobody else's. None while the reconciliation
+        reads ``dry_run`` (the same rule as the discrepancies'), and none once the
+        position has closed."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
 class DiscrepancyFacts:
     discrepancy_id: UUID
     exchange: str

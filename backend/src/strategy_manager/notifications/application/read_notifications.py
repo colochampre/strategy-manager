@@ -20,6 +20,11 @@ RD.5 (``openspec/changes/panel-redesign/tasks.md``):
 * a seat an author's wider stop lowered (RD.9a) is a ``NOTICE`` item of the seat's
   owner alone, from its event: ``reason`` ``STOP_CHANGED``, ``leverage`` the new one and
   ``detail`` the old and the new, as strings;
+* a position the user's account holds that no strategy opened, on a market this
+  system never touched for them (manual-trading MT.2), is a ``NOTICE`` item of that
+  user alone, ``MANUAL_POSITION``, from its open discrepancy; it leaves the feed when
+  the position closes, and none is made while the reconciliation reads ``dry_run``.
+  The same row is no ``DISCREPANCY`` item for the admin;
 * a discrepancy that needs the owner is a ``DISCREPANCY`` item for the admin, and
   none while the reconciliation reads ``dry_run``.
 """
@@ -35,6 +40,8 @@ from strategy_manager.notifications.application.ports import (
     DiscrepancySourcePort,
     LoweredSeatFacts,
     LoweredSeatSourcePort,
+    ManualPositionFacts,
+    ManualPositionSourcePort,
     NoticeFacts,
     NoticeSourcePort,
     OperationFacts,
@@ -86,7 +93,9 @@ class ReadNotifications:
         notices: NoticeSourcePort,
         discrepancies: DiscrepancySourcePort,
         lowered_seats: LoweredSeatSourcePort,
+        manual_positions: ManualPositionSourcePort,
     ) -> None:
+        self._manual_positions = manual_positions
         self._operations = operations
         self._refusals = refusals
         self._notices = notices
@@ -125,6 +134,9 @@ class ReadNotifications:
             notices = await self._notices.notices(user_id, NOTICE_REASONS)
             items += [_notice_item(n) for n in notices]
             items += [_lowered_item(s) for s in await self._lowered_seats.lowered(user_id)]
+            items += [
+                _manual_item(m) for m in await self._manual_positions.manual_positions(user_id)
+            ]
         if NotificationKind.DISCREPANCY in wanted and is_admin:
             reading = await self._discrepancies.needs_owner()
             if not reading.dry_run:
@@ -215,6 +227,19 @@ def _notice_item(notice: NoticeFacts) -> NotificationItem:
         venue=notice.venue,
         pair=market_key(notice.symbol),
         currency=notice.currency,
+    )
+
+
+def _manual_item(position: ManualPositionFacts) -> NotificationItem:
+    return NotificationItem(
+        id=f"manual:{position.discrepancy_id}",
+        kind=NotificationKind.NOTICE,
+        event=NotificationEvent.MANUAL_POSITION,
+        occurred_at=position.occurred_at,
+        exchange=position.exchange,
+        venue=position.venue,
+        pair=market_key(position.symbol),
+        currency=position.currency,
     )
 
 

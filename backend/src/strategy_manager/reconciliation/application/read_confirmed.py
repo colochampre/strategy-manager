@@ -10,12 +10,13 @@ from typing import Literal
 from uuid import UUID
 
 from strategy_manager.reconciliation.application.auto_book_pending import AUTO_BOOKING_ACTOR
-from strategy_manager.reconciliation.application.confirmed_row import to_confirmed_row
+from strategy_manager.reconciliation.application.confirmed_row import to_confirmed_row, touched_ids
 from strategy_manager.reconciliation.application.ports import (
     ApprovedProposalsPort,
     DiscrepancyRecord,
     DiscrepancyRepositoryPort,
     StrategyNamesPort,
+    TouchedMarketsPort,
 )
 from strategy_manager.reconciliation.domain.attention import (
     AttentionGroup,
@@ -105,7 +106,9 @@ class ReadConfirmed:
         clock: ClockPort,
         grace_seconds: int,
         dry_run: bool,
+        touched: TouchedMarketsPort,
     ) -> None:
+        self._touched = touched
         self._discrepancies = discrepancies
         self._proposals = proposals
         self._names = names
@@ -114,9 +117,10 @@ class ReadConfirmed:
         self._dry_run = dry_run
 
     async def read(self) -> ConfirmedReading:
-        """Three statements however many rows there are (the open CONFIRMED
-        discrepancies, the APPROVED proposals, the strategies by allocation);
-        no write, no lock. A fault in stored data is a WARNING, never an
+        """Four statements however many rows there are (the open CONFIRMED
+        discrepancies, the APPROVED proposals, which open orphans sit on a
+        market the system touched, the strategies by allocation); no write, no
+        lock. A fault in stored data is a WARNING, never an
         ERROR: the route is polled every 60 s per open tab (K row 13)."""
 
         now = self._clock.now()
@@ -140,13 +144,24 @@ class ReadConfirmed:
                     )
                 )
 
+        # One more statement, only when an open orphan is among the rows. It
+        # raises when it fails: a read that cannot tell whether the system ever
+        # touched a market must not guess "never", which would hide a real orphan.
+        touched = await touched_ids(self._touched, rows)
+
         needing: list[tuple[DiscrepancyRecord, NeedsOwnerReason]] = []
         being: list[DiscrepancyRecord] = []
         for row in rows:
             attention = sort_confirmed(
-                to_confirmed_row(row, approved.get(row.id, ())), now, self._grace
+                to_confirmed_row(row, approved.get(row.id, ()), row.id in touched),
+                now,
+                self._grace,
             )
-            if attention is None or attention.group is AttentionGroup.BOOKED:
+            # USER_ONLY: the row's own user is told, no operator surface lists it.
+            if attention is None or attention.group in (
+                AttentionGroup.BOOKED,
+                AttentionGroup.USER_ONLY,
+            ):
                 continue
             if attention.group is AttentionGroup.NEEDS_OWNER and attention.reason is not None:
                 needing.append((row, attention.reason))

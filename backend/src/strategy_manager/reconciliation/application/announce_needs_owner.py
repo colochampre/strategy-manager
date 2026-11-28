@@ -27,11 +27,12 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from strategy_manager.reconciliation.application.confirmed_row import to_confirmed_row
+from strategy_manager.reconciliation.application.confirmed_row import to_confirmed_row, touched_ids
 from strategy_manager.reconciliation.application.ports import (
     ApprovedObservationsPort,
     DiscrepancyRecord,
     DiscrepancyRepositoryPort,
+    TouchedMarketsPort,
 )
 from strategy_manager.reconciliation.domain.attention import (
     AttentionGroup,
@@ -51,6 +52,12 @@ logger = logging.getLogger(__name__)
 #: the bridge's per-template throttle folds a reminder into an announcement.
 ANNOUNCEMENT_TEMPLATE = "confirmed discrepancies need the owner: %s"
 REMINDER_TEMPLATE = "reminder: %d confirmed discrepancies still need the owner: %s"
+#: Logged at INFO, in each run that routes a row to its own user (MT.2): the
+#: only trace of an orphan that no operator surface lists.
+ROUTED_TO_USERS_TEMPLATE = (
+    "%d confirmed discrepancies on markets this system never touched were left to their "
+    "own users, not announced: %s"
+)
 
 _NOT_BOOKABLE_PHRASE = "the venue difference is of a kind this system never books"
 _REASON_UNKNOWN_PHRASE = "see the worker log"
@@ -119,7 +126,9 @@ class AnnounceNeedsOwner:
         clock: ClockPort,
         grace_seconds: int,
         reminder_seconds: int,
+        touched: TouchedMarketsPort,
     ) -> None:
+        self._touched = touched
         self._discrepancies = discrepancies
         self._approved = approved
         self._clock = clock
@@ -138,11 +147,21 @@ class AnnounceNeedsOwner:
         approved = await self._approved.approved_observations([row.id for row in rows])
         now = self._clock.now()
 
+        # A failed read raises: "never touched" is not a fallback, because it
+        # would send a real orphan to its user and to nobody else.
+        touched = await touched_ids(self._touched, rows)
+
         needing: list[_Item] = []
+        user_only: list[UUID] = []
         for row in rows:
             attention = sort_confirmed(
-                to_confirmed_row(row, approved.get(row.id, ())), now, self._grace
+                to_confirmed_row(row, approved.get(row.id, ()), row.id in touched),
+                now,
+                self._grace,
             )
+            if attention is not None and attention.group is AttentionGroup.USER_ONLY:
+                user_only.append(row.id)
+                continue
             if (
                 attention is None
                 or attention.group is not AttentionGroup.NEEDS_OWNER
@@ -150,6 +169,12 @@ class AnnounceNeedsOwner:
             ):
                 continue
             needing.append(_item(row, attention.reason, last_reason_by_discrepancy))
+
+        if user_only:
+            # No operator is told, so the trace is here: a real orphan sent
+            # this way by mistake would otherwise vanish without a line. Ids
+            # only, never an e-mail, a quantity or a price.
+            logger.info(ROUTED_TO_USERS_TEMPLATE, len(user_only), ", ".join(map(str, user_only)))
 
         # An id that stopped needing the owner is forgotten, so a recurrence
         # is announced anew (decision 66 Q4: once per start, per discrepancy).

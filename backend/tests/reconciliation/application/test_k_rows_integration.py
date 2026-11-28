@@ -50,6 +50,9 @@ from strategy_manager.reconciliation.infrastructure.resting_stops_adapter import
 from strategy_manager.reconciliation.infrastructure.router import (
     router as reconciliation_router,
 )
+from strategy_manager.reconciliation.infrastructure.touched_markets import (
+    SqlAlchemyTouchedMarkets,
+)
 from strategy_manager.shared import db as shared_db
 from strategy_manager.shared.application.job import JobKind
 from strategy_manager.shared.config import get_settings
@@ -218,6 +221,7 @@ async def test_when_no_sweep_ran_in_the_process_the_item_is_announced_as_reason_
             clock=FrozenClock(_PAST_THE_GRACE),
             grace_seconds=GRACE_SECONDS,
             reminder_seconds=REMINDER_SECONDS,
+            touched=SqlAlchemyTouchedMarkets(session),
         )
         with caplog.at_level(logging.ERROR, logger=_ANNOUNCER):
             # An empty memory: no sweep has run in this process.
@@ -466,5 +470,6 @@ async def test_a_discrepancy_resolved_by_the_scan_is_in_no_list_and_the_scan_cou
                 clock=FrozenClock(_PAST_THE_GRACE),
                 grace_seconds=GRACE_SECONDS,
                 reminder_seconds=REMINDER_SECONDS,
+                touched=SqlAlchemyTouchedMarkets(session),
             ).run({})
     assert _announcements(caplog) == []

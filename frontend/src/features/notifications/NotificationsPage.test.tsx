@@ -209,6 +209,26 @@ describe("NotificationsPage", () => {
       "NOTICE",
     ],
     [
+      "a position the user opened by hand (MT.2)",
+      item({
+        id: "manual:1",
+        kind: "NOTICE",
+        event: "MANUAL_POSITION",
+        reason: null,
+        strategy_id: null,
+        strategy_name: null,
+        pair: "STXUSDT",
+        exchange: "bybit",
+        side: null,
+        entry_price: null,
+        leverage: null,
+      }),
+      "Position outside the system on STXUSDT",
+      "Your Bybit account holds a STXUSDT position that no strategy opened. If you opened it yourself, there is nothing to do: no strategy counts it. It leaves this list when the position closes.",
+      "Notice",
+      "NOTICE",
+    ],
+    [
       "a read-only key",
       item({ kind: "NOTICE", event: "OPENING_REFUSED", reason: "EXCHANGE_KEY_READ_ONLY" }),
       "Opening refused in Alpha",
@@ -300,6 +320,34 @@ describe("NotificationsPage", () => {
     expect(within(row).getByText("Apalancamiento reducido en Alpha")).toBeInTheDocument();
     expect(row).toHaveTextContent(
       "El stop de Alpha cambió, así que su apalancamiento bajó de 10x a 6x. Una posición ya abierta conserva el suyo.",
+    );
+    expect(row).not.toHaveTextContent(/null|undefined/);
+    expect(within(row).queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("tells a position the user opened by hand in Spanish, in usted, with no link and no strategy (MT.2)", async () => {
+    await i18n.changeLanguage("es");
+    serve([
+      item({
+        id: "manual:1",
+        kind: "NOTICE",
+        event: "MANUAL_POSITION",
+        reason: null,
+        strategy_id: null,
+        strategy_name: null,
+        pair: "STXUSDT",
+        exchange: "bybit",
+        side: null,
+        entry_price: null,
+        leverage: null,
+      }),
+    ]);
+    open();
+
+    const row = (await screen.findAllByTestId("notification"))[0] as HTMLElement;
+    expect(within(row).getByText("Posición fuera del sistema en STXUSDT")).toBeInTheDocument();
+    expect(row).toHaveTextContent(
+      "Su cuenta de Bybit tiene una posición en STXUSDT que no abrió ninguna estrategia. Si la abrió usted, no tiene que hacer nada: ninguna estrategia la cuenta. Sale de esta lista cuando la posición se cierra.",
     );
     expect(row).not.toHaveTextContent(/null|undefined/);
     expect(within(row).queryByRole("link")).not.toBeInTheDocument();

@@ -148,6 +148,8 @@ def test_the_announcement_is_wired_with_the_grace_and_the_reminder_settings() ->
     assert "clock=SystemClock()" in announce
     assert "grace_seconds=settings.reconciliation_auto_booking_grace_seconds" in announce
     assert "reminder_seconds=settings.reconciliation_needs_owner_reminder_seconds" in announce
+    # MT.2: the orphan routing reads the touched markets through the job's session.
+    assert "touched=SqlAlchemyTouchedMarkets(session)" in announce
 
 
 def test_prepare_booking_receives_the_system_order_ids_adapter() -> None:

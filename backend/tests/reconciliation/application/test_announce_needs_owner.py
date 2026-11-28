@@ -30,6 +30,7 @@ from strategy_manager.reconciliation.domain.discrepancy import (
     Observation,
 )
 from tests.owner import OWNER_ID
+from tests.reconciliation.application.fake_touched import FakeTouched
 
 T0 =datetime(2026, 10, 16, 12, 0, 0, tzinfo=UTC)
 GRACE = 300
@@ -37,6 +38,10 @@ REMINDER = 86400
 
 ANNOUNCEMENT_TEMPLATE = "confirmed discrepancies need the owner: %s"
 REMINDER_TEMPLATE = "reminder: %d confirmed discrepancies still need the owner: %s"
+ROUTED_TO_USERS_TEMPLATE = (
+    "%d confirmed discrepancies on markets this system never touched were left to their "
+    "own users, not announced: %s"
+)
 
 # Quantities that must never reach a record (R19): distinctive on purpose.
 VENUE_NET = Decimal("123.456")
@@ -106,17 +111,21 @@ class FakeApproved:
 
 
 class Harness:
-    def __init__(self, rows: Sequence[DiscrepancyRecord] = ()) -> None:
+    def __init__(
+        self, rows: Sequence[DiscrepancyRecord] = (), touched: FakeTouched | None = None
+    ) -> None:
         self.discrepancies = FakeDiscrepancies(rows)
         self.approved = FakeApproved()
         self.clock = MutableClock()
         self.reasons: dict[UUID, BookingRefusal] = {}
+        self.touched = touched or FakeTouched()
         self.use_case = AnnounceNeedsOwner(
             discrepancies=self.discrepancies,  # type: ignore[arg-type]
             approved=self.approved,
             clock=self.clock,
             grace_seconds=GRACE,
             reminder_seconds=REMINDER,
+            touched=self.touched,
         )
 
     async def run(self) -> None:
@@ -445,3 +454,113 @@ async def test_a_new_announcement_restarts_the_reminder_clock(
         await harness.run()
 
     assert _errors(caplog) == []
+
+
+# --- MT.2: a position the system never touched is its user's alone ----------
+
+
+def _infos(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
+    return [r for r in caplog.records if r.levelno == logging.INFO and r.name == module.__name__]
+
+
+async def test_an_untouched_orphan_sends_no_error_and_leaves_one_info_line_with_its_id(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    orphan = _row(kind=DiscrepancyKind.NO_MATCHING_ALLOCATION, allocations=0)
+    harness = Harness([orphan], touched=FakeTouched(touched=[]))
+
+    with caplog.at_level(logging.DEBUG):
+        await harness.run()
+
+    assert _errors(caplog) == []
+    [info] = _infos(caplog)
+    assert info.msg == ROUTED_TO_USERS_TEMPLATE
+    assert str(orphan.id) in info.getMessage()
+    assert info.args is not None and info.args[0] == 1
+    assert "@" not in info.getMessage()
+
+
+async def test_an_untouched_orphan_is_never_reminded_either(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    orphan = _row(kind=DiscrepancyKind.NO_MATCHING_ALLOCATION, allocations=0)
+    harness = Harness([orphan], touched=FakeTouched(touched=[]))
+
+    with caplog.at_level(logging.DEBUG):
+        await harness.run()
+        harness.clock.current = T0 + timedelta(seconds=REMINDER * 3)
+        await harness.run()
+
+    assert _errors(caplog) == []
+
+
+async def test_the_info_line_is_left_in_every_run_that_routes_a_row_to_its_user(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    orphan = _row(kind=DiscrepancyKind.NO_MATCHING_ALLOCATION, allocations=0)
+    harness = Harness([orphan], touched=FakeTouched(touched=[]))
+
+    with caplog.at_level(logging.DEBUG):
+        await harness.run()
+        await harness.run()
+        caplog.clear()
+        harness.discrepancies.rows = []
+        await harness.run()
+
+    assert _infos(caplog) == [], "no row routed to its user, no line"
+
+
+async def test_a_touched_orphan_is_announced_as_before_and_leaves_no_info_line(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    orphan = _row(kind=DiscrepancyKind.NO_MATCHING_ALLOCATION, allocations=0)
+    harness = Harness([orphan], touched=FakeTouched(touched=[orphan.id]))
+
+    with caplog.at_level(logging.DEBUG):
+        await harness.run()
+
+    [error] = _errors(caplog)
+    assert str(orphan.id) in error.getMessage()
+    assert "NOT_BOOKABLE" in error.getMessage()
+    assert _infos(caplog) == []
+
+
+async def test_an_untouched_orphan_does_not_hide_a_touched_one_beside_it(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    manual = _row(kind=DiscrepancyKind.NO_MATCHING_ALLOCATION, allocations=0, symbol="AAAUSDT")
+    ours = _row(kind=DiscrepancyKind.NO_MATCHING_ALLOCATION, allocations=0, symbol="BBBUSDT")
+    harness = Harness([manual, ours], touched=FakeTouched(touched=[ours.id]))
+
+    with caplog.at_level(logging.DEBUG):
+        await harness.run()
+
+    [error] = _errors(caplog)
+    assert str(ours.id) in error.getMessage() and str(manual.id) not in error.getMessage()
+    [info] = _infos(caplog)
+    assert str(manual.id) in info.getMessage() and str(ours.id) not in info.getMessage()
+
+
+async def test_a_failed_touched_read_raises_and_announces_nothing_as_never_touched(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    orphan = _row(kind=DiscrepancyKind.NO_MATCHING_ALLOCATION, allocations=0)
+    harness = Harness([orphan], touched=FakeTouched(fail=True))
+
+    with caplog.at_level(logging.DEBUG), pytest.raises(RuntimeError, match="touched read failed"):
+        await harness.run()
+
+    assert _infos(caplog) == []
+
+
+async def test_the_touched_question_is_one_batch_about_open_orphans_only(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    first = _row(kind=DiscrepancyKind.NO_MATCHING_ALLOCATION, allocations=0, symbol="AAAUSDT")
+    second = _row(kind=DiscrepancyKind.NO_MATCHING_ALLOCATION, allocations=0, symbol="BBBUSDT")
+    other = _row()
+    harness = Harness([first, other, second])
+
+    await harness.run()
+
+    assert harness.touched.asked == [[first.id, second.id]]
