@@ -503,11 +503,30 @@ async def test_the_info_line_is_left_in_every_run_that_routes_a_row_to_its_user(
     with caplog.at_level(logging.DEBUG):
         await harness.run()
         await harness.run()
+        assert [r.msg for r in _infos(caplog)] == [ROUTED_TO_USERS_TEMPLATE] * 2, "one line per run"
         caplog.clear()
         harness.discrepancies.rows = []
         await harness.run()
 
     assert _infos(caplog) == [], "no row routed to its user, no line"
+
+
+async def test_an_untouched_orphan_that_becomes_touched_is_announced_on_the_next_run(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    orphan = _row(kind=DiscrepancyKind.NO_MATCHING_ALLOCATION, allocations=0)
+    touched = FakeTouched(touched=[])
+    harness = Harness([orphan], touched=touched)
+
+    with caplog.at_level(logging.DEBUG):
+        await harness.run()
+        assert _errors(caplog) == []
+        touched.touched_ids = {orphan.id}
+        await harness.run()
+
+    [error] = _errors(caplog)
+    assert str(orphan.id) in error.getMessage()
+    assert "NOT_BOOKABLE" in error.getMessage()
 
 
 async def test_a_touched_orphan_is_announced_as_before_and_leaves_no_info_line(
