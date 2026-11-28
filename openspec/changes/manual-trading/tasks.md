@@ -55,6 +55,26 @@ The owner's words are quoted as written.
       - The bundle (pps.6), built from a clean worktree of `origin/main` at `651c0336dd6f`: 29 entries, SHA-256 `26faf92d9a7f2dc2a6868aacb8f83e5afb01aab8c6f829f8aa1eacbf53d11a5b`. The VPS answered the checksum `OK`, `readable`, `bundle 651c0336dd6f`, `panel: 200 text/html`.
       - `401` without identity on `/api/notifications` and on `/api/reconciliation/discrepancies`, and 0 ERROR, CRITICAL or Traceback lines since the restart.
 - [ ] MT.3 (S4) The automatic booking of a shared close. Contract first.
+  - Mapped 2026-11-28 by a read-only Sonnet explorer. What it found:
+    - The scan already classifies a flat venue under several allocations as `ATTRIBUTABLE_FULL_CLOSE`; the row carries the allocations' ids and their TOTAL net, not each one's.
+    - "Several allocations" is refused in four layers that change together: `prepare_booking.py` (`SEVERAL_ALLOCATIONS`), the CHECK `ck_booking_proposals_single_allocation` (migration 0023), `approve_booking.py`'s freshness test (`open_allocation_ids == (proposal.allocation_id,)`), and `attention.py`'s NEEDS_OWNER reason.
+    - A proposal names one allocation and one `client_order_id` (`vnu:{exchange}:fill:{earliest fill id}`, globally unique); a VENUE attempt closes exactly one allocation.
+    - `ux_ledger_exchange_fill` is unique on (user, exchange, venue, `exchange_fill_id`), and "unrecorded" means that exact id is absent. One venue fill cannot today be written as one row per allocation.
+    - Approval takes the proposal's row lock only, no pool lock (decided in `book-venue-closes`); races are settled by the two unique constraints, the in-flight close check and the system order ids, both per one strategy today.
+    - The USD rate is read at approval time, as for every venue booking today. No booking writes a safety event or ends a LEAVING subscription.
+  - **Draft contract, not yet approved:**
+    - **When.** A confirmed `ATTRIBUTABLE_FULL_CLOSE` with two or more open allocations, all on the same side, is booked automatically, through the same sweep, approval and writer as a single allocation. Every refusal that applies to a single allocation applies here (window, market, unrecorded fills, the exact sum of the fills against the delta, no order id, a system order's fill), and in addition:
+      - allocations on opposite sides: refused, `OPPOSITE_SIDES`, to the operator as today's `SEVERAL_ALLOCATIONS` (that reason is no longer produced);
+      - a fill whose fee is in the base coin: refused, `BASE_FEE_SHARED`, to the operator (it changes each net by a fee share; the futures venues charge in USDT, so it is not expected);
+      - any of the strategies with a close in flight, or a system order among the fills: refused as today, now checked for every allocation.
+    - **The split.** Each allocation takes its own net: the shares of the fills add up, per allocation, to exactly its net, and per fill, to exactly the fill. Shares are proportional to the nets, at the ledger's precision (`1e-18`); the last fill takes each allocation's remainder and the last allocation takes each fill's remainder, so nothing is invented or lost. A share of zero is not written. The fee is split by the same shares; the price is the fill's, so all allocations close at the same average price.
+    - **The ledger.** Each share is a ledger row carrying the venue's own fill id. The unique constraint becomes (user, exchange, venue, `exchange_fill_id`, `allocation_id`): one fill may be written once per allocation, never twice for the same one. "Unrecorded" stays "no row with that id", so a fill booked to any allocation is never booked again.
+    - **The proposal.** One proposal per discrepancy, as today, holding its shares in a new table `booking_proposal_shares` (proposal, allocation, strategy, fill, quantity, fee). The CHECK allows either one allocation, as today, or a shared proposal whose shares name exactly the observed allocations. Approval writes, in one transaction or not at all, one attempt per allocation (`origin=VENUE`, `cause=MANUAL`, `closes_allocation_id` that allocation, `client_order_id` the proposal's with `#<n>`), and its share rows.
+    - **Freshness at approval:** the discrepancy still open and confirmed, the same kind and nets, the same set of allocations, every allocation's net unchanged, no close in flight on any of their strategies.
+    - **Migration 0049:** the shares table, the relaxed CHECK and the widened ledger constraint. No existing row changes. Rehearsed on a throwaway database restored from a fresh backup before production migrates.
+    - **What fails without a log line:** each shared booking logs at INFO the discrepancy, the allocations and their quantities (no price, no fee, no e-mail); each new refusal is logged as today's refusals are, and reaches the operator through `announce_needs_owner`.
+    - Unchanged: the single-allocation path, the scan, the USD rate read at approval, no safety event, no LEAVING subscription ended (as today for any venue booking).
+    - Risk: items 1 (a migration and ledger rows), 4 (concurrent approval and closes), and 6; an independent verifier after the gates.
 
 ## Log
 
