@@ -422,6 +422,33 @@ tr:last-child td{border-bottom:0}
 .slot{display:inline-flex;flex:none;width:14px;justify-content:center;align-items:center}
 #ex4 td>.nm{display:flex}
 .slot .ic{width:14px;height:14px;cursor:help}
+/* ex17, the guide (manual-trading MT.0) */
+.i-book{--i:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 7v14'/><path d='M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z'/></svg>")}
+.vt{display:inline-flex;align-items:center;height:22px;padding:0 8px;border:1px solid var(--rule);border-radius:6px;font-size:12px;font-weight:500;color:var(--ink-2);background:var(--ground);white-space:nowrap}
+.vt.binance{color:var(--brand-binance)} .vt.bybit{color:var(--brand-bybit)}
+.vts{display:inline-flex;gap:6px;flex-wrap:wrap}
+.gl{padding:8px 0 6px}
+.gi{border-top:1px solid var(--rule-soft);padding:14px 22px}
+.gi:first-child{border-top:0}
+.gi-h{display:flex;align-items:center;gap:12px;cursor:pointer}
+.gi-h>.ic{color:var(--ink-3)}
+.gi-h b{font-weight:500;flex:1;min-width:0}
+.gi-h .chev{width:16px;height:16px;color:var(--ink-3)}
+.gi-b{margin:10px 0 2px 30px;max-width:74ch;color:var(--ink-2);font-size:13.5px;line-height:1.6}
+.gi-b p+p,.gi-b p+ul,.gi-b ul+p{margin-top:8px}
+.gi-b ul{padding-left:18px}
+.gi-b li+li{margin-top:4px}
+.gi-b b{font-weight:500;color:var(--ink)}
+.gi-v{margin-top:10px;padding-top:10px;border-top:1px dashed var(--rule-soft);display:grid;gap:6px}
+.gi-v div{display:flex;gap:10px;align-items:baseline}
+.gi-v .vt{flex:none;min-width:64px;justify-content:center}
+.pill.rec{--edge:var(--gain);--soft:var(--notif-operation-soft);--inkc:var(--gain-bright)}
+.rm{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto auto;align-items:center;gap:8px 18px;padding:12px 22px;border-top:1px solid var(--rule-soft);font-size:13.5px}
+.rm:first-of-type{border-top:0}
+.rm .when{color:var(--ink-2)}
+.rm .left{font-size:12.5px;color:var(--ink-3);text-align:right}
+.rm .left.soon{color:var(--decision)}
+.rm-n{padding:12px 22px 16px;border-top:1px solid var(--rule-soft)}
 </style>
 </head>
 <body>
@@ -1814,6 +1841,105 @@ tr:last-child td{border-bottom:0}
           <tr><td><span class="nm"><i class="sd g" title="Activa"></i><span class="tip" title="Sin nombre">lucas.ferreyra@hotmail.com</span></span></td><td><span class="mt tip" title="Todavía no completó el alta">Sin alta</span></td><td>Simulación</td><td><span class="nm"><span class="slot"><i class="sd" title="Sin claves"></i></span><span class="mt">Ninguna</span></span></td><td class="r num">0</td><td class="r num">0</td><td class="num">23 nov 2026 11:20</td><td class="r"><button class="btn sm danger tg">Suspender</button></td></tr>
         </tbody></table></div>
       <div class="cl"><button class="btn sm" disabled style="opacity:.45">Anterior</button><span class="num">Página 1 de 3</span><button class="btn sm">Siguiente</button></div>
+    </div>
+  </div></main>
+</div>
+</section>
+
+<!-- ============ ex17 ============ -->
+<section class="screen" id="ex17">
+<p class="cap">ex17 — PROPUESTA (manual-trading MT.0, L2, L3): la Guía, una sección de recomendaciones y recordatorios, no un aviso suelto. Entrada propia en la barra lateral, después de Vincular exchange, con un libro. Arriba, Recordatorios: lo que vence y es de este usuario. Hoy, el vencimiento de las alertas de TradingView de las estrategias propias. TradingView no avisa antes de que una alerta venza, y la app no puede leer esa fecha, así que el autor la carga a mano (Cargar fecha). La app le avisa en Notificaciones 7 días antes y el mismo día, como un Aviso. La tarjeta aparece solo para quien publica estrategias. Debajo, las recomendaciones por tema, cada una plegable, con el exchange al que aplica a la derecha (Binance, Bybit, o Todos). La primera abierta: la subcuenta, Recomendada, nunca obligatoria. Cada recomendación de un exchange lo nombra (L2). Atajos que llevan aquí, sin repetir el texto: una línea en Vincular exchange ("Recomendado: una subcuenta para la app. Por qué, en la Guía") y el aviso de vencimiento en Notificaciones. Ninguna recomendación se descarta ni se marca como leída: es una guía, no una bandeja.</p>
+<div class="frame">
+  <aside class="side">
+    <div class="side-top">
+      <div class="brand"><span class="mark"><i class="ic i-brand"></i></span><span class="brand-name">Strategy Manager</span></div>
+      <button class="icon-btn ghost" aria-label="Contraer la barra lateral"><i class="ic i-panel"></i></button>
+    </div>
+    <nav class="nav">
+      <a><i class="ic i-dash"></i><span>Panel de control</span></a>
+      <a><i class="ic i-bell"></i><span>Notificaciones</span></a>
+      <a><i class="ic i-ops"></i><span>Mis operaciones</span></a>
+      <div><a><i class="ic i-trend"></i><span>Estrategias</span><i class="ic i-down chev"></i></a></div>
+      <a><i class="ic i-link"></i><span>Vincular exchange</span></a>
+      <a class="on"><i class="ic i-book"></i><span>Guía</span></a>
+    </nav>
+    <div class="side-foot">
+      <a><i class="ic i-user"></i><span class="two"><b>Mi cuenta</b><small>María Gómez</small></span></a>
+      <a><i class="ic i-out"></i><span>Cerrar sesión</span></a>
+      <div class="build"><span class="lbl">build </span>f76014f<span class="lbl">079db</span></div>
+    </div>
+  </aside>
+  <main class="main"><div class="wrap">
+    <div class="top end">
+      <div class="tools">
+        <span class="badge-live"><i></i>En vivo</span>
+        <button class="icon-btn" aria-label="Mi cuenta"><i class="ic i-user"></i></button>
+        <button class="icon-btn" aria-label="Notificaciones"><i class="ic i-bell"></i></button>
+        <button class="icon-btn" aria-label="Idioma: español"><span class="flag"></span></button>
+      </div>
+    </div>
+    <div class="crumb"><i class="ic i-home"></i><i class="ic i-right"></i><b>Guía</b></div>
+    <h1>Guía</h1>
+    <p class="sub-t">Recomendaciones para operar con la app sin sorpresas, y recordatorios de lo que vence.</p>
+
+    <div class="card">
+      <div class="card-h"><h2>Recordatorios</h2><span class="chip-n">3 alertas</span></div>
+      <p class="help" style="padding:6px 22px 0;margin-bottom:10px"><i class="ic i-calendar"></i>Vencimiento de las alertas de TradingView de sus estrategias. Le avisaremos en Notificaciones 7 días antes y el mismo día.</p>
+      <div class="rm"><b>Trend Rider 4h</b><span class="when">Vence el <span class="num">5 dic 2026</span></span><span class="left soon">en 7 días</span><button class="btn sm">Actualizar fecha</button></div>
+      <div class="rm"><b>SOL Breakout</b><span class="when">Vence el <span class="num">21 ene 2027</span></span><span class="left">en 54 días</span><button class="btn sm">Actualizar fecha</button></div>
+      <div class="rm"><b>ETH Mean Reversion</b><span class="when mt">Sin fecha cargada</span><span class="left"></span><button class="btn sm line">Cargar fecha</button></div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h2>Su cuenta de exchange</h2></div>
+      <div class="gl">
+        <div class="gi open">
+          <div class="gi-h"><i class="ic i-wallet"></i><b>Use una subcuenta para la app</b><span class="pill rec">Recomendado</span><span class="vts"><span class="vt binance">Binance</span><span class="vt bybit">Bybit</span></span><i class="ic i-up chev"></i></div>
+          <div class="gi-b">
+            <p>En la cuenta que usa la app, el exchange junta en una sola posición todo lo que haya en un mismo par (modo unidireccional). Si usted opera a mano un par en el que una estrategia tiene una posición abierta:</p>
+            <ul>
+              <li>el cierre de la estrategia puede cerrar también parte de su operación manual;</li>
+              <li>una apertura de la estrategia se rechaza si usted dejó ese par con otro apalancamiento.</li>
+            </ul>
+            <p>Una subcuenta tiene su propio saldo y sus propias claves. Transfiera a ella el capital que quiera que usen las estrategias, cree la clave desde la subcuenta y vincúlela aquí. Opere a mano en la cuenta principal.</p>
+            <div class="gi-v">
+              <div><span class="vt binance">Binance</span><span>Un usuario común puede tener hasta 5 subcuentas. Habilite futuros en la subcuenta antes de crear su clave: el permiso de futuros de una clave se fija al crearla.</span></div>
+              <div><span class="vt bybit">Bybit</span><span>Puede transferir entre la cuenta principal y la subcuenta en los dos sentidos.</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="gi">
+          <div class="gi-h"><i class="ic i-tri"></i><b>Sin subcuenta: no opere a mano los pares de sus estrategias abiertas</b><span class="vts"><span class="vt binance">Binance</span><span class="vt bybit">Bybit</span></span><i class="ic i-down chev"></i></div>
+        </div>
+        <div class="gi">
+          <div class="gi-h"><i class="ic i-sliders"></i><b>Mantenga la cuenta en modo unidireccional</b><span class="vts"><span class="vt binance">Binance</span><span class="vt bybit">Bybit</span></span><i class="ic i-down chev"></i></div>
+        </div>
+        <div class="gi">
+          <div class="gi-h"><i class="ic i-shield"></i><b>Use margen aislado en toda la cuenta</b><span class="vts"><span class="vt bybit">Bybit</span></span><i class="ic i-down chev"></i></div>
+        </div>
+        <div class="gi">
+          <div class="gi-h"><i class="ic i-coins"></i><b>Pase a la Cuenta Unificada lo que deposite</b><span class="vts"><span class="vt bybit">Bybit</span></span><i class="ic i-down chev"></i></div>
+        </div>
+        <div class="gi">
+          <div class="gi-h"><i class="ic i-key"></i><b>Una clave que opere y que no retire</b><span class="vts"><span class="vt">Todos</span></span><i class="ic i-down chev"></i></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h2>Sus estrategias</h2></div>
+      <div class="gl">
+        <div class="gi open">
+          <div class="gi-h"><i class="ic i-calendar"></i><b>Las alertas de TradingView vencen</b><span class="vts"><span class="vt">TradingView</span></span><i class="ic i-up chev"></i></div>
+          <div class="gi-b">
+            <p>Con los planes Essential y Plus una alerta dura como máximo <b>2 meses</b>. Al vencer deja de enviar señales, y TradingView no avisa antes. Una posición abierta conserva su stop en el exchange, pero no recibe la señal de cierre.</p>
+            <p>Con Premium o Ultimate puede elegir "Sin vencimiento". Si no, cargue la fecha de cada alerta en Recordatorios.</p>
+          </div>
+        </div>
+        <div class="gi">
+          <div class="gi-h"><i class="ic i-gauge"></i><b>Ampliar el stop baja el apalancamiento de sus suscriptores</b><span class="vts"><span class="vt">Todos</span></span><i class="ic i-down chev"></i></div>
+        </div>
+      </div>
     </div>
   </div></main>
 </div>
