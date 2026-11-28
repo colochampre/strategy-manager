@@ -22,6 +22,20 @@ The owner's words are quoted as written.
   - Drafted 2026-11-28: a Guide entry in the sidebar; a Reminders card (the TradingView alert expiry dates an author enters, with a notice 7 days before and on the day); the recommendations by topic, foldable, each naming the exchanges it applies to. Rendered with headless Edge at 1400 and 1600 px. Waiting on the owner.
 - [ ] MT.1 (S1) The guide in the panel, as the approved ex17. Waits on MT.0's approval.
 - [ ] MT.2 (S2, S3) The alert routing. Contract first, from a mapping of `reconciliation/` and `notifications/`.
+  - Mapped 2026-11-28 by a read-only Sonnet explorer. What it found:
+    - `attention.py:sort_confirmed` has two callers: `AnnounceNeedsOwner` (the Telegram ERROR and the daily reminder) and `ReadConfirmed` (`GET /reconciliation/confirmed`, which feeds the nav badge, the Discrepancies page and the admin's Notifications feed).
+    - `GET /reconciliation/discrepancies` (the raw list) and the key-delete exposure guard read the rows without it.
+    - `ConfirmedRow` carries no user, pool or symbol, so "touched" must be an input.
+    - Attempts and ledger rows carry `user_id`, `exchange`, `venue`, `settlement_currency` and a raw `symbol`, no `pool_id`; `market_spellings` gives the SQL spelling set; a live fill is one whose `exchange_fill_id` does not start with `fake-fill-`.
+  - **Draft contract, not yet approved:**
+    - "Touched" is computed at read time, no migration: one batched query per read answers, for the open `NO_MATCHING_ALLOCATION` rows, whether the row's user has on that `(exchange, venue, settlement_currency)` and market any execution attempt (any status, as S3 says "any execution attempt") or any live ledger fill, ever, matched through `market_spellings`. It takes no advisory lock.
+    - `ConfirmedRow` gains `touched`; `to_confirmed_row` fills it; `attention.py` returns a new group, `USER_ONLY`, for a CONFIRMED, unresolved `NO_MATCHING_ALLOCATION` that was never touched. Every other row is routed as today.
+    - `USER_ONLY` rows reach no operator surface: not the Telegram ERROR, not the daily reminder, not `needs_owner` (so not the badge, the Discrepancies page or the admin's feed), and not the raw `GET /reconciliation/discrepancies` list.
+    - The row's own user gets a quiet Notice in the feed: kind `NOTICE`, event `MANUAL_POSITION`, id `manual:<discrepancy id>`, the exchange, the pair and when it was confirmed. It disappears when the row resolves (the position closed). No push. An admin who trades by hand gets it as a user.
+    - What fails without a log line: `AnnounceNeedsOwner` logs at INFO how many rows it routed to their users, by id, so a real orphan sent the wrong way still leaves a trace. A failed touched query fails the read, as any read today; it never falls back to "never touched".
+    - Unchanged: the scan, the classification, the resolution, the key-delete guard (an open row still blocks deleting that key) and the user's own mark on an open position.
+    - Privacy: the Notice shows a user their own position, which the panel already shows them. No new sharing, so no privacy version bump.
+    - Risk: items 4 and 6 (an operator alert silenced by mistake would hide a real orphan); an independent verifier after the gates.
 - [ ] MT.3 (S4) The automatic booking of a shared close. Contract first.
 
 ## Log
