@@ -48,6 +48,12 @@ The owner's words are quoted as written.
     - "Touched" only grows. Hard-deleting attempts or ledger rows (the PNUT precedent) would make a market untouched again and silence it.
     - The INFO line repeats at every booking-prepare run while a manual position stays open.
     - `status=resolved` on `/discrepancies` still asks the touched question: one statement, harmless.
+  - *Delivered 2026-11-28 as PR #156*, eight commits: the prototype (MT.0), the mapping and the contract (L4, L5), MT.2, its two regression tests and the record of the build. The owner merged it with a merge commit, `651c0336dd6f`.
+    - **Deploy, run by the owner**, by `deploy_651c0336dd6f.sh`, at 17:34 UTC (94 minutes into the 4h candle). No migration: 0 files under `backend/migrations` changed since `f76014f079db`, and production read `0048`.
+      - Open confirmed `NO_MATCHING_ALLOCATION` rows before the restart: 0.
+      - Both services restarted, `strategy-api` and `strategy-worker` `active`.
+      - The bundle (pps.6), built from a clean worktree of `origin/main` at `651c0336dd6f`: 29 entries, SHA-256 `26faf92d9a7f2dc2a6868aacb8f83e5afb01aab8c6f829f8aa1eacbf53d11a5b`. The VPS answered the checksum `OK`, `readable`, `bundle 651c0336dd6f`, `panel: 200 text/html`.
+      - `401` without identity on `/api/notifications` and on `/api/reconciliation/discrepancies`, and 0 ERROR, CRITICAL or Traceback lines since the restart.
 - [ ] MT.3 (S4) The automatic booking of a shared close. Contract first.
 
 ## Log
