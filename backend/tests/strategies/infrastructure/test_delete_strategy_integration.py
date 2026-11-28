@@ -221,6 +221,7 @@ async def test_a_never_enabled_strategy_is_deleted_and_no_table_carries_its_id(
 
     tables = await _tables_with_a_strategy_id(factory)
     assert tables == [
+        "booking_proposal_shares",
         "booking_proposals",
         "invite_codes",
         "ledger_entries",
