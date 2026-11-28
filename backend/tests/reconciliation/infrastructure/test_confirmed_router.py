@@ -114,7 +114,7 @@ async def client(
     pg_session_factory: async_sessionmaker[AsyncSession],
 ) -> AsyncIterator[AsyncClient]:
     async with pg_session_factory() as session:
-        await session.execute(text("TRUNCATE booking_proposals"))
+        await session.execute(text("TRUNCATE booking_proposals CASCADE"))
         await session.commit()
 
     app = FastAPI()

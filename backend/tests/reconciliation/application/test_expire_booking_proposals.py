@@ -85,6 +85,7 @@ from tests.ledger.infrastructure.conftest import (
 )
 from tests.owner import OWNER_ID, ensure_pool
 from tests.pg_drop import drop_database_if_exists
+from tests.reconciliation.application.auto_booking_support import real_allocation_nets
 
 pytestmark = pytest.mark.integration
 
@@ -484,6 +485,7 @@ async def test_pending_past_24h_expires_and_is_reproposable(
             proposal_expiry_seconds=86_400,
             dry_run=False,
             system_order_ids=SystemOrderIdsAdapter(session),
+            allocation_nets=real_allocation_nets(session),
         )
         sweep_result = await prepare.sweep(uuid4())
 
@@ -534,6 +536,7 @@ async def test_approve_refuses_expired_but_unswept_proposal(
             clock=_FrozenClock(NOW),
             commit=_SessionCommit(session),
             dry_run=False,
+            allocation_nets=real_allocation_nets(session),
         )
         result = await use_case.approve(scenario.proposal_id, "owner")
 

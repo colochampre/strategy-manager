@@ -126,6 +126,11 @@ class BookingRefusal(StrEnum):
     VENUE_READ_FAILED = "VENUE_READ_FAILED"
     NO_ORDER_ID = "NO_ORDER_ID"
     SEVERAL_ALLOCATIONS = "SEVERAL_ALLOCATIONS"
+    """No longer produced since a close over several allocations on one side is shared
+    out (manual-trading MT.3); kept so a code remembered before it still reads."""
+    OPPOSITE_SIDES = "OPPOSITE_SIDES"
+    BASE_FEE_SHARED = "BASE_FEE_SHARED"
+    SPLIT_REFUSED = "SPLIT_REFUSED"
     SUPPRESSED_BY_REJECTION = "SUPPRESSED_BY_REJECTION"
     GROWS_OR_FLIPS = "GROWS_OR_FLIPS"
     SYSTEM_ORDER_FILL = "SYSTEM_ORDER_FILL"
@@ -143,6 +148,13 @@ BOOKING_REFUSAL_PHRASES: Mapping[BookingRefusal, str] = MappingProxyType(
         BookingRefusal.VENUE_READ_FAILED: "the venue fills could not be read",
         BookingRefusal.NO_ORDER_ID: "a venue fill carries no order id",
         BookingRefusal.SEVERAL_ALLOCATIONS: "the close spans several open allocations",
+        BookingRefusal.OPPOSITE_SIDES: "the open allocations are not all on the same side",
+        BookingRefusal.BASE_FEE_SHARED: (
+            "a fill's fee is not in the settlement currency, so the close cannot be shared exactly"
+        ),
+        BookingRefusal.SPLIT_REFUSED: (
+            "the close cannot be shared exactly over the open allocations"
+        ),
         BookingRefusal.SUPPRESSED_BY_REJECTION: "the owner already rejected this exact difference",
         BookingRefusal.GROWS_OR_FLIPS: "the venue position grew or flipped instead of shrinking",
         BookingRefusal.SYSTEM_ORDER_FILL: "a fill belongs to an order this system placed",

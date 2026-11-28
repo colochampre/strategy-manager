@@ -192,7 +192,7 @@ async def test_approved_since_keeps_the_window_and_the_open_discrepancies_and_no
     pg_session_factory: async_sessionmaker[AsyncSession], pg_engine: AsyncEngine
 ) -> None:
     async with pg_session_factory() as session:
-        await session.execute(text("TRUNCATE booking_proposals"))
+        await session.execute(text("TRUNCATE booking_proposals CASCADE"))
         await session.commit()
     strategy_id, allocation_id = await _allocation(pg_session_factory)
 

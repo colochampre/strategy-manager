@@ -153,7 +153,7 @@ async def _authenticated_client(
     # table, and every Unit 7 test below writes proposals that would
     # otherwise leak into the NEXT test's ``list_pending`` results.
     async with pg_session_factory() as session:
-        await session.execute(text("TRUNCATE booking_proposals"))
+        await session.execute(text("TRUNCATE booking_proposals CASCADE"))
         await session.commit()
 
     app = _app()

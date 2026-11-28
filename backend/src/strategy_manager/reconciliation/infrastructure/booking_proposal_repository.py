@@ -40,14 +40,18 @@ from strategy_manager.reconciliation.application.ports import (
     BookingProposalNotFound,
     BookingProposalRecord,
     NewBookingProposal,
+    ProposalShare,
     ProposedFillSnapshot,
 )
+from strategy_manager.reconciliation.application.shared_close import shares_problem
 from strategy_manager.reconciliation.domain.discrepancy import DiscrepancyKind, Observation
 from strategy_manager.reconciliation.infrastructure.models import (
     BookingProposalRow,
+    BookingProposalShareRow,
     ReconciliationDiscrepancyRow,
 )
 from strategy_manager.reconciliation.infrastructure.pool_lookup import pool_id_for
+from strategy_manager.shared.domain.errors import InvariantViolation
 
 PENDING_PER_DISCREPANCY_CONSTRAINT = "ux_booking_proposals_pending_per_discrepancy"
 
@@ -106,7 +110,25 @@ def _fill_from_json(payload: dict[str, Any]) -> ProposedFillSnapshot:
     )
 
 
-def _to_domain(row: BookingProposalRow) -> BookingProposalRecord:
+def _share_to_domain(row: BookingProposalShareRow) -> ProposalShare:
+    return ProposalShare(
+        allocation_id=row.allocation_id,
+        strategy_id=row.strategy_id,
+        exchange_fill_id=row.exchange_fill_id,
+        quantity=row.quantity,
+        fee=row.fee,
+    )
+
+
+def _ordered(shares: Sequence[ProposalShare]) -> tuple[ProposalShare, ...]:
+    """By allocation id, then fill id: the one order every reader of a proposal's
+    shares sees, whatever order the rows came back in."""
+    return tuple(sorted(shares, key=lambda s: (s.allocation_id, s.exchange_fill_id)))
+
+
+def _to_domain(
+    row: BookingProposalRow, shares: Sequence[ProposalShare] = ()
+) -> BookingProposalRecord:
     return BookingProposalRecord(
         id=row.id,
         user_id=row.user_id,
@@ -133,6 +155,7 @@ def _to_domain(row: BookingProposalRow) -> BookingProposalRecord:
         decided_by=row.decided_by,
         decision_reason=row.decision_reason,
         execution_attempt_id=row.execution_attempt_id,
+        shares=_ordered(shares),
     )
 
 
@@ -142,8 +165,42 @@ class SqlAlchemyBookingProposalRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
+    async def _shares_of(
+        self, proposal_ids: Sequence[UUID]
+    ) -> dict[UUID, list[ProposalShare]]:
+        """The shares of each proposal, in ONE statement; a proposal that closes one
+        allocation has none and is absent from the answer."""
+        if not proposal_ids:
+            return {}
+        rows = await self._session.execute(
+            select(BookingProposalShareRow).where(
+                BookingProposalShareRow.proposal_id.in_(list(proposal_ids))
+            )
+        )
+        shares: dict[UUID, list[ProposalShare]] = {}
+        for share in rows.scalars().all():
+            shares.setdefault(share.proposal_id, []).append(_share_to_domain(share))
+        return shares
+
     async def insert(self, proposal: NewBookingProposal) -> BookingProposalRecord | None:
         _require_aware(proposal.expires_at, "expires_at")
+        if len(proposal.observed_allocation_ids) > 1 or proposal.shares:
+            # A close shared by several allocations: the CHECK cannot see its
+            # shares, so what they must be is asserted here, before anything is
+            # written (manual-trading MT.3).
+            problem = shares_problem(
+                proposal.observed_allocation_ids, proposal.fills, proposal.shares
+            )
+            if problem is not None:
+                raise InvariantViolation(
+                    f"discrepancy {proposal.discrepancy_id}: refusing to freeze a shared "
+                    f"close, {problem}"
+                )
+            if proposal.allocation_id not in proposal.observed_allocation_ids:
+                raise InvariantViolation(
+                    f"discrepancy {proposal.discrepancy_id}: the proposal's allocation "
+                    f"{proposal.allocation_id} is not one the discrepancy observed"
+                )
         pool_id = await pool_id_for(
             self._session,
             proposal.user_id,
@@ -177,11 +234,25 @@ class SqlAlchemyBookingProposalRepository:
             async with self._session.begin_nested():
                 self._session.add(row)
                 await self._session.flush()
+                # Inside the same SAVEPOINT: a collision on the pending key leaves
+                # neither the proposal nor any of its shares behind.
+                for share in proposal.shares:
+                    self._session.add(
+                        BookingProposalShareRow(
+                            proposal_id=row.id,
+                            allocation_id=share.allocation_id,
+                            strategy_id=share.strategy_id,
+                            exchange_fill_id=share.exchange_fill_id,
+                            quantity=share.quantity,
+                            fee=share.fee,
+                        )
+                    )
+                await self._session.flush()
         except IntegrityError as error:
             if _constraint_name(error) == PENDING_PER_DISCREPANCY_CONSTRAINT:
                 return None
             raise
-        return _to_domain(row)
+        return _to_domain(row, proposal.shares)
 
     async def get_for_update(self, proposal_id: UUID) -> BookingProposalRecord:
         # Unscoped by design: the caller holds only the proposal's id and learns
@@ -214,7 +285,7 @@ class SqlAlchemyBookingProposalRepository:
         ).scalar_one_or_none()
         if row is None:
             raise BookingProposalNotFound(f"no booking proposal {proposal_id}")
-        return _to_domain(row)
+        return _to_domain(row, (await self._shares_of([row.id])).get(row.id, ()))
 
     async def mark_state(
         self,
@@ -252,7 +323,9 @@ class SqlAlchemyBookingProposalRepository:
             select(_Row).where(_Row.state == _PENDING).order_by(_Row.expires_at.asc()).limit(limit)
         )
         result = await self._session.execute(stmt)
-        return [_to_domain(row) for row in result.scalars().all()]
+        rows = result.scalars().all()
+        shares = await self._shares_of([row.id for row in rows])
+        return [_to_domain(row, shares.get(row.id, ())) for row in rows]
 
     async def has_matching_rejection(
         self, user_id: UUID, discrepancy_id: UUID, observation: Observation
@@ -398,7 +471,16 @@ class SqlAlchemyBookingProposalRepository:
         ``booking_proposals`` count (design.md addendum 9x, § C). A proposal
         keeps ``fk_booking_proposals_strategy``, so it blocks a delete whatever
         its state."""
+        # A proposal shared by several allocations names the first one's strategy in
+        # its own column and every one's in its shares: either blocks the delete.
+        named_by_a_share = (
+            select(BookingProposalShareRow.proposal_id)
+            .where(BookingProposalShareRow.strategy_id == strategy_id)
+            .scalar_subquery()
+        )
         result = await self._session.execute(
-            select(func.count()).select_from(_Row).where(_Row.strategy_id == strategy_id)
+            select(func.count())
+            .select_from(_Row)
+            .where(or_(_Row.strategy_id == strategy_id, _Row.id.in_(named_by_a_share)))
         )
         return result.scalar_one()

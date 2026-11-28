@@ -12,6 +12,8 @@ import pytest
 
 from strategy_manager.reconciliation.domain.booking import (
     BOOKABLE_KINDS,
+    BOOKING_REFUSAL_PHRASES,
+    BookingRefusal,
     BookingState,
     MatchedBooking,
     MatchRefusalReason,
@@ -339,3 +341,19 @@ def test_a_difference_is_automatic_only_when_it_reduces_the_position(
 @pytest.mark.parametrize("ledger", ["0.5", "-0.5", "12.345", "-0.001"])
 def test_a_full_close_is_always_accepted(ledger: str) -> None:
     assert reduces_position(Decimal(ledger), Decimal("0")) is True
+
+
+# --- The shared close's refusal codes (manual-trading MT.3) ------------------
+
+
+def test_every_refusal_code_has_its_fixed_phrase_the_shared_close_ones_included() -> None:
+    assert set(BOOKING_REFUSAL_PHRASES) == set(BookingRefusal)
+    assert BOOKING_REFUSAL_PHRASES[BookingRefusal.OPPOSITE_SIDES] == (
+        "the open allocations are not all on the same side"
+    )
+    assert BOOKING_REFUSAL_PHRASES[BookingRefusal.BASE_FEE_SHARED] == (
+        "a fill's fee is not in the settlement currency, so the close cannot be shared exactly"
+    )
+    assert BOOKING_REFUSAL_PHRASES[BookingRefusal.SPLIT_REFUSED] == (
+        "the close cannot be shared exactly over the open allocations"
+    )

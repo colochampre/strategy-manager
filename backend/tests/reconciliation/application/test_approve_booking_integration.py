@@ -85,6 +85,7 @@ from tests.ledger.infrastructure.conftest import (
 )
 from tests.owner import OWNER_ID, ensure_pool
 from tests.pg_drop import drop_database_if_exists
+from tests.reconciliation.application.auto_booking_support import real_allocation_nets
 
 pytestmark = pytest.mark.integration
 
@@ -392,6 +393,7 @@ async def _approve(
             clock=_FrozenClock(at),
             commit=_SessionCommit(session),
             dry_run=dry_run,
+            allocation_nets=real_allocation_nets(session),
         )
         return await use_case.approve(proposal_id, decided_by)
 

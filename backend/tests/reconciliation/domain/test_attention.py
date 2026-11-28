@@ -162,21 +162,30 @@ _ROWS: list[tuple[str, ConfirmedRow, Attention | None]] = [
         _row(_FULL, confirmed_at=_PAST, approved=(_same_by_value(_SINGLE),)),
         Attention(_NEEDS, NeedsOwnerReason.NOT_BOOKED),
     ),
-    # Rule 3: more than one open allocation (Q9), inside or past the grace.
+    # More than one open allocation no longer has a rule of its own (manual-trading
+    # MT.3): a close shared by allocations on one side is booked like a single
+    # allocation's, so it waits the same grace, and the refusals that keep one from
+    # being booked (opposite sides, a fee in the base coin) are told by the reason
+    # the sweep remembers, once the grace has passed, as every other refusal is.
     (
         "full-two-allocations-inside-grace",
         _row(_FULL, allocations=2, confirmed_at=_INSIDE),
-        Attention(_NEEDS, NeedsOwnerReason.SEVERAL_ALLOCATIONS),
+        Attention(_BEING),
     ),
     (
         "full-three-allocations-past-grace",
         _row(_FULL, allocations=3, confirmed_at=_PAST),
-        Attention(_NEEDS, NeedsOwnerReason.SEVERAL_ALLOCATIONS),
+        Attention(_NEEDS, NeedsOwnerReason.NOT_BOOKED),
     ),
     (
         "single-two-allocations-inside-grace",
         _row(_SINGLE, allocations=2, confirmed_at=_INSIDE),
-        Attention(_NEEDS, NeedsOwnerReason.SEVERAL_ALLOCATIONS),
+        Attention(_BEING),
+    ),
+    (
+        "full-two-allocations-booked-is-booked",
+        _row(_FULL, allocations=2, confirmed_at=_PAST, approved=(_same_by_value(_FULL),)),
+        Attention(_BOOKED),
     ),
     # Rule 4: unbooked past the grace (Q3). Exactly at the grace is inside.
     (

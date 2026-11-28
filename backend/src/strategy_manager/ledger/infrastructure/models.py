@@ -28,11 +28,17 @@ class LedgerEntryRow(Base):
         #
         # Per user since migration ``0030``: two users may each record the same
         # exchange fill id, one user may not record it twice.
+        #
+        # Per allocation since migration ``0049`` (manual-trading MT.3): a close
+        # shared by several allocations is ONE venue fill booked as one row per
+        # allocation, each carrying the venue's own fill id. The same fill may not
+        # be written twice for the SAME allocation.
         UniqueConstraint(
             "user_id",
             "exchange",
             "venue",
             "exchange_fill_id",
+            "allocation_id",
             name="ux_ledger_exchange_fill",
         ),
     )

@@ -15,10 +15,16 @@ still-open outer transaction, mirroring
 aborted Postgres transaction would otherwise take the caller's subsequent
 ``mark_state`` call down with it, turning an expected outcome into the
 failure the proposal forbids.
+
+``write_many`` is the same write for a close SHARED by several allocations
+(manual-trading MT.3): every attempt and every row of every allocation inside ONE
+SAVEPOINT, so a collision on any of them rolls back all of them. ``write`` is
+the single-allocation case of it, byte for byte what it always did.
 """
 
 from collections.abc import Sequence
 from dataclasses import replace
+from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -40,7 +46,8 @@ from strategy_manager.reconciliation.application.ports import (
 from strategy_manager.shared.domain.errors import InvariantViolation
 
 # The live name of ``ledger_entries.ux_ledger_exchange_fill`` (migrations
-# ``0019``, ``0030``; the name survived the per-user rebuild), verified against
+# ``0019``, ``0030``, ``0049``; the name survived the per-user rebuild and the
+# widening to one row per allocation), verified against
 # ``ledger/infrastructure/repository.py``'s own ``_FILL_INDEX`` constant and the
 # migration itself -- recorded here (this module's own copy, not an import of
 # that module-private name) so this writer can identify the collision by
@@ -75,6 +82,16 @@ class SqlAlchemyBookingWriter:
     async def write(
         self, attempt: ExecutionAttempt, fill_records: Sequence[FillRecord]
     ) -> BookingWriteResult:
+        return await self._write([(attempt, fill_records)])
+
+    async def write_many(
+        self, writes: Sequence[tuple[ExecutionAttempt, Sequence[FillRecord]]]
+    ) -> BookingWriteResult:
+        if not writes:
+            raise InvariantViolation("a booking writes at least one attempt")
+        return await self._write(writes)
+
+    async def _user_of(self, attempt: ExecutionAttempt) -> UUID:
         # The attempt is its reservation's user's, whichever side it is on (an
         # open through ``reservation_id``, a close through
         # ``closes_allocation_id``), which is also the proposal's user:
@@ -95,27 +112,35 @@ class SqlAlchemyBookingWriter:
             raise InvariantViolation(
                 f"booking attempt {attempt.id} names a reservation that does not exist"
             )
+        return user_id
+
+    async def _write(
+        self, writes: Sequence[tuple[ExecutionAttempt, Sequence[FillRecord]]]
+    ) -> BookingWriteResult:
+        users = [await self._user_of(attempt) for attempt, _ in writes]
+        first_attempt_id = writes[0][0].id
         try:
             # A SAVEPOINT, not the outer transaction -- see module
             # docstring. ``ApproveBooking`` still needs to call
             # ``mark_state`` in the SAME transaction after either outcome.
             async with self._session.begin_nested():
-                await self._attempts.insert(user_id, attempt)
-                for fill in fill_records:
-                    # The ledger row is the reservation's user's, like the attempt.
-                    await self._record_fill.record(replace(fill, user_id=user_id))
+                for (attempt, fill_records), user_id in zip(writes, users, strict=True):
+                    await self._attempts.insert(user_id, attempt)
+                    for fill in fill_records:
+                        # The ledger row is the reservation's user's, like the attempt.
+                        await self._record_fill.record(replace(fill, user_id=user_id))
         except IntegrityError as error:
             name = _constraint_name(error)
             if name not in _EXPECTED_CONSTRAINTS:
                 raise
             return BookingWriteResult(
                 outcome=BookingWriteOutcome.ALREADY_RECORDED,
-                execution_attempt_id=attempt.id,
+                execution_attempt_id=first_attempt_id,
                 fills_written=0,
                 reason=name,
             )
         return BookingWriteResult(
             outcome=BookingWriteOutcome.WRITTEN,
-            execution_attempt_id=attempt.id,
-            fills_written=len(fill_records),
+            execution_attempt_id=first_attempt_id,
+            fills_written=sum(len(fill_records) for _, fill_records in writes),
         )

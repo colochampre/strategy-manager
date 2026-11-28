@@ -251,11 +251,23 @@ async def test_each_needs_owner_item_carries_the_reason_of_its_rule() -> None:
 
     reading = await use_case.read()
 
+    # A close over several allocations has no reason of its own any more (manual-trading
+    # MT.3): unbooked past the grace it is NOT_BOOKED, like a single allocation's.
     assert {d.discrepancy_id: d.reason for d in reading.needs_owner} == {
         not_bookable.id: NeedsOwnerReason.NOT_BOOKABLE,
-        several.id: NeedsOwnerReason.SEVERAL_ALLOCATIONS,
+        several.id: NeedsOwnerReason.NOT_BOOKED,
         not_booked.id: NeedsOwnerReason.NOT_BOOKED,
     }
+
+
+async def test_a_close_over_several_allocations_inside_the_grace_is_being_booked() -> None:
+    row = _row(allocations=[uuid4(), uuid4()], confirmed_ago=10)
+    use_case, _, _ = _use_case([row])
+
+    reading = await use_case.read()
+
+    assert [d.discrepancy_id for d in reading.being_booked] == [row.id]
+    assert reading.needs_owner == ()
 
 
 async def test_a_being_booked_item_has_no_reason() -> None:

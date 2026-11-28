@@ -239,6 +239,21 @@ class FakeAllocationOwner:
         return self._owners[allocation_id]
 
 
+class FakeAllocationNets:
+    """Models ``AllocationNetsPort``: the nets of one market's open allocations, as
+    the ledger would answer them right now."""
+
+    def __init__(self, nets: dict[UUID, Decimal] | None = None) -> None:
+        self.nets = dict(nets or {})
+        self.calls: list[tuple[UUID, PoolKey, str]] = []
+
+    async def nets_for(
+        self, user_id: UUID, pool: PoolKey, market: str
+    ) -> dict[UUID, Decimal]:
+        self.calls.append((user_id, pool, market))
+        return dict(self.nets)
+
+
 class FakeSystemOrderIds:
     """Models ``SystemOrderIdsPort``: whether any of a set of venue order ids
     is the order id of an attempt this system placed in the SAME pool."""
@@ -353,6 +368,7 @@ def _build(
     proposal_expiry_seconds: int = PROPOSAL_EXPIRY_SECONDS,
     system_order_ids: FakeSystemOrderIds | None = None,
     user_fill_readers: FakeUserFillReaders | None = None,
+    allocation_nets: FakeAllocationNets | None = None,
 ) -> tuple[
     PrepareBooking,
     FakeDiscrepancyRepository,
@@ -380,6 +396,7 @@ def _build(
         proposal_expiry_seconds=proposal_expiry_seconds,
         dry_run=dry_run,
         system_order_ids=system_order_ids or FakeSystemOrderIds(),
+        allocation_nets=allocation_nets or FakeAllocationNets(),
     )
     return use_case, discrepancy_repo, proposals, registry, recorded_ids, commit
 
@@ -958,34 +975,87 @@ async def test_a_bookable_discrepancy_with_no_open_allocation_id_raises() -> Non
 # --- Money-critical: a full close spread over several allocations -----------
 
 
-async def test_full_close_over_several_allocations_is_refused_never_booked_to_one(
+async def test_full_close_over_several_allocations_is_never_booked_to_one(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Rung 2 fires for ANY number of open allocations: a flat venue closed
     all of them. Booking the whole close against the first allocation would
     drive it negative and leave the others open, a permanent corruption of
-    an append-only ledger. Splitting it would need an invented FIFO or
-    pro-rata rule, which the owner ruled out, so it is refused."""
-    first, second = uuid4(), uuid4()
+    an append-only ledger. It is shared (manual-trading MT.3) -- each allocation
+    takes its own net -- and when the ledger no longer holds the allocations the
+    scan named, it is refused: never booked against one."""
+    first, second = sorted([uuid4(), uuid4()])
     discrepancy = _discrepancy(
-        ledger_net_base=Decimal("0.5"), open_allocation_ids=(first, second)
+        ledger_net_base=Decimal("0.5"), open_allocation_ids=(second, first)
     )
     reader = FakeVenueFillReader([_fill(quantity=Decimal("0.5"))])
     use_case, _, proposals, _, _, _ = _build(
         discrepancies=[discrepancy],
         venue_readers={("bybit", "usdt-m"): reader},
         owners={first: uuid4(), second: uuid4()},
+        allocation_nets=FakeAllocationNets({first: Decimal("0.2")}),  # the second moved
     )
 
     with caplog.at_level(logging.WARNING):
-        await use_case.sweep(uuid4())
+        result = await use_case.sweep(uuid4())
 
     assert proposals.inserted == []
+    assert result.refusals == {discrepancy.id: BookingRefusal.SPLIT_REFUSED}
     warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
     assert any(
         str(discrepancy.id) in r.getMessage() and "2 open allocations" in r.getMessage()
         for r in warnings
     )
+
+
+async def test_full_close_over_several_allocations_is_shared_out_over_the_nets_read_now() -> None:
+    first, second = sorted([uuid4(), uuid4()])
+    owner_first, owner_second = uuid4(), uuid4()
+    discrepancy = _discrepancy(
+        ledger_net_base=Decimal("0.5"), open_allocation_ids=(second, first)
+    )
+    reader = FakeVenueFillReader([_fill(quantity=Decimal("0.5"))])
+    nets = FakeAllocationNets({second: Decimal("0.3"), first: Decimal("0.2")})
+    use_case, _, proposals, _, _, _ = _build(
+        discrepancies=[discrepancy],
+        venue_readers={("bybit", "usdt-m"): reader},
+        owners={first: owner_first, second: owner_second},
+        allocation_nets=nets,
+    )
+
+    result = await use_case.sweep(uuid4())
+
+    [proposal] = proposals.inserted
+    assert result.proposals_prepared == 1
+    # The columns every reader of the single shape reads name the first allocation.
+    assert (proposal.allocation_id, proposal.strategy_id) == (first, owner_first)
+    assert tuple(proposal.observed_allocation_ids) == (second, first)
+    assert [
+        (s.allocation_id, s.strategy_id, s.quantity, s.fee) for s in proposal.shares
+    ] == [
+        (first, owner_first, Decimal("0.2"), Decimal("0")),
+        (second, owner_second, Decimal("0.3"), Decimal("0")),
+    ]
+    # The nets are the user's own, on the market key, in the discrepancy's pool.
+    assert nets.calls == [(discrepancy.user_id, POOL_A, "STXUSDT")]
+
+
+async def test_a_close_of_one_allocation_asks_for_no_nets_and_carries_no_shares() -> None:
+    allocation_id = uuid4()
+    discrepancy = _discrepancy(open_allocation_ids=(allocation_id,))
+    nets = FakeAllocationNets()
+    use_case, _, proposals, _, _, _ = _build(
+        discrepancies=[discrepancy],
+        venue_readers={("bybit", "usdt-m"): FakeVenueFillReader([_fill()])},
+        owners={allocation_id: uuid4()},
+        allocation_nets=nets,
+    )
+
+    await use_case.sweep(uuid4())
+
+    [proposal] = proposals.inserted
+    assert proposal.shares == ()
+    assert nets.calls == []
 
 
 # --- A fill the ledger cannot hold is never proposed -----------------------
@@ -1355,7 +1425,7 @@ def _suppressed_by_rejection() -> tuple[DiscrepancyRecord, FakeVenueFillReader, 
         pytest.param(_venue_read_failed, BookingRefusal.VENUE_READ_FAILED, id="venue-read-failed"),
         pytest.param(_no_order_id, BookingRefusal.NO_ORDER_ID, id="no-order-id"),
         pytest.param(
-            _several_allocations, BookingRefusal.SEVERAL_ALLOCATIONS, id="several-allocations"
+            _several_allocations, BookingRefusal.SPLIT_REFUSED, id="several-allocations-moved"
         ),
         pytest.param(
             _suppressed_by_rejection,

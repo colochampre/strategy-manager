@@ -34,6 +34,7 @@ from strategy_manager.execution.infrastructure.repository import (
     SqlAlchemyExecutionAttemptRepository,
 )
 from strategy_manager.ledger.application.read_recorded_fill_ids import ReadRecordedFillIds
+from strategy_manager.ledger.application.read_symbol_positions import ReadSymbolPositions
 from strategy_manager.ledger.application.record_fill import RecordFill
 from strategy_manager.ledger.infrastructure.repository import SqlAlchemyLedgerRepository
 from strategy_manager.reconciliation.application.announce_needs_owner import (
@@ -57,6 +58,7 @@ from strategy_manager.reconciliation.application.ports import (
     VenueFill,
 )
 from strategy_manager.reconciliation.application.prepare_booking import PrepareBooking
+from strategy_manager.reconciliation.application.read_allocation_nets import ReadAllocationNets
 from strategy_manager.reconciliation.domain.discrepancy import DiscrepancyKind
 from strategy_manager.reconciliation.infrastructure.allocation_owner_adapter import (
     AllocationOwnerAdapter,
@@ -232,19 +234,28 @@ class FakeVenueFillReaderRegistry:
         return self
 
 
-def venue_fill(quantity: str, *, side: str = "SELL", price: str = "2.6") -> VenueFill:
+def venue_fill(
+    quantity: str,
+    *,
+    side: str = "SELL",
+    price: str = "2.6",
+    fee: str = "0",
+    fee_currency: str = "USDT",
+    filled_at: datetime = VENUE_FILLED_AT,
+    market: str = MARKET_SYMBOL,
+) -> VenueFill:
     """A fill spelled the way the venue spells the market (``STXUSDT``)."""
 
     return VenueFill(
         exchange_fill_id=f"VF-{uuid4()}",
         exchange_order_id=f"VO-{uuid4()}",
-        symbol=MARKET_SYMBOL,
+        symbol=market,
         side=side,
         quantity=Decimal(quantity),
         price=Decimal(price),
-        fee=Decimal("0"),
-        fee_currency="USDT",
-        filled_at=VENUE_FILLED_AT,
+        fee=Decimal(fee),
+        fee_currency=fee_currency,
+        filled_at=filled_at,
     )
 
 
@@ -259,6 +270,12 @@ def claimed_job() -> ClaimedJob:
 
 
 # --- The real wiring ---------------------------------------------------------
+
+
+def real_allocation_nets(session: AsyncSession) -> ReadAllocationNets:
+    """The per-allocation nets, read the way ``main.py`` wires them."""
+
+    return ReadAllocationNets(ReadSymbolPositions(SqlAlchemyLedgerRepository(session)))
 
 
 def build_approve_booking(
@@ -282,6 +299,7 @@ def build_approve_booking(
         clock=FrozenClock(at),
         commit=commit or SessionCommit(session),  # type: ignore[arg-type]
         dry_run=dry_run,
+        allocation_nets=real_allocation_nets(session),
     )
 
 
@@ -301,6 +319,7 @@ def build_prepare_booking(
         proposal_expiry_seconds=86400,
         dry_run=False,
         system_order_ids=SystemOrderIdsAdapter(session),
+        allocation_nets=real_allocation_nets(session),
     )
 
 
@@ -376,10 +395,15 @@ class Scenario:
 
 
 async def seed_open_allocation(
-    session_factory: async_sessionmaker[AsyncSession], *, quantity: str
+    session_factory: async_sessionmaker[AsyncSession],
+    *,
+    quantity: str,
+    side: str = "BUY",
+    ledger_symbol: str = LEDGER_SYMBOL,
 ) -> tuple[UUID, UUID]:
     """A strategy, its FILLED reservation (the allocation) and one OPEN ledger
-    BUY of ``quantity`` under ``LEDGER_SYMBOL``."""
+    fill of ``quantity`` under ``ledger_symbol`` (``LEDGER_SYMBOL`` by default): a
+    ``BUY`` opens a long, a ``SELL`` a short."""
 
     strategy_id, signal_id, reservation_id, attempt_id = uuid4(), uuid4(), uuid4(), uuid4()
     await seed_strategy(
@@ -412,7 +436,7 @@ async def seed_open_allocation(
         exchange=POOL[0],
         venue=POOL[1],
         settlement_currency=POOL[2],
-        symbol=LEDGER_SYMBOL,
+        symbol=ledger_symbol,
         status="FILLED",
     )
     async with session_factory() as session:
@@ -425,8 +449,8 @@ async def seed_open_allocation(
                 exchange=POOL[0],
                 venue=POOL[1],
                 settlement_currency=POOL[2],
-                symbol=LEDGER_SYMBOL,
-                side="BUY",
+                symbol=ledger_symbol,
+                side=side,
                 quantity=Decimal(quantity),
                 price=Decimal("2.5"),
                 fee=Decimal("0"),
@@ -452,10 +476,12 @@ async def seed_confirmed_discrepancy(
     confirmed_at: datetime = CONFIRMED_AT,
     symbol: str = MARKET_SYMBOL,
     user_id: UUID = OWNER_ID,
+    allocation_ids: Sequence[UUID] | None = None,
 ) -> UUID:
     """A CONFIRMED, open discrepancy row for ``symbol`` (``MARKET_SYMBOL`` by
     default; only one open row exists per market, so a second one in the same
-    test names another)."""
+    test names another). ``allocation_ids`` names several open allocations (a
+    shared close); by default it is ``allocation_id`` alone."""
 
     discrepancy_id, scan_id = uuid4(), uuid4()
     async with session_factory() as session:
@@ -469,7 +495,7 @@ async def seed_confirmed_discrepancy(
                 "first_scan_id, last_scan_id) "
                 "VALUES (:id, :user_id, :pool_id, :exchange, :venue, :settlement_currency, "
                 ":symbol, :kind, "
-                ":venue_net, :ledger_net, ARRAY[:allocation_id]::uuid[], 'CONFIRMED', "
+                ":venue_net, :ledger_net, CAST(:allocation_ids AS uuid[]), 'CONFIRMED', "
                 ":first_observed_at, :first_observed_at, :confirmed_at, :scan_id, :scan_id)"
             ),
             {
@@ -483,7 +509,7 @@ async def seed_confirmed_discrepancy(
                 "kind": kind.value,
                 "venue_net": Decimal(venue_net),
                 "ledger_net": Decimal(ledger_net),
-                "allocation_id": allocation_id,
+                "allocation_ids": list(allocation_ids or [allocation_id]),
                 "first_observed_at": FIRST_OBSERVED_AT,
                 "confirmed_at": confirmed_at,
                 "scan_id": scan_id,
@@ -513,6 +539,126 @@ async def seed_scenario(
         symbol=symbol,
     )
     return Scenario(strategy_id, allocation_id, discrepancy_id)
+
+
+async def record_extra_fill(
+    session_factory: async_sessionmaker[AsyncSession],
+    *,
+    strategy_id: UUID,
+    allocation_id: UUID,
+    side: str,
+    quantity: str,
+    fill_id: str | None = None,
+    ledger_symbol: str = LEDGER_SYMBOL,
+) -> str:
+    """One more LIVE ledger fill of the allocation under ``ledger_symbol`` (with the
+    FILLED closing attempt the foreign key asks for: a reservation has exactly one
+    opening attempt): moves the allocation's net by ``quantity``, up for a ``BUY``
+    and down for a ``SELL``. Returns its fill id."""
+
+    attempt_id = uuid4()
+    await seed_execution_attempt(
+        session_factory,
+        attempt_id=attempt_id,
+        closes_allocation_id=allocation_id,
+        exchange=POOL[0],
+        venue=POOL[1],
+        settlement_currency=POOL[2],
+        symbol=ledger_symbol,
+        status="FILLED",
+    )
+    fill_id = fill_id or f"EXTRA-{attempt_id}"
+    async with session_factory() as session:
+        await RecordFill(SqlAlchemyLedgerRepository(session)).record(
+            FillRecord(
+                user_id=OWNER_ID,
+                strategy_id=strategy_id,
+                allocation_id=allocation_id,
+                execution_attempt_id=attempt_id,
+                exchange=POOL[0],
+                venue=POOL[1],
+                settlement_currency=POOL[2],
+                symbol=ledger_symbol,
+                side=side,
+                quantity=Decimal(quantity),
+                price=Decimal("2.5"),
+                fee=Decimal("0"),
+                fee_currency="USDT",
+                notional=Decimal(quantity) * Decimal("2.5"),
+                exchange_order_id=f"EXTRA-ORDER-{attempt_id}",
+                exchange_fill_id=fill_id,
+                filled_at=LEDGER_FILLED_AT,
+                usd_rate_at_fill=Decimal("1"),
+            )
+        )
+        await session.commit()
+    return fill_id
+
+
+@dataclass(frozen=True, slots=True)
+class SharedScenario:
+    """Several open allocations of one market under one flat-venue discrepancy.
+    ``allocation_ids`` and ``strategy_ids`` are in allocation-id order, the order
+    the shares, the attempts and their ``#n`` suffixes follow."""
+
+    strategy_ids: tuple[UUID, ...]
+    allocation_ids: tuple[UUID, ...]
+    discrepancy_id: UUID
+    nets: dict[UUID, Decimal]
+    market: str
+    """The market key the discrepancy and the venue's fills use, one per scenario: the
+    nets a shared close is split by are read for the WHOLE market of the user, and the
+    ledger is append-only, so a market of its own keeps another scenario's open
+    allocations out of this one."""
+    ledger_symbol: str
+    """The same market in the spelling the ledger holds it (``.P``)."""
+
+
+async def seed_shared_scenario(
+    session_factory: async_sessionmaker[AsyncSession],
+    *,
+    nets: Sequence[str] = ("0.2", "0.3"),
+    sides: Sequence[str] | None = None,
+    kind: DiscrepancyKind = DiscrepancyKind.ATTRIBUTABLE_FULL_CLOSE,
+    venue_net: str = "0",
+    discrepancy_ledger_net: str | None = None,
+) -> SharedScenario:
+    """One strategy and allocation per entry of ``nets`` (each with its own OPEN
+    ledger fill, a ``BUY`` unless ``sides`` says ``SELL``), and one CONFIRMED
+    discrepancy naming them all, whose ledger net is their signed sum -- or
+    ``discrepancy_ledger_net``, a figure the ledger has since moved away from."""
+
+    market = f"STX{uuid4().hex[:8].upper()}USDT"
+    ledger_symbol = f"{market}.P"
+    sides = sides or ["BUY"] * len(nets)
+    seeded = [
+        (
+            *await seed_open_allocation(
+                session_factory, quantity=quantity, side=side, ledger_symbol=ledger_symbol
+            ),
+            Decimal(quantity) * (1 if side == "BUY" else -1),
+        )
+        for quantity, side in zip(nets, sides, strict=True)
+    ]
+    seeded.sort(key=lambda row: row[1])
+    discrepancy_id = await seed_confirmed_discrepancy(
+        session_factory,
+        allocation_id=seeded[0][1],
+        allocation_ids=[allocation for _, allocation, _ in seeded],
+        kind=kind,
+        venue_net=venue_net,
+        ledger_net=discrepancy_ledger_net
+        or str(sum((net for _, _, net in seeded), start=Decimal("0"))),
+        symbol=market,
+    )
+    return SharedScenario(
+        strategy_ids=tuple(strategy for strategy, _, _ in seeded),
+        allocation_ids=tuple(allocation for _, allocation, _ in seeded),
+        discrepancy_id=discrepancy_id,
+        nets={allocation: net for _, allocation, net in seeded},
+        market=market,
+        ledger_symbol=ledger_symbol,
+    )
 
 
 async def insert_pending_proposal(
@@ -643,14 +789,16 @@ async def write_counts(
 
 
 async def held_base(
-    session_factory: async_sessionmaker[AsyncSession], strategy_id: UUID
+    session_factory: async_sessionmaker[AsyncSession],
+    strategy_id: UUID,
+    market: str = MARKET_SYMBOL,
 ) -> Decimal:
     """What the strategy still holds of the market, read the way the
     Existing-Position Guard reads it (any spelling of the market)."""
 
     async with session_factory() as session:
         holdings = await SqlAlchemyLedgerRepository(session).symbol_holdings(
-            OWNER_ID, POOL[0], POOL[1], POOL[2], MARKET_SYMBOL
+            OWNER_ID, POOL[0], POOL[1], POOL[2], market
         )
     return sum(
         (h.net_base for h in holdings if h.strategy_id == strategy_id), start=Decimal("0")

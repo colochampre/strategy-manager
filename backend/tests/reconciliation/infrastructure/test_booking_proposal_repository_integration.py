@@ -42,6 +42,7 @@ from strategy_manager.reconciliation.application.ports import (
     BookingProposalNotFound,
     BookingProposalRecord,
     NewBookingProposal,
+    ProposalShare,
     ProposedFillSnapshot,
 )
 from strategy_manager.reconciliation.domain.discrepancy import DiscrepancyKind, Observation
@@ -137,7 +138,8 @@ async def _clean_tables(engine: AsyncEngine) -> AsyncIterator[None]:
         # refused by its own trigger. ``list_pending``/``has_matching_rejection``
         # read across the whole table unscoped, so booking_proposals is
         # the one table that DOES need clearing between tests.
-        await conn.execute(text("TRUNCATE booking_proposals"))
+        # CASCADE reaches ``booking_proposal_shares`` (migration 0049) and nothing else.
+        await conn.execute(text("TRUNCATE booking_proposals CASCADE"))
 
 
 async def _seed_discrepancy(
@@ -1276,3 +1278,176 @@ async def test_has_matching_rejection_sees_only_the_given_users_rejection(
         # owner's does not suppress theirs.
         assert not await repo.has_matching_rejection(other, owners.discrepancy_id, observation)
         assert not await repo.has_matching_rejection(other, theirs.discrepancy_id, observation)
+
+
+# --------------------------------------------------------------------------
+# A close shared by several allocations (manual-trading MT.3)
+# --------------------------------------------------------------------------
+
+
+async def _two_allocations(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> tuple[UUID, tuple[UUID, UUID], tuple[UUID, UUID]]:
+    """A discrepancy and two allocations of two strategies, ordered by allocation id:
+    ``(discrepancy, (first allocation, second allocation), (their strategies))``."""
+
+    async with session_factory() as session:
+        discrepancy_id, strategy_a, allocation_a = await _seed_discrepancy(session)
+        _, strategy_b, allocation_b = await _seed_discrepancy(session)
+    ordered = sorted([(allocation_a, strategy_a), (allocation_b, strategy_b)])
+    return (
+        discrepancy_id,
+        (ordered[0][0], ordered[1][0]),
+        (ordered[0][1], ordered[1][1]),
+    )
+
+
+def _shared_proposal(
+    discrepancy_id: UUID,
+    allocations: tuple[UUID, UUID],
+    strategies: tuple[UUID, UUID],
+    **overrides: object,
+) -> NewBookingProposal:
+    first, second = allocations
+    defaults: dict[str, object] = {
+        "quantity": Decimal("0.9"),
+        "observed_ledger_net_base": Decimal("0.9"),
+        "observed_allocation_ids": [first, second],
+        "fills": [
+            _fill(exchange_fill_id="F1", quantity=Decimal("0.5"), fee=Decimal("0.04")),
+            _fill(
+                exchange_fill_id="F2",
+                exchange_order_id="5002",
+                quantity=Decimal("0.4"),
+                fee=Decimal("0.06"),
+                filled_at=NOW + timedelta(seconds=1),
+            ),
+        ],
+        "shares": [
+            ProposalShare(first, strategies[0], "F1", Decimal("0.2"), Decimal("0.01")),
+            ProposalShare(first, strategies[0], "F2", Decimal("0.1"), Decimal("0.02")),
+            ProposalShare(second, strategies[1], "F1", Decimal("0.3"), Decimal("0.03")),
+            ProposalShare(second, strategies[1], "F2", Decimal("0.3"), Decimal("0.04")),
+        ],
+    }
+    defaults.update(overrides)
+    return _proposal(
+        discrepancy_id=discrepancy_id,
+        strategy_id=strategies[0],
+        allocation_id=first,
+        **defaults,
+    )
+
+
+async def test_a_shared_proposal_is_written_with_its_shares_and_read_back_with_them(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    discrepancy_id, allocations, strategies = await _two_allocations(session_factory)
+    proposal = _shared_proposal(discrepancy_id, allocations, strategies)
+
+    async with session_factory() as session:
+        repo = SqlAlchemyBookingProposalRepository(session)
+        record = await repo.insert(proposal)
+        await session.commit()
+    assert record is not None
+    async with session_factory() as session:
+        repo = SqlAlchemyBookingProposalRepository(session)
+        locked = await repo.get_for_update(record.id)
+        listed = [p for p in await repo.list_pending() if p.id == record.id]
+
+    expected = tuple(
+        sorted(proposal.shares, key=lambda s: (str(s.allocation_id), s.exchange_fill_id))
+    )
+    for read in (record, locked, listed[0]):
+        assert read.is_shared
+        assert read.allocation_id == allocations[0]
+        assert read.strategy_id == strategies[0]
+        assert read.observed_allocation_ids == allocations
+        assert read.shares == expected
+
+
+async def test_a_proposal_of_one_allocation_has_no_shares(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    async with session_factory() as session:
+        discrepancy_id, strategy_id, allocation_id = await _seed_discrepancy(session)
+        repo = SqlAlchemyBookingProposalRepository(session)
+        record = await repo.insert(
+            _proposal(
+                discrepancy_id=discrepancy_id,
+                strategy_id=strategy_id,
+                allocation_id=allocation_id,
+            )
+        )
+        await session.commit()
+        assert record is not None
+        locked = await repo.get_for_update(record.id)
+
+    assert record.shares == () and not record.is_shared
+    assert locked.shares == ()
+
+
+async def test_the_shares_must_name_exactly_the_observed_allocations(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    discrepancy_id, allocations, strategies = await _two_allocations(session_factory)
+    first, second = allocations
+    only_first = [
+        ProposalShare(first, strategies[0], "F1", Decimal("0.5"), Decimal("0")),
+        ProposalShare(first, strategies[0], "F2", Decimal("0.4"), Decimal("0")),
+    ]
+    stranger = uuid4()
+    with_stranger = [
+        *only_first[:1],
+        ProposalShare(second, strategies[1], "F1", Decimal("0.3"), Decimal("0")),
+        ProposalShare(stranger, strategies[1], "F2", Decimal("0.4"), Decimal("0")),
+    ]
+
+    # The last case, no shares at all, is the single-allocation shape: with two observed
+    # allocations the table accepts it, so the repository is what must refuse it.
+    for shares in (only_first, with_stranger, []):
+        async with session_factory() as session:
+            repo = SqlAlchemyBookingProposalRepository(session)
+            proposal = _shared_proposal(discrepancy_id, allocations, strategies, shares=shares)
+            with pytest.raises(InvariantViolation):
+                await repo.insert(proposal)
+            await session.rollback()
+
+    async with session_factory() as session:
+        count = (await session.execute(text("SELECT count(*) FROM booking_proposals"))).scalar_one()
+        shares_count = (
+            await session.execute(text("SELECT count(*) FROM booking_proposal_shares"))
+        ).scalar_one()
+    assert (count, shares_count) == (0, 0)
+
+
+async def test_a_share_must_name_a_frozen_fill(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    discrepancy_id, allocations, strategies = await _two_allocations(session_factory)
+    first, second = allocations
+    shares = [
+        ProposalShare(first, strategies[0], "F1", Decimal("0.5"), Decimal("0")),
+        ProposalShare(second, strategies[1], "NOT-A-FILL", Decimal("0.4"), Decimal("0")),
+    ]
+
+    async with session_factory() as session:
+        repo = SqlAlchemyBookingProposalRepository(session)
+        with pytest.raises(InvariantViolation):
+            await repo.insert(
+                _shared_proposal(discrepancy_id, allocations, strategies, shares=shares)
+            )
+
+
+async def test_a_strategy_is_counted_when_only_a_share_names_it(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    discrepancy_id, allocations, strategies = await _two_allocations(session_factory)
+    async with session_factory() as session:
+        repo = SqlAlchemyBookingProposalRepository(session)
+        await repo.insert(_shared_proposal(discrepancy_id, allocations, strategies))
+        await session.commit()
+        # The proposal's own strategy column holds the first allocation's strategy only.
+        assert await repo.count_for_strategy(strategies[0]) == 1
+        assert await repo.count_for_strategy(strategies[1]) == 1
+        assert await repo.count_for_strategy(uuid4()) == 0
