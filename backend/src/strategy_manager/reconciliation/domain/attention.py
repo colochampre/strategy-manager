@@ -38,6 +38,8 @@ class AttentionGroup(StrEnum):
 class NeedsOwnerReason(StrEnum):
     NOT_BOOKABLE = "NOT_BOOKABLE"
     SEVERAL_ALLOCATIONS = "SEVERAL_ALLOCATIONS"
+    """No longer produced (manual-trading MT.3): kept so a client that still names it
+    keeps reading. A close over several allocations is NOT_BOOKED like any other."""
     NOT_BOOKED = "NOT_BOOKED"
     REASON_UNKNOWN = "REASON_UNKNOWN"
 
@@ -99,9 +101,12 @@ def sort_confirmed(row: ConfirmedRow, now: datetime, grace: timedelta) -> Attent
     if row.observation in row.approved_observations:
         return Attention(AttentionGroup.BOOKED)
 
-    if row.open_allocation_count > 1:
-        return Attention(AttentionGroup.NEEDS_OWNER, NeedsOwnerReason.SEVERAL_ALLOCATIONS)
-
+    # Not a rule of its own since manual-trading MT.3: a close over several allocations
+    # on one side is shared out and booked like a single allocation's, so it waits the
+    # same grace. What keeps one from being booked (opposite sides, a fee in the base
+    # coin) is a refusal the sweep makes with the nets it reads then, which the scan's
+    # row, carrying only the total, cannot tell; it reaches the owner through the
+    # NOT_BOOKED below, named by the refusal the worker remembers.
     if row.confirmed_at is None:
         raise InvariantViolation("a CONFIRMED discrepancy carries no confirmed_at")
     if now - row.confirmed_at > grace:

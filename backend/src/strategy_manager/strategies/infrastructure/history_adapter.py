@@ -49,6 +49,11 @@ COUNTED_STRATEGY_REFERENCES: dict[str, tuple[str, str]] = {
     # goes with its seat and its strategy (both keys cascade), so it is counted as the
     # subscriptions are, under their field, and never refuses.
     "fk_leverage_lowered_events_strategy": ("leverage_lowered_events", "subscriptions"),
+    # One allocation's share of a shared venue close (manual-trading MT.3, migration
+    # 0049). A share names an allocation that holds ledger rows of the same strategy,
+    # so the strategy's ledger entries already block its deletion; it is counted
+    # under them, and its key does not cascade.
+    "fk_booking_proposal_shares_strategy": ("booking_proposal_shares", "ledger_entries"),
 }
 """Every foreign key into ``strategies`` that the history check counts:
 constraint name -> ``(table, StrategyHistory field)``. Read by

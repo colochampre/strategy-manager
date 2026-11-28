@@ -43,10 +43,12 @@ import logging
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import timedelta
+from decimal import Decimal, localcontext
 from uuid import UUID
 
 from strategy_manager.reconciliation.application.market_key import market_key
 from strategy_manager.reconciliation.application.ports import (
+    AllocationNetsPort,
     AllocationOwnerPort,
     BookingProposalRepositoryPort,
     CommitPort,
@@ -54,6 +56,7 @@ from strategy_manager.reconciliation.application.ports import (
     DiscrepancyRepositoryPort,
     NewBookingProposal,
     PoolKey,
+    ProposalShare,
     ProposedFillSnapshot,
     RecordedFillIdsPort,
     SystemOrderIdsPort,
@@ -69,6 +72,11 @@ from strategy_manager.reconciliation.domain.booking import (
     build_client_order_id,
     match_fills,
     reduces_position,
+)
+from strategy_manager.reconciliation.domain.close_split import (
+    AllocationNet,
+    SplitRefused,
+    split_close,
 )
 from strategy_manager.reconciliation.domain.discrepancy import DiscrepancyStatus, Observation
 from strategy_manager.shared.application.ports import ClockPort
@@ -103,6 +111,7 @@ class PrepareBooking:
         proposal_expiry_seconds: int,
         dry_run: bool,
         system_order_ids: SystemOrderIdsPort,
+        allocation_nets: AllocationNetsPort,
     ) -> None:
         """Every CONFIRMED discrepancy is prepared as the user it belongs to
         (``DiscrepancyRecord.user_id``): the fills are read with THAT user's
@@ -124,6 +133,10 @@ class PrepareBooking:
         # would let a forgotten wiring skip the "fill of a system order"
         # refusal without a word.
         self._system_order_ids = system_order_ids
+        # Manual-trading MT.3: what a close shared by several allocations is split
+        # by. Required for the same reason: without it a shared close could only be
+        # refused, silently, as it was before.
+        self._allocation_nets = allocation_nets
 
     async def sweep(self, job_id: UUID) -> PrepareBookingResult:
         if self._dry_run:
@@ -295,23 +308,21 @@ class PrepareBooking:
                 raise InvariantViolation(
                     f"bookable discrepancy {discrepancy.id} carries no open allocation id"
                 )
+            shares: tuple[ProposalShare, ...] = ()
             if len(discrepancy.open_allocation_ids) > 1:
                 # ATTRIBUTABLE_FULL_CLOSE fires for ANY number of open
                 # allocations: a flat venue closed all of them. Booking the
                 # whole close against one allocation would drive it negative
                 # and leave the others open -- a permanent corruption of an
-                # append-only ledger. Splitting it needs an invented FIFO or
-                # pro-rata rule, which the owner ruled out, so it is refused.
-                logger.warning(
-                    "prepare booking: discrepancy %s closes %d open allocations "
-                    "at once; one booking can attribute a close to exactly one "
-                    "allocation, so this needs manual reconciliation",
-                    discrepancy.id,
-                    len(discrepancy.open_allocation_ids),
-                )
-                skipped += 1
-                refusals[discrepancy.id] = BookingRefusal.SEVERAL_ALLOCATIONS
-                continue
+                # append-only ledger. It is shared instead (manual-trading MT.3,
+                # owner decision L6): each allocation takes its own net, exactly,
+                # and the proposal freezes how.
+                split = await self._share_close(discrepancy, pool, expected_market, matched.fills)
+                if isinstance(split, BookingRefusal):
+                    skipped += 1
+                    refusals[discrepancy.id] = split
+                    continue
+                shares = split
 
             # Owner decision 66 Q2: a fill of an order THIS system placed is
             # recorded by ``SettleExecution`` or its recovery, never as a
@@ -330,7 +341,14 @@ class PrepareBooking:
                 skipped += 1
                 refusals[discrepancy.id] = BookingRefusal.SYSTEM_ORDER_FILL
                 continue
-            allocation_id = discrepancy.open_allocation_ids[0]
+            # A single allocation is its own; a shared close names the FIRST of them
+            # (lowest id) in the columns every reader of the single shape reads, and
+            # all of them in its shares.
+            allocation_id = (
+                min(discrepancy.open_allocation_ids)
+                if shares
+                else discrepancy.open_allocation_ids[0]
+            )
             strategy_id = await self._allocation_owner.strategy_for(user_id, allocation_id)
             client_order_id = build_client_order_id(discrepancy.exchange, matched.fills)
 
@@ -353,6 +371,7 @@ class PrepareBooking:
                 client_order_id=client_order_id,
                 expires_at=now + self._proposal_expiry,
                 prepared_by_job_id=job_id,
+                shares=shares,
             )
 
             record = await self._proposals.insert(proposal)
@@ -377,6 +396,73 @@ class PrepareBooking:
 
         await self._commit.commit()
         return PrepareBookingResult(considered, prepared, skipped, suppressed, refusals)
+
+    async def _share_close(
+        self,
+        discrepancy: DiscrepancyRecord,
+        pool: PoolKey,
+        market: str,
+        fills: Sequence[ProposedFill],
+    ) -> tuple[ProposalShare, ...] | BookingRefusal:
+        """How the matched ``fills`` of a flat venue are shared out over the
+        allocations the scan found open, or the refusal that says why they cannot be.
+
+        The nets come from the ledger NOW, not from the scan: a split made from
+        figures that moved since would close allocations by the wrong amounts. They
+        must be exactly the allocations the scan named and add up to the net it
+        confirmed, or nothing is shared. Every refusal is logged at WARNING like any
+        other, and reaches the operator through ``AnnounceNeedsOwner``."""
+
+        user_id = discrepancy.user_id
+        nets = await self._allocation_nets.nets_for(user_id, pool, market)
+        with localcontext() as context:
+            context.prec = 80  # a sum of 18-decimal nets can need more than 28 digits
+            total = sum(nets.values(), Decimal("0"))
+        moved = (
+            set(nets) != set(discrepancy.open_allocation_ids)
+            or total != discrepancy.ledger_net_base
+        )
+        if moved:
+            logger.warning(
+                "prepare booking: discrepancy %s closes %d open allocations, but the ledger "
+                "no longer holds them as the scan saw them (%d allocations now open on the "
+                "market); not sharing the close, needs manual reconciliation",
+                discrepancy.id,
+                len(discrepancy.open_allocation_ids),
+                len(nets),
+            )
+            return BookingRefusal.SPLIT_REFUSED
+
+        split = split_close(
+            fills,
+            [AllocationNet(allocation_id, net) for allocation_id, net in nets.items()],
+            discrepancy.settlement_currency,
+        )
+        if isinstance(split, SplitRefused):
+            logger.warning(
+                "prepare booking: discrepancy %s closes %d open allocations and cannot be "
+                "shared (%s): %s; needs manual reconciliation",
+                discrepancy.id,
+                len(nets),
+                split.reason,
+                split.detail,
+            )
+            return BookingRefusal(split.reason.value)
+
+        strategies = {
+            allocation_id: await self._allocation_owner.strategy_for(user_id, allocation_id)
+            for allocation_id in nets
+        }
+        return tuple(
+            ProposalShare(
+                allocation_id=share.allocation_id,
+                strategy_id=strategies[share.allocation_id],
+                exchange_fill_id=share.exchange_fill_id,
+                quantity=share.quantity,
+                fee=share.fee,
+            )
+            for share in split
+        )
 
 
 def _to_proposed_fill(fill: VenueFill) -> ProposedFill:

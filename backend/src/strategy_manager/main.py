@@ -182,6 +182,7 @@ from strategy_manager.reconciliation.application.ports import (
     VenuePositionReaderRegistryPort,
 )
 from strategy_manager.reconciliation.application.prepare_booking import PrepareBooking
+from strategy_manager.reconciliation.application.read_allocation_nets import ReadAllocationNets
 from strategy_manager.reconciliation.application.reconciliation_scan_handler import (
     ReconciliationScanHandler,
     ScanPoolsPort,
@@ -2361,6 +2362,10 @@ def build_worker_runner(
                         dry_run=settings.dry_run,
                         # Owner decision 66 Q2: never optional.
                         system_order_ids=SystemOrderIdsAdapter(session),
+                        # Manual-trading MT.3: the nets a shared close is split by.
+                        allocation_nets=ReadAllocationNets(
+                            ReadSymbolPositions(SqlAlchemyLedgerRepository(session))
+                        ),
                     ),
                     expire_booking_proposals=ExpireBookingProposals(
                         proposals=SqlAlchemyBookingProposalRepository(session),
@@ -2385,6 +2390,11 @@ def build_worker_runner(
                             clock=SystemClock(),
                             commit=session,
                             dry_run=settings.dry_run,
+                            # Manual-trading MT.3: a shared proposal is told stale by
+                            # the nets it was split by.
+                            allocation_nets=ReadAllocationNets(
+                                ReadSymbolPositions(SqlAlchemyLedgerRepository(session))
+                            ),
                         ),
                     ),
                     # Owner decision 66 Q3 and Q4: reads, logs, writes nothing.

@@ -78,11 +78,19 @@ be classified GHOST for that close.
 
 - GIVEN an approved booking zeroing a strategy's net on a symbol, WHEN the next signal for that symbol arrives, THEN the guard proceeds instead of refusing GHOST.
 
-### Requirement: Single Allocation Per Booking Proposal (added during apply, 2026-09-23/24)
-A booking proposal MUST be prepared ONLY when a discrepancy has exactly ONE open allocation. An `ATTRIBUTABLE_FULL_CLOSE` verdict applying to multiple allocations MUST be refused with a logged WARNING and written as no row. The database constraint `ck_booking_proposals_single_allocation` enforces this at write time.
+### Requirement: Single Allocation Per Booking Proposal (added during apply, 2026-09-23/24; superseded by manual-trading MT.3, 2026-11-28)
+Until manual-trading MT.3, a booking proposal was prepared ONLY when a discrepancy had exactly ONE open allocation, and `ck_booking_proposals_single_allocation` enforced it. MT.3 (migration 0049) replaces that rule with the shared close below; the single-allocation path is unchanged.
 
-- GIVEN a CONFIRMED discrepancy with exactly one open allocation, WHEN prepared, THEN a proposal is created.
-- GIVEN a CONFIRMED discrepancy with multiple allocations both matching the full close, WHEN prepare runs, THEN no proposal is created and a WARNING is logged.
+- GIVEN a CONFIRMED discrepancy with exactly one open allocation, WHEN prepared, THEN a proposal is created, exactly as before.
+
+### Requirement: Shared Close Over Several Allocations (manual-trading MT.3, 2026-11-28)
+A full close over two or more open allocations of one user on one market, all on the same side, MUST be prepared as ONE proposal whose shares (`booking_proposal_shares`) give each allocation exactly its own net and each venue fill exactly its own quantity. Shares are proportional to the nets at the ledger's precision (1e-18); the last fill takes each allocation's remainder and the last allocation takes each fill's remainder; a zero share is not written. The fee is split in the same proportion; every share keeps its fill's price and the venue's own fill id. `ck_booking_proposals_allocation_observed` replaces the single-allocation CHECK, and the ledger's `ux_ledger_exchange_fill` covers the allocation too, so one venue fill may close several allocations but is never recorded twice for the same one.
+
+- GIVEN allocations on opposite sides, WHEN prepare runs, THEN it is refused (`OPPOSITE_SIDES`), logged, and reaches the owner as NOT_BOOKED.
+- GIVEN a fill whose fee is in the base coin, WHEN a shared close is prepared, THEN it is refused (`BASE_FEE_SHARED`).
+- GIVEN a close in flight on ANY of the allocations' strategies, or a fill of an order this system placed, WHEN prepared or approved, THEN it is refused or stale.
+- GIVEN an approval, WHEN it writes, THEN one VENUE attempt per allocation (`client_order_id` the proposal's with `#<n>`) and its share rows are written in one transaction, all or none, and every allocation's net becomes exactly zero; one INFO line names the discrepancy, the allocations and their quantities.
+- GIVEN any allocation's net, the set of allocations, or a close in flight changed since the proposal, WHEN approved, THEN the proposal is stale and nothing is written.
 
 ### Requirement: Matched Fill Requires Exchange Order ID (added during apply, 2026-09-23/24)
 Every matched fill in a booking proposal MUST carry the venue's order ID (`exchange_order_id`), because `ledger_entries.exchange_order_id` is NOT NULL and approval could not record the fill otherwise. A discrepancy whose matched fills include one without a venue order ID (a liquidation may carry none) is refused at prepare time: no proposal row is written and a WARNING is logged. Approval refuses such a fill too, as a second guard.

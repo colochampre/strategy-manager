@@ -205,3 +205,40 @@ class BookingProposalRow(Base):
     execution_attempt_id: Mapped[UUID | None] = mapped_column(
         PGUUID(as_uuid=True), nullable=True
     )
+
+
+class BookingProposalShareRow(Base):
+    """Mirrors the ``booking_proposal_shares`` table created by migration ``0049``
+    (manual-trading MT.3): the part of one frozen fill that closes one allocation of
+    a proposal SHARED by several. A proposal that closes one allocation has none.
+
+    The migration is the source of truth for the table-level rules (the three
+    foreign keys, ``quantity > 0``, ``fee >= 0``); this model maps the columns. The
+    composite key is the rule that matters most here: one fill is shared to one
+    allocation at most once.
+    """
+
+    __tablename__ = "booking_proposal_shares"
+
+    proposal_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey(
+            "booking_proposals.id",
+            name="fk_booking_proposal_shares_proposal",
+            ondelete="CASCADE",
+        ),
+        primary_key=True,
+    )
+    allocation_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("reservations.id", name="fk_booking_proposal_shares_allocation"),
+        primary_key=True,
+    )
+    exchange_fill_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    strategy_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("strategies.id", name="fk_booking_proposal_shares_strategy"),
+        nullable=False,
+    )
+    quantity: Mapped[Decimal] = mapped_column(Numeric(38, 18), nullable=False)
+    fee: Mapped[Decimal] = mapped_column(Numeric(38, 18), nullable=False)

@@ -44,7 +44,7 @@ async def api(
     """The real router over the test database, with no proposal left over."""
 
     async with pg_session_factory() as session:
-        await session.execute(text("TRUNCATE booking_proposals"))
+        await session.execute(text("TRUNCATE booking_proposals CASCADE"))
         await session.commit()
 
     app = FastAPI()

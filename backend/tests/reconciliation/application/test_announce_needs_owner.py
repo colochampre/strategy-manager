@@ -185,18 +185,42 @@ async def test_not_bookable_names_the_kind_inside_its_own_reason(
     ) in _errors(caplog)[0].getMessage()
 
 
-async def test_a_row_with_several_allocations_carries_its_own_reason(
+async def test_a_close_shared_by_several_allocations_waits_for_its_booking_like_any_other(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    row = _row(allocations=2, confirmed_ago=10)  # inside the grace: rule 3 still fires
+    """Manual-trading MT.3: it is booked automatically, so inside the grace nobody is told."""
+
+    row = _row(allocations=2, confirmed_ago=10)
     harness = Harness([row])
+
+    with caplog.at_level(logging.DEBUG):
+        await harness.run()
+
+    assert _errors(caplog) == []
+
+
+@pytest.mark.parametrize(
+    "refusal",
+    [BookingRefusal.OPPOSITE_SIDES, BookingRefusal.BASE_FEE_SHARED, BookingRefusal.SPLIT_REFUSED],
+)
+async def test_a_shared_close_that_cannot_be_booked_names_its_refusal_once_the_grace_has_passed(
+    caplog: pytest.LogCaptureFixture, refusal: BookingRefusal
+) -> None:
+    row = _row(allocations=2)  # confirmed past the grace
+    harness = Harness([row])
+    harness.reasons[row.id] = refusal  # what the sweep that refused it remembered
 
     with caplog.at_level(logging.DEBUG):
         await harness.run()
 
     errors = _errors(caplog)
     assert len(errors) == 1
-    assert "SEVERAL_ALLOCATIONS" in errors[0].getMessage()
+    message = errors[0].getMessage()
+    assert f"{refusal.value} ({BOOKING_REFUSAL_PHRASES[refusal]})" in message
+    assert "SEVERAL_ALLOCATIONS" not in message
+    assert str(row.id) in message
+    # Never a quantity (R19).
+    assert str(VENUE_NET) not in message and str(LEDGER_NET) not in message
 
 
 async def test_a_reason_unknown_to_the_process_is_announced_as_reason_unknown(

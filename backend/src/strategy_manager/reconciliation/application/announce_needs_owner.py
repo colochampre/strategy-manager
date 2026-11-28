@@ -96,11 +96,6 @@ def _reason(
     if reason is NeedsOwnerReason.NOT_BOOKABLE:
         # Design § E: "NOT_BOOKABLE with the kind".
         return NeedsOwnerReason.NOT_BOOKABLE.value, f"{_NOT_BOOKABLE_PHRASE}: {kind.value}"
-    if reason is NeedsOwnerReason.SEVERAL_ALLOCATIONS:
-        return (
-            BookingRefusal.SEVERAL_ALLOCATIONS.value,
-            BOOKING_REFUSAL_PHRASES[BookingRefusal.SEVERAL_ALLOCATIONS],
-        )
     refusal = known.get(discrepancy_id)
     if refusal is None:
         return NeedsOwnerReason.REASON_UNKNOWN.value, _REASON_UNKNOWN_PHRASE

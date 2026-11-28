@@ -81,6 +81,7 @@ from tests.ledger.infrastructure.conftest import (
 )
 from tests.owner import OWNER_ID
 from tests.pg_drop import drop_database_if_exists
+from tests.reconciliation.application.auto_booking_support import real_allocation_nets
 
 pytestmark = pytest.mark.integration
 
@@ -346,6 +347,7 @@ async def _prepare(
             proposal_expiry_seconds=86400,
             dry_run=False,
             system_order_ids=SystemOrderIdsAdapter(session),
+            allocation_nets=real_allocation_nets(session),
         )
         return await use_case.sweep(job_id)
 

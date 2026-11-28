@@ -321,12 +321,18 @@ class SqlAlchemyLedgerRepository:
     ) -> frozenset[str]:
         """Implements ``RecordedFillIdsReaderPort``.
 
-        Keyed on ``(user_id, exchange, venue, exchange_fill_id)`` --
-        ``ux_ledger_exchange_fill`` (migrations ``0019``, ``0030``) exactly, never
-        symbol (design.md § 13's booking-domain testing rule: a booked close
-        may legitimately carry a different spelling than the open it nets
-        against, and keying this lookup on symbol would silently treat an
+        Keyed on ``(user_id, exchange, venue, exchange_fill_id)`` -- the
+        fill's identity within ``ux_ledger_exchange_fill`` (migrations ``0019``,
+        ``0030``), never symbol (design.md § 13's booking-domain testing rule: a
+        booked close may legitimately carry a different spelling than the open it
+        nets against, and keying this lookup on symbol would silently treat an
         already-recorded fill as unrecorded the moment a spelling differs).
+
+        Deliberately NOT keyed on the allocation, which the constraint has been
+        since migration ``0049`` (manual-trading MT.3: one fill of a shared close is
+        booked as a row per allocation): a fill is "recorded" when ANY row carries
+        its id, so a fill booked to one allocation is never booked again to another
+        by a later sweep.
 
         An empty ``exchange_fill_ids`` returns an empty set without a query
         -- ``IN ()`` is either a SQL error or an unconditional false

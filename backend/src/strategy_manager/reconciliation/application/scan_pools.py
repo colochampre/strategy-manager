@@ -188,7 +188,7 @@ class ScanPools:
         # discrepancies -- and the ledger-side one reads as a full close of a
         # position that is still open.
         venue_by_symbol = _venue_by_market(venue_positions)
-        ledger_by_symbol = _ledger_by_market(ledger_positions)
+        ledger_by_symbol = ledger_by_market(ledger_positions)
         previous_by_symbol = _previous_by_market(previous)
 
         # Sorted, not a bare set: this loop writes one row per symbol, and two
@@ -344,8 +344,9 @@ def _venue_by_market(positions: Sequence[VenuePosition]) -> dict[str, VenuePosit
     return {key: VenuePosition(key, net) for key, net in net_by_market.items()}
 
 
-def _ledger_by_market(positions: Sequence[LedgerPosition]) -> dict[str, LedgerPosition]:
-    """One ``LedgerPosition`` per market key, merging every spelling.
+def ledger_by_market(positions: Sequence[LedgerPosition]) -> dict[str, LedgerPosition]:
+    """One ``LedgerPosition`` per market key, merging every spelling. Public since
+    ``ReadAllocationNets`` reads the per-allocation nets of a shared close through it.
 
     The ledger can hold one market under two spellings (``STXUSDT.P`` from a
     signal, ``STXUSDT`` from elsewhere), and ``net_positions_by_symbol``

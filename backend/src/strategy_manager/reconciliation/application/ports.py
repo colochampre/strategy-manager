@@ -359,6 +359,21 @@ class ProposedFillSnapshot:
 
 
 @dataclass(frozen=True, slots=True)
+class ProposalShare:
+    """One row of ``booking_proposal_shares`` (migration ``0049``): the part of one
+    frozen fill that closes one allocation of a SHARED proposal. A proposal that
+    closes a single allocation has none; one that closes several holds one per
+    allocation and fill, and the allocations they name are exactly the proposal's
+    ``observed_allocation_ids``."""
+
+    allocation_id: UUID
+    strategy_id: UUID
+    exchange_fill_id: str
+    quantity: Decimal
+    fee: Decimal
+
+
+@dataclass(frozen=True, slots=True)
 class NewBookingProposal:
     """Every frozen column of ``booking_proposals`` (migration ``0023``),
     supplied to ``BookingProposalRepositoryPort.insert``. Server-assigned
@@ -392,6 +407,10 @@ class NewBookingProposal:
     client_order_id: str
     expires_at: datetime
     prepared_by_job_id: UUID
+    shares: Sequence[ProposalShare] = ()
+    """Empty for a proposal that closes one allocation. For a close shared by
+    several (manual-trading MT.3), ``allocation_id`` and ``strategy_id`` above are
+    the FIRST of them (lowest allocation id) and these name every one."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -424,6 +443,12 @@ class BookingProposalRecord:
     decided_by: str | None
     decision_reason: str | None
     execution_attempt_id: UUID | None
+    shares: tuple[ProposalShare, ...] = ()
+    """See ``NewBookingProposal.shares``."""
+
+    @property
+    def is_shared(self) -> bool:
+        return bool(self.shares)
 
 
 class BookingProposalRepositoryPort(Protocol):
@@ -566,6 +591,22 @@ class AllocationOwnerPort(Protocol):
     async def strategy_for(self, user_id: UUID, allocation_id: UUID) -> UUID:
         """The strategy of ``user_id``'s reservation ``allocation_id``; another
         user's reservation is not found (multi-user AD8)."""
+        ...
+
+
+class AllocationNetsPort(Protocol):
+    """The signed net of each allocation open on one market of one user's pool, as
+    the ledger holds it NOW (manual-trading MT.3): what a close shared by several
+    allocations is split by, and what approval compares against the nets the
+    proposal was split by. Real fills only, every spelling of the market merged,
+    fee-adjusted by the pool's settlement currency -- the very figures the scan
+    summed into the discrepancy's ``ledger_net_base``."""
+
+    async def nets_for(
+        self, user_id: UUID, pool: PoolKey, market: str
+    ) -> Mapping[UUID, Decimal]:
+        """Allocation id -> net base, for the allocations whose net is not zero.
+        ``market`` is the market key. Another user's allocations are never read."""
         ...
 
 
@@ -766,3 +807,13 @@ class BookingWritePort(Protocol):
     async def write(
         self, attempt: ExecutionAttempt, fill_records: Sequence[FillRecord]
     ) -> BookingWriteResult: ...
+
+    async def write_many(
+        self, writes: Sequence[tuple[ExecutionAttempt, Sequence[FillRecord]]]
+    ) -> BookingWriteResult:
+        """A close shared by several allocations (manual-trading MT.3): every
+        attempt of ``writes`` with its ledger rows, in ONE SAVEPOINT -- all of them
+        or none. The same two constraints translate to ``ALREADY_RECORDED``, with
+        the same rollback of everything. ``execution_attempt_id`` of the result is
+        the first attempt's, ``fills_written`` the total of rows."""
+        ...
