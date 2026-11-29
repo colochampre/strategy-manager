@@ -449,6 +449,12 @@ tr:last-child td{border-bottom:0}
 .rm .left{font-size:12.5px;color:var(--ink-3);text-align:right}
 .rm .left.soon{color:var(--decision)}
 .rm-n{padding:12px 22px 16px;border-top:1px solid var(--rule-soft)}
+/* ex18, the discrepancies as tables; the foot's group opens upward */
+.side-foot .sub.up{margin:4px 0 2px 21px}
+.tbl-w tr.grp th{background:var(--panel);padding-top:12px;padding-bottom:6px;font:500 11px var(--font-mono);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3)}
+.tbl-w tbody+tbody tr.grp th{border-top:1px solid var(--rule)}
+.tbl-w .qi{width:14px;height:14px;color:var(--ink-3);cursor:help;vertical-align:-2px;margin-left:4px}
+.rd{display:flex;align-items:center;gap:12px;color:var(--ink-3);font-size:13px;margin:-8px 0 20px}
 </style>
 </head>
 <body>
@@ -473,7 +479,7 @@ tr:last-child td{border-bottom:0}
       <a><i class="ic i-link"></i><span>Vincular exchange</span></a>
     </nav>
     <div class="side-foot">
-      <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-down chev"></i></a>
+      <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-up chev"></i></a>
       <a><i class="ic i-user"></i><span class="two"><b>Mi cuenta</b><small>María Gómez</small></span></a>
       <a><i class="ic i-out"></i><span>Cerrar sesión</span></a>
       <div class="build"><span class="lbl">build </span>cf95299<span class="lbl">ef7f7</span></div>
@@ -689,7 +695,7 @@ tr:last-child td{border-bottom:0}
       <a><i class="ic i-link"></i><span>Vincular exchange</span></a>
     </nav>
     <div class="side-foot">
-      <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-down chev"></i></a>
+      <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-up chev"></i></a>
       <a><i class="ic i-user"></i><span class="two"><b>Mi cuenta</b><small>María Gómez</small></span></a>
       <a><i class="ic i-out"></i><span>Cerrar sesión</span></a>
       <div class="build">build cf95299ef7f7</div>
@@ -716,8 +722,8 @@ tr:last-child td{border-bottom:0}
     </nav>
     <div class="side-foot">
       <div>
-        <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-up chev"></i></a>
-        <div class="sub"><a>Usuarios</a><a>Discrepancias<span class="badge-n">2</span></a></div>
+        <div class="sub up"><a>Usuarios</a><a>Discrepancias<span class="badge-n">2</span></a></div>
+        <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-down chev"></i></a>
       </div>
       <a><i class="ic i-user"></i><span class="two"><b>Mi cuenta</b><small>María Gómez</small></span></a>
       <a><i class="ic i-out"></i><span>Cerrar sesión</span></a>
@@ -783,7 +789,7 @@ tr:last-child td{border-bottom:0}
       <a><i class="ic i-link"></i><span>Vincular exchange</span></a>
     </nav>
     <div class="side-foot">
-      <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-down chev"></i></a>
+      <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-up chev"></i></a>
       <a><i class="ic i-user"></i><span>Mi cuenta</span></a>
       <a><i class="ic i-out"></i><span>Cerrar sesión</span></a>
       <div class="build"><span class="lbl">build </span>cf95299<span class="lbl">ef7f7</span></div>
@@ -850,7 +856,7 @@ tr:last-child td{border-bottom:0}
       <a class="on"><i class="ic i-link"></i><span>Vincular exchange</span></a>
     </nav>
     <div class="side-foot">
-      <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-down chev"></i></a>
+      <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-up chev"></i></a>
       <a><i class="ic i-user"></i><span class="two"><b>Mi cuenta</b><small>María Gómez</small></span></a>
       <a><i class="ic i-out"></i><span>Cerrar sesión</span></a>
       <div class="build"><span class="lbl">build </span>cf95299<span class="lbl">ef7f7</span></div>
@@ -907,7 +913,7 @@ tr:last-child td{border-bottom:0}
       <a><i class="ic i-link"></i><span>Vincular exchange</span></a>
     </nav>
     <div class="side-foot">
-      <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-down chev"></i></a>
+      <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-up chev"></i></a>
       <a class="on" style="background:var(--panel-2);color:var(--ink)"><i class="ic i-user" style="color:var(--gain)"></i><span class="two"><b>Mi cuenta</b><small>María Gómez</small></span></a>
       <a><i class="ic i-out"></i><span>Cerrar sesión</span></a>
       <div class="build"><span class="lbl">build </span>cf95299<span class="lbl">ef7f7</span></div>
@@ -984,7 +990,7 @@ tr:last-child td{border-bottom:0}
       <a><i class="ic i-link"></i><span>Vincular exchange</span></a>
     </nav>
     <div class="side-foot">
-      <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-down chev"></i></a>
+      <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-up chev"></i></a>
       <a><i class="ic i-user"></i><span class="two"><b>Mi cuenta</b><small>María Gómez</small></span></a>
       <a><i class="ic i-out"></i><span>Cerrar sesión</span></a>
       <div class="build"><span class="lbl">build </span>cf95299<span class="lbl">ef7f7</span></div>
@@ -1096,7 +1102,7 @@ tr:last-child td{border-bottom:0}
       <a><i class="ic i-link"></i><span>Vincular exchange</span></a>
     </nav>
     <div class="side-foot">
-      <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-down chev"></i></a>
+      <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-up chev"></i></a>
       <a><i class="ic i-user"></i><span class="two"><b>Mi cuenta</b><small>María Gómez</small></span></a>
       <a><i class="ic i-out"></i><span>Cerrar sesión</span></a>
       <div class="build"><span class="lbl">build </span>cf95299<span class="lbl">ef7f7</span></div>
@@ -1229,7 +1235,7 @@ tr:last-child td{border-bottom:0}
       <a><i class="ic i-link"></i><span>Vincular exchange</span></a>
     </nav>
     <div class="side-foot">
-      <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-down chev"></i></a>
+      <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-up chev"></i></a>
       <a><i class="ic i-user"></i><span class="two"><b>Mi cuenta</b><small>María Gómez</small></span></a>
       <a><i class="ic i-out"></i><span>Cerrar sesión</span></a>
       <div class="build"><span class="lbl">build </span>cf95299<span class="lbl">ef7f7</span></div>
@@ -1321,7 +1327,7 @@ tr:last-child td{border-bottom:0}
       <a><i class="ic i-link"></i><span>Vincular exchange</span></a>
     </nav>
     <div class="side-foot">
-      <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-down chev"></i></a>
+      <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-up chev"></i></a>
       <a><i class="ic i-user"></i><span class="two"><b>Mi cuenta</b><small>María Gómez</small></span></a>
       <a><i class="ic i-out"></i><span>Cerrar sesión</span></a>
       <div class="build"><span class="lbl">build </span>cf95299<span class="lbl">ef7f7</span></div>
@@ -1444,7 +1450,7 @@ tr:last-child td{border-bottom:0}
       <a><i class="ic i-link"></i><span>Vincular exchange</span></a>
     </nav>
     <div class="side-foot">
-      <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-down chev"></i></a>
+      <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-up chev"></i></a>
       <a><i class="ic i-user"></i><span class="two"><b>Mi cuenta</b><small>María Gómez</small></span></a>
       <a><i class="ic i-out"></i><span>Cerrar sesión</span></a>
       <div class="build"><span class="lbl">build </span>cf95299<span class="lbl">ef7f7</span></div>
@@ -1622,7 +1628,7 @@ tr:last-child td{border-bottom:0}
       <a><i class="ic i-link"></i><span>Vincular exchange</span></a>
     </nav>
     <div class="side-foot">
-      <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-down chev"></i></a>
+      <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-up chev"></i></a>
       <a><i class="ic i-user"></i><span class="two"><b>Mi cuenta</b><small>María Gómez</small></span></a>
       <a><i class="ic i-out"></i><span>Cerrar sesión</span></a>
       <div class="build"><span class="lbl">build </span>cf95299<span class="lbl">ef7f7</span></div>
@@ -1684,7 +1690,7 @@ tr:last-child td{border-bottom:0}
       <a><i class="ic i-link"></i><span>Vincular exchange</span></a>
     </nav>
     <div class="side-foot">
-      <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-down chev"></i></a>
+      <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-up chev"></i></a>
       <a><i class="ic i-user"></i><span class="two"><b>Mi cuenta</b><small>María Gómez</small></span></a>
       <a><i class="ic i-out"></i><span>Cerrar sesión</span></a>
       <div class="build"><span class="lbl">build </span>cf95299<span class="lbl">ef7f7</span></div>
@@ -1745,7 +1751,7 @@ tr:last-child td{border-bottom:0}
       <a><i class="ic i-link"></i><span>Vincular exchange</span></a>
     </nav>
     <div class="side-foot">
-      <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-down chev"></i></a>
+      <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-up chev"></i></a>
       <a><i class="ic i-user"></i><span class="two"><b>Mi cuenta</b><small>María Gómez</small></span></a>
       <a><i class="ic i-out"></i><span>Cerrar sesión</span></a>
       <div class="build"><span class="lbl">build </span>cf95299<span class="lbl">ef7f7</span></div>
@@ -1807,8 +1813,8 @@ tr:last-child td{border-bottom:0}
     </nav>
     <div class="side-foot">
       <div>
-        <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-up chev"></i></a>
-        <div class="sub"><a class="on">Usuarios</a><a>Discrepancias<span class="badge-n">2</span></a></div>
+        <div class="sub up"><a class="on">Usuarios</a><a>Discrepancias<span class="badge-n">2</span></a></div>
+        <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-down chev"></i></a>
       </div>
       <a><i class="ic i-user"></i><span class="two"><b>Mi cuenta</b><small>María Gómez</small></span></a>
       <a><i class="ic i-out"></i><span>Cerrar sesión</span></a>
@@ -1940,6 +1946,96 @@ tr:last-child td{border-bottom:0}
           <div class="gi-h"><i class="ic i-gauge"></i><b>Ampliar el stop baja el apalancamiento de sus suscriptores</b><span class="vts"><span class="vt">Todos</span></span><i class="ic i-down chev"></i></div>
         </div>
       </div>
+    </div>
+  </div></main>
+</div>
+</section>
+
+<!-- ============ ex18 ============ -->
+<section class="screen" id="ex18">
+<p class="cap">ex18 — PROPUESTA (RD.10, L70, L71): Discrepancias como tablas, al estilo de las demás tablas, con la letra de las listas de estrategias (<code>.tbl-w.t</code>, celdas de 12,5 px): con la de Usuarios (13 px) la primera tabla pedía 1041 px de 1052 y no dejaba lugar para un correo largo. En las tres secciones de hoy: Requiere su atención, Registrándose (solo si hay algo) y Registradas automáticamente. Cada sección es una tarjeta con su total arriba a la derecha y su nota debajo del título. Las filas se agrupan por exchange, como hoy, con el nombre del exchange como encabezado de grupo, así que no hace falta columna Exchange y "Exchange" queda para el neto del exchange. Qué pasa dice el tipo en pocas palabras (Posición sin estrategia, Cierre sin registrar, Reducción de una estrategia, Reducción compartida), con la frase entera en su tooltip; a su izquierda va la marca de la fila: el triángulo en loss en Requiere su atención, con el motivo en su tooltip ("No se pudo registrar automáticamente", o la frase del tipo cuando no hay otro), y el punto gris en Registrándose ("Se está registrando automáticamente"). El (i) de Qué pasa dice qué puede hacer (cerrarla a mano en el exchange, o pedir una conciliación manual). Exchange, Libro mayor y Diferencia van en la unidad del par. Con varias estrategias, la celda dice "2 estrategias" y su tooltip las nombra; con una, el nombre lleva a su página. El tooltip de Confirmada da la última comparación. Registradas automáticamente conserva sus columnas, con la fecha en una sola línea. Donde la tabla no entra (teléfono o ventana angosta), cada discrepancia es una tarjeta, como hoy. La barra lateral: el grupo Administración está en el pie, anclado abajo, así que su lista se abre hacia arriba, por encima del botón, que no se mueve; la flecha apunta hacia arriba cerrado y hacia abajo abierto. Los grupos de arriba (Estrategias) siguen abriéndose hacia abajo. Vale para todas las pantallas.</p>
+<div class="frame">
+  <aside class="side">
+    <div class="side-top">
+      <div class="brand"><span class="mark"><i class="ic i-brand"></i></span><span class="brand-name">Strategy Manager</span></div>
+      <button class="icon-btn ghost" aria-label="Contraer la barra lateral"><i class="ic i-panel"></i></button>
+    </div>
+    <nav class="nav">
+      <a><i class="ic i-dash"></i><span>Panel de control</span></a>
+      <a><i class="ic i-bell"></i><span>Notificaciones</span></a>
+      <a><i class="ic i-ops"></i><span>Mis operaciones</span></a>
+      <div><a><i class="ic i-trend"></i><span>Estrategias</span><i class="ic i-down chev"></i></a></div>
+      <a><i class="ic i-link"></i><span>Vincular exchange</span></a>
+    </nav>
+    <div class="side-foot">
+      <div>
+        <div class="sub up"><a>Usuarios</a><a class="on">Discrepancias<span class="badge-n">2</span></a></div>
+        <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-down chev"></i></a>
+      </div>
+      <a><i class="ic i-user"></i><span class="two"><b>Mi cuenta</b><small>María Gómez</small></span></a>
+      <a><i class="ic i-out"></i><span>Cerrar sesión</span></a>
+      <div class="build"><span class="lbl">build </span>e892bbb<span class="lbl">6ee54</span></div>
+    </div>
+  </aside>
+  <main class="main"><div class="wrap">
+    <div class="top end">
+      <div class="tools">
+        <span class="badge-live"><i></i>En vivo</span>
+        <button class="icon-btn" aria-label="Mi cuenta"><i class="ic i-user"></i></button>
+        <button class="icon-btn" aria-label="Notificaciones"><i class="ic i-bell"></i></button>
+        <button class="icon-btn" aria-label="Idioma: español"><span class="flag"></span></button>
+      </div>
+    </div>
+    <div class="crumb"><i class="ic i-home"></i><i class="ic i-right"></i>Administración<i class="ic i-right"></i><b>Discrepancias</b></div>
+    <h1>Discrepancias</h1>
+    <p class="sub-t">Donde el exchange y el libro mayor siguen sin coincidir tras comparaciones repetidas. Un cierre que el sistema puede atribuir a una estrategia se registra automáticamente; el resto aparece en Requiere su atención.</p>
+    <div class="rd"><span>Última lectura <span class="num">15:02 UTC</span></span><button class="btn sm line">Leer de nuevo</button></div>
+
+    <div class="card">
+      <div class="card-h"><h2>Requiere su atención</h2><span class="chip-n">2 discrepancias</span></div>
+      <div class="tbl-w t x"><table>
+        <thead><tr><th>Confirmada (UTC)</th><th>Par</th><th>Qué pasa</th><th class="r">Exchange</th><th class="r">Libro mayor</th><th class="r">Diferencia</th><th>Estrategia</th><th>Usuario</th></tr></thead>
+        <tbody>
+          <tr class="grp"><th colspan="8">Binance</th></tr>
+          <tr><td class="num"><span class="tip" title="Última comparación: 15:02 UTC">2026-11-29 13:41</span></td><td><span class="tip" title="usdt-m · USDT">STXUSDT</span></td><td><span class="nm"><span class="slot"><i class="ic i-tri loss" title="El exchange tiene una posición que ninguna estrategia abrió."></i></span><span class="tip" title="El exchange tiene una posición que ninguna estrategia abrió.">Posición sin estrategia</span></span><i class="ic i-info qi" title="Qué puede hacer: ciérrela a mano en el exchange. La próxima comparación la resuelve."></i></td><td class="r num">−2.549 <span class="mt">STX</span></td><td class="r num">0 <span class="mt">STX</span></td><td class="r num">−2.549 <span class="mt">STX</span></td><td><span class="mt">Ninguna estrategia</span></td><td>tomas.quiroga@yahoo.com</td></tr>
+        </tbody>
+        <tbody>
+          <tr class="grp"><th colspan="8">Bybit</th></tr>
+          <tr><td class="num"><span class="tip" title="Última comparación: 15:02 UTC">2026-11-29 11:20</span></td><td><span class="tip" title="usdt-m · USDT">SOLUSDT</span></td><td><span class="nm"><span class="slot"><i class="ic i-tri loss" title="El exchange redujo una posición que comparten varias estrategias; no se puede saber cuál."></i></span><span class="tip" title="El exchange redujo una posición que comparten varias estrategias; no se puede saber cuál.">Reducción compartida</span></span><i class="ic i-info qi" title="Qué puede hacer: pida una conciliación manual. Nada en este panel puede registrarla."></i></td><td class="r num">0,600 <span class="mt">SOL</span></td><td class="r num">1,000 <span class="mt">SOL</span></td><td class="r num">−0,400 <span class="mt">SOL</span></td><td><span class="tip" title="SOL Breakout, Trend Rider 4h">2 estrategias</span></td><td>martin.ibarra@outlook.com</td></tr>
+        </tbody>
+      </table></div>
+      <div style="height:12px"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h2>Registrándose</h2><span class="chip-n">1 discrepancia</span></div>
+      <p class="help" style="padding:6px 22px 0;margin-bottom:0">Nada de esto requiere su atención. Si no se puede registrar, pasa a Requiere su atención.</p>
+      <div class="tbl-w t x"><table>
+        <thead><tr><th>Confirmada (UTC)</th><th>Par</th><th>Qué pasa</th><th class="r">Exchange</th><th class="r">Libro mayor</th><th class="r">Diferencia</th><th>Estrategia</th><th>Usuario</th></tr></thead>
+        <tbody>
+          <tr class="grp"><th colspan="8">Binance</th></tr>
+          <tr><td class="num"><span class="tip" title="Última comparación: 15:02 UTC">2026-11-29 14:31</span></td><td><span class="tip" title="usdt-m · USDT">ETHUSDT</span></td><td><span class="nm"><span class="slot"><i class="sd" title="Se está registrando automáticamente."></i></span><span class="tip" title="El exchange cerró una posición que el libro mayor tiene abierta.">Cierre sin registrar</span></span></td><td class="r num">0 <span class="mt">ETH</span></td><td class="r num">0,120 <span class="mt">ETH</span></td><td class="r num">−0,120 <span class="mt">ETH</span></td><td><a class="lk">ETH Mean Reversion</a></td><td>camila.rossi@gmail.com</td></tr>
+        </tbody>
+      </table></div>
+      <div style="height:12px"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h2>Registradas automáticamente</h2><span class="chip-n">3 registros</span></div>
+      <p class="help" style="padding:6px 22px 0;margin-bottom:0">Los últimos 30 días, de la más reciente a la más antigua, hasta 100.</p>
+      <div class="tbl-w t x"><table>
+        <thead><tr><th>Registrada (UTC)</th><th>Par</th><th>Lado</th><th class="r">Cantidad</th><th>Estrategia</th><th class="r">Ejecuciones</th><th>Por</th><th>Ahora</th></tr></thead>
+        <tbody>
+          <tr class="grp"><th colspan="8">Binance</th></tr>
+          <tr><td class="num">2026-11-28 22:14</td><td>BTCUSDT</td><td>SELL</td><td class="r num">0,004 <span class="mt">BTC</span></td><td><a class="lk">Trend Rider 4h</a></td><td class="r num">2</td><td>automáticamente</td><td>el exchange vuelve a coincidir</td></tr>
+          <tr><td class="num">2026-11-27 09:03</td><td>ETHUSDT</td><td>BUY</td><td class="r num">0,150 <span class="mt">ETH</span></td><td><a class="lk">ETH Mean Reversion</a></td><td class="r num">1</td><td>a mano</td><td>el exchange vuelve a coincidir</td></tr>
+        </tbody>
+        <tbody>
+          <tr class="grp"><th colspan="8">Bybit</th></tr>
+          <tr><td class="num">2026-11-29 14:50</td><td>SOLUSDT</td><td>SELL</td><td class="r num">0,500 <span class="mt">SOL</span></td><td><a class="lk">SOL Breakout</a></td><td class="r num">1</td><td>automáticamente</td><td><span class="mt">a la espera de la próxima comparación</span></td></tr>
+        </tbody>
+      </table></div>
+      <div style="height:12px"></div>
     </div>
   </div></main>
 </div>

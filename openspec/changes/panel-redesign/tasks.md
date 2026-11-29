@@ -430,6 +430,16 @@ The owner's words (2026-11-24) are quoted as written.
       - both services restarted, `strategy-api` and `strategy-worker` `active`;
       - the bundle (pps.6), built from a clean worktree of `origin/main` at `f76014f079db`: 29 entries, SHA-256 `c8822cfc397bf1566fd5db03dd22646adf954fed5ee076cc643630d7a48ab995`. The VPS answered the checksum `OK`, `readable`, `bundle f76014f079db`, `panel: 200 text/html`;
       - `GET /api/notifications` without identity `401`, and 0 ERROR, CRITICAL or Traceback lines since the restart.
+
+- [ ] RD.10: the Discrepancies page as tables, and the sidebar's foot group opening upward (L70, L71). Prototype first: ex18.
+  - Found in the code (2026-11-29):
+    - The Admin group sits in the sidebar's foot, anchored to the bottom (`mt-auto`, `Sidebar.tsx:196`). Its list opens below its button, so the foot grows upward and pushes the button up, while the chevron turns from down to up (`rotate-180`, `Sidebar.tsx:120`): it points the other way from what the eye sees.
+    - The page draws "Needs you" and "Being booked" as one card per discrepancy (`DiscrepancyItem.tsx`); only "Booked automatically" is a table (`BookedList.tsx`).
+  - **Prototype ex18**, drawn inline by the parent and rendered with headless Edge at 1480 px:
+    - The three sections as cards holding tables, grouped by exchange as today. Columns of the first two: Confirmed (UTC), Pair, What happened (a short kind with its sentence in a tooltip, the row's mark on its left, an (i) with what the owner can do), Exchange, Ledger, Difference, Strategy, User. The booked table keeps its columns.
+    - The font of the strategy lists (`.tbl-w.t`, 12.5 px). At the Users table's 13 px the first table needed 1041 of 1052 px; at 12.5 px the three need 954, 885 and 902 of 1064.
+    - The foot group's list opens above its button, which stays put; the chevron points up while closed and down while open. Every screen of the prototype that shows the Admin group was brought to it (ex4 and ex16 open, the rest closed).
+    - New copy, a proposal: the short kinds "Posición sin estrategia", "Cierre sin registrar", "Reducción de una estrategia", "Reducción compartida", and "2 estrategias" with the names in a tooltip.
 ## Log
 
 - L1 (2026-11-24, owner): "Quiero hacer un rediseño general de la app. Comentame si te parece bien, qué cambiarías o si falta algo:" followed by S1 to S8 as quoted, with screenshots of Edelap's home, Binance's assets overview and Edelap's "Mis facturas".
@@ -613,3 +623,5 @@ The owner's words (2026-11-24) are quoted as written.
 - L67 (2026-11-27, owner, after the deploy of PR #152): "Se ven bien. La build ahora la veo directo en el sidebar, confirmo que es la 4ca812183b61"
 - L68 (2026-11-27, owner, on the RD.9 contract proposed after the mapping: seats lowered in the stop's transaction under the pool locks, a notice in a new table, open positions untouched, and a warning to the author before saving that named how many seats would be lowered): "Apruebo"
 - L69 (2026-11-27, owner, on the privacy of that count: a count would tell an author about a subscriber's leverage, a new way of sharing that would bump the privacy version): "Si, sin numero". The warning names the new cap and no count.
+- L70 (2026-11-29, owner, after MT.5a's delivery, on the Discrepancies page): "Preguntaba porque se me ocurre que se le podría dar el mismo formato de tabla que tienen las otras vistas al contenido de Discrepancias. Además ajustar visualmente el desplegable de su opción en el sidebar que tiene una flechita para abajo, pero al desplegar, lo hace 'hacia arriba' y la flechita termina teniendo un comportamiento opuesto al desplegar y plegar"
+- L71 (2026-11-29, owner, on drawing both in one prototype before MT.5b, after the assistant put MT.5b second: no money at risk, only who is told): "Dale, si"
