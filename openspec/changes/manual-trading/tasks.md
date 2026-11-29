@@ -172,6 +172,29 @@ The owner's words are quoted as written.
     - **Unchanged.** Booking from real fills stays first; stops and openings are unchanged.
     - Privacy: the notice shows a user their own data; no version bump.
     - Risk: items 1 (a migration; ledger rows with no real fill behind them) and 4 (inside the pool lock); an independent verifier after the gates.
+  - **Decisions the parent added to complete the contract**, given to the writers as binding:
+    - Futures pools only (venue `usdt-m`); spot pools behave as before.
+    - The price source is recorded in the ids, `reconciled-candle-<discrepancy id>` or `reconciled-mark-<discrepancy id>`, so no column is added. If both price reads fail, nothing is booked, a WARNING is logged, and the next run retries.
+    - The admin is spared only while the system's path is pending: a futures `ATTRIBUTABLE_FULL_CLOSE` reaches the admin as NOT_BOOKED after the grace plus 15 minutes, so a failed path is still heard. Every other kind keeps the 300 s grace.
+  - **Built** by two Sonnet writers, one per unit, for the context backstop: backend `aa9f850d`, panel `cbf33a40`. Gates run by the parent: backend `ruff` 0, `mypy src` 0 (439 files), `pytest` exit 0; frontend `npm run lint` 0, `vitest` 185 files and 4384 tests.
+    - `reconciliation/application/reconciled_close.py` (`ReconciledClose`), run by the booking job after the automatic booking and before the announcement. Under DRY_RUN the job skips it with the rest of the booking step.
+    - Eligibility comes from database reads only. Inside the pool lock the stops, the proposals, the venue (one remote read per user, by design, under the lock) and the ledger nets are read again, and then the prices. The rows are written through the existing booking writer, one attempt and one ledger row per allocation; a replay finds the ledger moved.
+    - Public mark-price candles: `shared/infrastructure/binance/mark_price_klines.py`, `shared/infrastructure/bybit/mark_price_kline.py`.
+    - Migration `0050_reconciled_close_cause.py`; its downgrade refuses while a `RECONCILED` attempt exists.
+    - Routing: `reconciled_close_pending` in `attention.py`, passed by `ReadConfirmed` and `AnnounceNeedsOwner`; the wiring is pinned by a test.
+    - The notice `RECONCILED_CLOSE` (`SqlAlchemyReconciledCloseSource`, the user's own rows only); `estimated_price` on the strategy trades, my trades and fills bodies; in the panel, an "Estimated price" tag beside the exit price in four places, and the notice copy in EN and ES.
+    - Specs: `venue-close-booking` (the close, eight scenarios) and `venue-reconciliation` (the routing).
+    - Tests: 21 integration tests on real PostgreSQL, including the lock-hold test (`not task.done()`, then the re-read finds the ledger moved) and a lock on another pool that does not hold it, plus unit, parser, routing, notice, migration and panel tests.
+    - **TDD record:** most tests were seen RED first. The candle parsers, the price adapter and the routing wiring were written with their implementation; their tests were proven by mutation instead. Seven mutants were turned red, among them the lock, the stop check, the nets re-read and the user filter.
+    - **Deviations:**
+      - Three existing routing tests changed their example kind or age, because a futures full close at 6 minutes is now BEING_BOOKED.
+      - `VenuePositionReaderPort`'s rule "never under a pool lock" is broken on purpose here; the docstring says why.
+      - The writer added one test and one spec section with shell heredocs, against the rule. The parent read both.
+  - **Independent verifier** (Sonnet): S6, every contract bullet and every parent decision PASS, S2–S5 not regressed, no blockers. It ran the focused suites (backend exit 0; frontend 85 files, 2183 tests) and wrote no probe of its own; the parent re-ran the integration and migration tests (exit 0). Advisories, left as they are:
+    - The use case logs a WARNING under DRY_RUN. The job never reaches it there, because the handler skips the booking step first.
+    - A slow venue holds the user's pool lock for one read, bounded by the client timeouts.
+    - `price_source` reads `unknown` for a fill id without either marker.
+    - Not in MT.5a: a reconciled close shows in the trades with the cause "signal", as MT.3's venue bookings already do; its "Estimated price" tag is what tells it apart.
 
 ## Log
 
