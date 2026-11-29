@@ -12,6 +12,8 @@ builds it. None of them writes, signs or calls an exchange.
 * ``SqlAlchemyNoticeSource``: the user's rejected deliveries and their strategy.
   ``outcome_detail`` is never selected.
 * ``SqlAlchemyLoweredSeatSource``: the user's own seats an author's wider stop lowered.
+* ``SqlAlchemyReconciledCloseSource``: the user's own closes the system booked itself at an
+  estimated price (manual-trading MT.5a).
 * ``SqlAlchemyManualPositionSource``: the user's own open orphans on a market the system
   never touched for them (manual-trading MT.2).
 * ``ReconciliationDiscrepancySource``: ``ReadConfirmed``, assembled exactly as
@@ -25,11 +27,14 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from strategy_manager.execution.domain.execution_attempt import ExecutionCause
+from strategy_manager.execution.domain.fill import RECONCILED_FILL_ID_PREFIX
 from strategy_manager.execution.domain.mode_origin import Origin
 from strategy_manager.execution.infrastructure.mode_origin_reader import (
     SqlAlchemyModeOriginReader,
 )
 from strategy_manager.execution.infrastructure.models import ExecutionAttemptRow
+from strategy_manager.ledger.infrastructure.models import LedgerEntryRow
 from strategy_manager.notifications.application.ports import (
     ClosedFacts,
     DiscrepancyFacts,
@@ -38,6 +43,7 @@ from strategy_manager.notifications.application.ports import (
     ManualPositionFacts,
     NoticeFacts,
     OperationFacts,
+    ReconciledCloseFacts,
     RefusalFacts,
 )
 from strategy_manager.notifications.application.read_notifications import REFUSAL_KINDS
@@ -55,6 +61,10 @@ from strategy_manager.performance.infrastructure.open_position_facts_source impo
 )
 from strategy_manager.reconciliation.application.confirmed_row import user_only_ids
 from strategy_manager.reconciliation.application.read_confirmed import ReadConfirmed
+from strategy_manager.reconciliation.application.reconciled_close import (
+    CANDLE_SOURCE,
+    MARK_SOURCE,
+)
 from strategy_manager.reconciliation.domain.discrepancy import DiscrepancyStatus
 from strategy_manager.reconciliation.infrastructure.booking_proposal_repository import (
     SqlAlchemyBookingProposalRepository,
@@ -259,6 +269,9 @@ class ReconciliationDiscrepancySource:
             grace_seconds=self._settings.reconciliation_auto_booking_grace_seconds,
             dry_run=dry_run,
             touched=SqlAlchemyTouchedMarkets(self._session),
+            reconciled_close_grace_seconds=(
+                self._settings.reconciliation_reconciled_close_grace_seconds
+            ),
         ).read()
         return DiscrepancyReading(
             dry_run=reading.dry_run,
@@ -310,6 +323,66 @@ class SqlAlchemyManualPositionSource:
             for row in rows
             if row.id in user_only
         ]
+
+
+class SqlAlchemyReconciledCloseSource:
+    """Implements ``ReconciledCloseSourcePort``: the user's own closing attempts of cause
+    ``RECONCILED`` (manual-trading MT.5a), each with the one ledger row it wrote and the
+    name of its strategy. The ``user_id`` filter, on the attempt AND on the row, is the only
+    way in, so another user's close is never read. ``price_source`` is read from the fill id
+    the writer stamped (``reconciled-candle-...`` or ``reconciled-mark-...``); an id that says
+    neither is read as ``unknown``, never guessed."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def reconciled_closes(self, user_id: UUID) -> Sequence[ReconciledCloseFacts]:
+        rows = await self._session.execute(
+            select(
+                ExecutionAttemptRow.id,
+                StrategyRow.id,
+                StrategyRow.name,
+                ExecutionAttemptRow.exchange,
+                ExecutionAttemptRow.venue,
+                ExecutionAttemptRow.settlement_currency,
+                ExecutionAttemptRow.symbol,
+                ExecutionAttemptRow.side,
+                LedgerEntryRow.price,
+                LedgerEntryRow.exchange_fill_id,
+                LedgerEntryRow.filled_at,
+            )
+            .join(LedgerEntryRow, LedgerEntryRow.execution_attempt_id == ExecutionAttemptRow.id)
+            .join(StrategyRow, StrategyRow.id == LedgerEntryRow.strategy_id)
+            .where(
+                ExecutionAttemptRow.user_id == user_id,
+                ExecutionAttemptRow.cause == ExecutionCause.RECONCILED.value,
+                LedgerEntryRow.user_id == user_id,
+            )
+        )
+        return [
+            ReconciledCloseFacts(
+                attempt_id=row[0],
+                strategy_id=row[1],
+                strategy_name=row[2],
+                exchange=row[3],
+                venue=row[4],
+                currency=row[5],
+                symbol=row[6],
+                # The closing side of a SELL ends a long.
+                side="LONG" if row[7] == "SELL" else "SHORT",
+                price=Decimal(row[8]),
+                price_source=_price_source(row[9]),
+                occurred_at=row[10],
+            )
+            for row in rows.all()
+        ]
+
+
+def _price_source(fill_id: str) -> str:
+    for source in (CANDLE_SOURCE, MARK_SOURCE):
+        if fill_id.startswith(f"{RECONCILED_FILL_ID_PREFIX}{source}-"):
+            return source
+    return "unknown"
 
 
 class SqlAlchemyLoweredSeatSource:

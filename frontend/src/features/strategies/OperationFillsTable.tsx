@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 
+import { EstimatedPriceTag } from "@/features/trades/EstimatedPriceTag";
 import { dateTimeText, figureText } from "@/shared/lib/figure-text";
 import { useOperationFills } from "@/shared/api/performance";
 import { Masked } from "@/shared/hidden/Masked";
@@ -97,7 +98,10 @@ export function OperationFillsTable({
                     <span className="block font-sans text-[11px] text-decision">{t(`${KEY}.rehearsal`)}</span>
                   )}
                 </td>
-                <td className={CELL}>{figureText(fill.price) ?? unreadable}</td>
+                <td className={CELL}>
+                  {figureText(fill.price) ?? unreadable}
+                  {fill.estimated_price && <EstimatedPriceTag />}
+                </td>
                 <td className={CELL}>
                   <Masked>{figureText(fill.quantity) ?? unreadable}</Masked>
                 </td>

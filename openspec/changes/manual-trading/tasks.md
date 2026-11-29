@@ -17,6 +17,8 @@ The owner's words are quoted as written.
 - **S4 A full close shared by several allocations is booked automatically.** Proposal item 4, as agreed there on 2026-11-27.
 - **S5 An opening opposite to another strategy's open position on the same pair is refused.** L10: "Si, por favor", on the assistant's proposal to refuse "la apertura de una estrategia en sentido opuesto a otra posición abierta del mismo usuario en ese par, con un motivo nuevo que el usuario vea en Notificaciones".
 
+- **S6 A venue found flat that real fills cannot book is closed by the system itself.** L9: "Siempre que se puedan corregir las discrepancias sin que intervenga el admin o el usuario, se debe hacer así." The close is a reconciled close at an estimated price, whose PnL may be inexact (the procedure the owner accepted in L9); its contract, MT.5a, was approved in L12.
+
 ## Tasks
 
 - [x] MT.0 (S1) The guide's prototype: ex17 in `openspec/changes/panel-redesign/visual/project/Redesign.html`, beside the panel's other screens. Route: inline, by the parent. Rendered with headless Edge before the owner sees it.
@@ -153,6 +155,46 @@ The owner's words are quoted as written.
       - Both services restarted, `strategy-api` and `strategy-worker` `active`; `401` without identity on `/api/notifications`, and 0 ERROR, CRITICAL or Traceback lines since the restart.
       - Panel bundle (pps.6) built from a clean worktree of `origin/main` and checked by its SHA-256; `build.txt` reads `8277bea449af`, and the page answers 200 `text/html`.
   - **Next, not in MT.4:** the discrepancies the system corrects by itself (L9), as MT.5 with its own mapping and contract; and the Guide's explanation of both cases (L10), carried into ex17 before MT.1 builds it.
+- [ ] MT.5a (S6) A flat venue that real fills cannot book is closed by the system as a reconciled close. Contract first.
+  - Mapped 2026-11-29 by a read-only Sonnet explorer; one fact spot-checked by the parent (`attention.py:26,94`). What it found:
+    - The scan runs every 30 s over the whole pool; a row is CONFIRMED after 2 identical scans (`shared/config.py:319,334`). `classify()` (`reconciliation/domain/classify.py`) yields `NO_MATCHING_ALLOCATION`, `ATTRIBUTABLE_FULL_CLOSE`, `ATTRIBUTABLE_SINGLE_ALLOCATION`, `AMBIGUOUS_PARTIAL_REDUCE`. While a stop RESTS, a flat venue is neither counted nor resolved (`scan_pools.py:223-250`, SS.7).
+    - A flat venue is booked without a human only when unrecorded venue fills in the window sum exactly to the delta (`PrepareBooking.sweep`, `AutoBookPending`, actor `system:auto-booking`). Every refusal (`SUM_MISMATCH`, `ZERO_UNRECORDED`, `WINDOW_TOO_LONG` over 7 days, `VENUE_READ_FAILED`, `OPPOSITE_SIDES`, `BASE_FEE_SHARED`, `SPLIT_REFUSED`, `SYSTEM_ORDER_FILL`, ...) becomes NOT_BOOKED to the admin after 300 s. Nothing closes a ledger allocation without matching fills.
+    - No price is read in reconciliation. Both read clients have a mark price (`binance/read_client.py:399`, `bybit/read_client.py:374`); no port exposes it to reconciliation.
+    - `ledger_entries.execution_attempt_id`, `exchange_order_id` and `exchange_fill_id` are NOT NULL; `ux_ledger_exchange_fill` is unique on (user_id, exchange, venue, exchange_fill_id, allocation_id) since 0049. The `fake-fill-` prefix means a rehearsal fill and is excluded from "touched" and from MT.4. A VENUE attempt is built FILLED and needs `closes_allocation_id`; `ck_execution_attempts_cause` allows `SIGNAL`, `STOP`, `SAFETY_CLOSE`, `MANUAL` (migration 0043). No column marks a PnL as inexact.
+    - A venue booking writes no safety event.
+  - MT.5 is split: MT.5a, this task; MT.5b, telling the system's own faults from manual trades and routing each (L9), with its own contract after MT.5a.
+  - **Contract, approved by the owner (L12).**
+    - **When.** A CONFIRMED `ATTRIBUTABLE_FULL_CLOSE` (the venue flat, the ledger open) that is still unbooked one hour after it was confirmed, and that real fills could not book. Never while a protective stop RESTS on that market. The hour leaves time for fills that appear late.
+    - **How.** Inside the pool lock, the venue is read again and must still be flat. Each open allocation on that market is closed as a reconciled close: no order is sent; a VENUE attempt with the new cause `RECONCILED`, and one ledger row closing the allocation's net quantity.
+    - **Price.** The mark price of the minute the flat venue was first observed, from the venue's public mark-price candles (no key). If that read fails, the current mark price. Which one was used is recorded.
+    - **Inexact PnL.** The ledger row's fill and order ids carry the prefix `reconciled-`; the attempt's cause is `RECONCILED`. Migration 0050 widens `ck_execution_attempts_cause`, rehearsed on a copy before production.
+    - **Who is told.** The user gets a notice: the position on the pair was closed at the exchange outside the system, and the close was recorded at an estimated price. Their trades show the close as "estimated price". The admin gets nothing: no Telegram ERROR, no badge.
+    - **Unchanged.** Booking from real fills stays first; stops and openings are unchanged.
+    - Privacy: the notice shows a user their own data; no version bump.
+    - Risk: items 1 (a migration; ledger rows with no real fill behind them) and 4 (inside the pool lock); an independent verifier after the gates.
+  - **Decisions the parent added to complete the contract**, given to the writers as binding:
+    - Futures pools only (venue `usdt-m`); spot pools behave as before.
+    - The price source is recorded in the ids, `reconciled-candle-<discrepancy id>` or `reconciled-mark-<discrepancy id>`, so no column is added. If both price reads fail, nothing is booked, a WARNING is logged, and the next run retries.
+    - The admin is spared only while the system's path is pending: a futures `ATTRIBUTABLE_FULL_CLOSE` reaches the admin as NOT_BOOKED after the grace plus 15 minutes, so a failed path is still heard. Every other kind keeps the 300 s grace.
+  - **Built** by two Sonnet writers, one per unit, for the context backstop: backend `aa9f850d`, panel `cbf33a40`. Gates run by the parent: backend `ruff` 0, `mypy src` 0 (439 files), `pytest` exit 0; frontend `npm run lint` 0, `vitest` 185 files and 4384 tests.
+    - `reconciliation/application/reconciled_close.py` (`ReconciledClose`), run by the booking job after the automatic booking and before the announcement. Under DRY_RUN the job skips it with the rest of the booking step.
+    - Eligibility comes from database reads only. Inside the pool lock the stops, the proposals, the venue (one remote read per user, by design, under the lock) and the ledger nets are read again, and then the prices. The rows are written through the existing booking writer, one attempt and one ledger row per allocation; a replay finds the ledger moved.
+    - Public mark-price candles: `shared/infrastructure/binance/mark_price_klines.py`, `shared/infrastructure/bybit/mark_price_kline.py`.
+    - Migration `0050_reconciled_close_cause.py`; its downgrade refuses while a `RECONCILED` attempt exists.
+    - Routing: `reconciled_close_pending` in `attention.py`, passed by `ReadConfirmed` and `AnnounceNeedsOwner`; the wiring is pinned by a test.
+    - The notice `RECONCILED_CLOSE` (`SqlAlchemyReconciledCloseSource`, the user's own rows only); `estimated_price` on the strategy trades, my trades and fills bodies; in the panel, an "Estimated price" tag beside the exit price in four places, and the notice copy in EN and ES.
+    - Specs: `venue-close-booking` (the close, eight scenarios) and `venue-reconciliation` (the routing).
+    - Tests: 21 integration tests on real PostgreSQL, including the lock-hold test (`not task.done()`, then the re-read finds the ledger moved) and a lock on another pool that does not hold it, plus unit, parser, routing, notice, migration and panel tests.
+    - **TDD record:** most tests were seen RED first. The candle parsers, the price adapter and the routing wiring were written with their implementation; their tests were proven by mutation instead. Seven mutants were turned red, among them the lock, the stop check, the nets re-read and the user filter.
+    - **Deviations:**
+      - Three existing routing tests changed their example kind or age, because a futures full close at 6 minutes is now BEING_BOOKED.
+      - `VenuePositionReaderPort`'s rule "never under a pool lock" is broken on purpose here; the docstring says why.
+      - The writer added one test and one spec section with shell heredocs, against the rule. The parent read both.
+  - **Independent verifier** (Sonnet): S6, every contract bullet and every parent decision PASS, S2–S5 not regressed, no blockers. It ran the focused suites (backend exit 0; frontend 85 files, 2183 tests) and wrote no probe of its own; the parent re-ran the integration and migration tests (exit 0). Advisories, left as they are:
+    - The use case logs a WARNING under DRY_RUN. The job never reaches it there, because the handler skips the booking step first.
+    - A slow venue holds the user's pool lock for one read, bounded by the client timeouts.
+    - `price_source` reads `unknown` for a fill id without either marker.
+    - Not in MT.5a: a reconciled close shows in the trades with the cause "signal", as MT.3's venue bookings already do; its "Estimated price" tag is what tells it apart.
 
 ## Log
 
@@ -167,3 +209,4 @@ The owner's words are quoted as written.
 - L9 (2026-11-28, owner, on the procedure drafted after L8: the system tells its own faults from manual trades, a manual trade reaches its user only and only when it affects one of their strategies, and a flat venue the sweep cannot book is closed by the system itself as a reconciled close whose PnL may be inexact): "Si, acepto. Siempre que se puedan corregir las discrepancias sin que intervenga el admin o el usuario, se debe hacer así. Se me ocurre que si no está ya en la guía, un aviso para el usuario en el caso de que mas de una estrategia opere sobre el mismo par. Qué pasa en ese caso si coinciden posiciones abiertas de distintas estrategias sobre el mismo par? Las dos operaciones en el mismo sentido u opuestos?" Decided: whatever the system can correct by itself it corrects, with neither the admin nor the user; this supersedes L8's "to both" for manual trades, which only the system's own faults keep. The Guide is to warn about several strategies on one pair (it covers only manual trading today).
 - L10 (2026-11-28, owner, on refusing a strategy's opening on the side opposite to another open position of the same user on that pair, which in one-way mode nets the two at the venue while the ledger keeps both open; no guard against it was found): "Si, por favor" Decided: the refusal goes into MT.4, with a reason the user sees in Notifications; the Guide explains both cases (same side, opposite sides).
 - L11 (2026-11-28, owner, on the MT.4 contract: a LIVE opening refused, inside the pool lock, when another strategy of the same user holds a LIVE position on the opposite side of the same pair, code `OPPOSITE_POSITION_HELD`, a notice to the user): "Si, apruebo"
+- L12 (2026-11-29, owner, on the MT.5a contract: a flat venue still unbooked an hour after confirmation, never while a stop rests, closed by the system as a reconciled close at the mark price of the minute it was first seen flat, cause `RECONCILED`, migration 0050, a notice to the user, nothing to the admin): "Apruebo"

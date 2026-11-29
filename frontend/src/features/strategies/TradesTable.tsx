@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { OriginDot } from "@/features/positions/PositionMark";
 import { TradeDetailDialog } from "@/features/strategies/TradeDetailDialog";
+import { EstimatedPriceTag } from "@/features/trades/EstimatedPriceTag";
 import { TRADES_PAGE_SIZE, useStrategyTrades } from "@/shared/api/performance";
 import type { StrategyTrade } from "@/shared/api/types";
 import { amountText, parseDecimal, percentText, toneClass } from "@/shared/lib/amount-text";
@@ -96,7 +97,10 @@ function TradeRow({ trade, currency, locale, onOpen }: TradeRowProps) {
       </td>
       <td className={cn(CELL, WORDS)}>{sideWord}</td>
       <td className={cn(CELL, FROM_MD)}>{figure(trade.entry_price)}</td>
-      <td className={cn(CELL, FROM_MD)}>{figure(trade.exit_price)}</td>
+      <td className={cn(CELL, FROM_MD)}>
+        {figure(trade.exit_price)}
+        {trade.estimated_price && <EstimatedPriceTag />}
+      </td>
       <td className={cn(CELL, FROM_WIDER)}>{trade.size === null ? figure(trade.size) : <Masked>{figure(trade.size)}</Masked>}</td>
       <td className={cn(CELL, FROM_XL)}>
         {fees === null ? unreadable : <Masked>{amountText(fees, currency, locale)}</Masked>}

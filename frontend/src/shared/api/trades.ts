@@ -31,6 +31,8 @@ export interface MyTrade {
   opened_at: string;
   closed_at: string;
   rehearsal: boolean;
+  /** True when a fill of the trade was booked by reconciliation at an estimated price (MT.5a). */
+  estimated_price: boolean;
   entry_price: string | null;
   exit_price: string | null;
   pnl: string | null;
@@ -90,6 +92,7 @@ function isTrade(value: unknown): value is MyTrade {
     isText(value.opened_at) &&
     isText(value.closed_at) &&
     typeof value.rehearsal === "boolean" &&
+    typeof value.estimated_price === "boolean" &&
     isTextOrNull(value.entry_price) &&
     isTextOrNull(value.exit_price) &&
     isTextOrNull(value.pnl) &&

@@ -654,6 +654,7 @@ async def test_get_strategy_trades_item_shape_and_direction(
         "opened_at": "2026-09-22T11:00:00Z",
         "closed_at": "2026-09-22T12:00:00Z",
         "rehearsal": False,
+        "estimated_price": False,
         "rehearsal_fill_price": None,
         "base_currency": "STX",
         "entry_price": "100.000000000000000000",

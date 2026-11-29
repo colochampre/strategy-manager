@@ -106,6 +106,7 @@ def _settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     sign_in_as_admin(monkeypatch)
     monkeypatch.setattr(get_settings(), "dry_run", False)
     monkeypatch.setattr(get_settings(), "reconciliation_auto_booking_grace_seconds", 300)
+    monkeypatch.setattr(get_settings(), "reconciliation_reconciled_close_grace_seconds", 3600)
     yield
 
 
@@ -439,7 +440,10 @@ async def test_an_admin_in_simulation_sees_another_users_discrepancy(
         other = await seed_other_user(session)
         await ensure_pool(session, POOL, user_id=other)
         await session.commit()
-    await _discrepancy(pg_session_factory, symbol="FFIUSDT", user_id=other)
+    # Past the futures full close's own grace (manual-trading MT.5a): this is about whose it is.
+    await _discrepancy(
+        pg_session_factory, symbol="FFIUSDT", user_id=other, confirmed_ago=timedelta(hours=2)
+    )
 
     body = (await client.get("/reconciliation/confirmed", headers=ADMIN_HEADERS)).json()
 
@@ -641,8 +645,12 @@ async def test_each_confirmed_discrepancy_names_the_e_mail_of_its_user(
             )
         ).scalar_one()
         await session.commit()
-    mine = await _discrepancy(pg_session_factory, symbol="MMMUSDT")
-    theirs = await _discrepancy(pg_session_factory, symbol="MMMUSDT", user_id=other_id)
+    # Past the futures full close's own grace (manual-trading MT.5a): this is about whose it is.
+    late = timedelta(hours=2)
+    mine = await _discrepancy(pg_session_factory, symbol="MMMUSDT", confirmed_ago=late)
+    theirs = await _discrepancy(
+        pg_session_factory, symbol="MMMUSDT", user_id=other_id, confirmed_ago=late
+    )
 
     response = await client.get("/reconciliation/confirmed", headers=ADMIN_HEADERS)
 

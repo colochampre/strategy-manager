@@ -59,6 +59,7 @@ from strategy_manager.reconciliation.application.ports import (
 )
 from strategy_manager.reconciliation.application.prepare_booking import PrepareBooking
 from strategy_manager.reconciliation.application.read_allocation_nets import ReadAllocationNets
+from strategy_manager.reconciliation.application.reconciled_close import ReconciledCloseResult
 from strategy_manager.reconciliation.domain.discrepancy import DiscrepancyKind
 from strategy_manager.reconciliation.infrastructure.allocation_owner_adapter import (
     AllocationOwnerAdapter,
@@ -208,6 +209,14 @@ class RecordingQueue:
         return uuid4()
 
 
+class NoReconciledClose:
+    """The system's own close of a flat futures venue, switched off for a test about
+    booking from real venue fills."""
+
+    async def run(self) -> ReconciledCloseResult:
+        return ReconciledCloseResult()
+
+
 class FakeVenueFillReader:
     """The venue's fills for the market. ``fills`` can be replaced between runs."""
 
@@ -349,6 +358,9 @@ def build_handler(
             proposals=SqlAlchemyBookingProposalRepository(session),
             approver=build_approve_booking(session, at=approve_at or at, dry_run=dry_run),
         ),
+        # These tests are about booking from real venue fills; the system's own close of
+        # what they could not book is proven in ``test_reconciled_close_integration``.
+        reconciled_close=NoReconciledClose(),
         announce_needs_owner=AnnounceNeedsOwner(
             discrepancies=SqlAlchemyDiscrepancyRepository(session),
             approved=SqlAlchemyBookingProposalRepository(session),

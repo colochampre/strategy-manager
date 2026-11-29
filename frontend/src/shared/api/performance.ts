@@ -133,6 +133,7 @@ function isTrade(value: unknown): value is StrategyTrade {
     typeof value.opened_at === "string" &&
     typeof value.closed_at === "string" &&
     typeof value.rehearsal === "boolean" &&
+    typeof value.estimated_price === "boolean" &&
     isRehearsalMark(value.rehearsal, value.rehearsal_fill_price) &&
     isNullableString(value.base_currency) &&
     isNullableString(value.entry_price) &&
@@ -200,7 +201,8 @@ function isOperationFill(value: unknown): value is OperationFill {
     typeof value.quantity === "string" &&
     typeof value.fee === "string" &&
     typeof value.fee_currency === "string" &&
-    typeof value.rehearsal === "boolean"
+    typeof value.rehearsal === "boolean" &&
+    typeof value.estimated_price === "boolean"
   );
 }
 

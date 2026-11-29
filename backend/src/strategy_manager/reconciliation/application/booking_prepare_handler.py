@@ -75,6 +75,7 @@ from strategy_manager.reconciliation.application.expire_booking_proposals import
     ExpireBookingProposalsResult,
 )
 from strategy_manager.reconciliation.application.prepare_booking import PrepareBookingResult
+from strategy_manager.reconciliation.application.reconciled_close import ReconciledCloseResult
 from strategy_manager.reconciliation.domain.booking import BookingRefusal
 from strategy_manager.shared.application.job import ClaimedJob, Job, JobKind
 from strategy_manager.shared.application.ports import ClockPort, JobQueuePort
@@ -131,6 +132,13 @@ class AutoBookPort(Protocol):
     """What the handler needs from ``AutoBookPending`` (design § C1)."""
 
     async def run(self) -> AutoBookResult: ...
+
+
+class ReconciledClosePort(Protocol):
+    """What the handler needs from ``ReconciledClose`` (manual-trading MT.5a): the system's
+    own close of a flat futures venue no real fill could book."""
+
+    async def run(self) -> ReconciledCloseResult: ...
 
 
 class AnnounceNeedsOwnerPort(Protocol):
@@ -193,12 +201,25 @@ def _log_summary(result: PrepareBookingResult, booked: AutoBookResult) -> None:
     )
 
 
+def _log_reconciled_close(result: ReconciledCloseResult) -> None:
+    """One INFO line when the run had eligible rows at all; nothing for the routine empty
+    run. The close itself logs its own WARNING per discrepancy, and every skip its reason."""
+    if result.considered:
+        logger.info(
+            "reconciled close: considered=%d closed=%d skipped=%d",
+            result.considered,
+            result.closed,
+            result.skipped,
+        )
+
+
 class BookingPrepareHandler:
     def __init__(
         self,
         prepare_booking: PrepareBookingPort,
         expire_booking_proposals: ExpireBookingProposalsPort,
         auto_book: AutoBookPort,
+        reconciled_close: ReconciledClosePort,
         announce_needs_owner: AnnounceNeedsOwnerPort,
         queue: JobQueuePort,
         clock: ClockPort,
@@ -208,6 +229,7 @@ class BookingPrepareHandler:
         self._prepare_booking = prepare_booking
         self._expire_booking_proposals = expire_booking_proposals
         self._auto_book = auto_book
+        self._reconciled_close = reconciled_close
         self._announce_needs_owner = announce_needs_owner
         self._queue = queue
         self._clock = clock
@@ -255,6 +277,12 @@ class BookingPrepareHandler:
             for discrepancy_id in booked.approved:
                 last_reason_by_discrepancy.pop(discrepancy_id, None)
             _log_summary(result, booked)
+            # Manual-trading MT.5a: what real venue fills could not book, the system closes
+            # itself, after they had their chance and before the admin is told of what is
+            # still unbooked. Like the automatic step, a fault in it is not swallowed here:
+            # the queue retries and the watchdog reports.
+            closed = await self._reconciled_close.run()
+            _log_reconciled_close(closed)
             await self._announce_needs_owner.run(last_reason_by_discrepancy)
 
         await self._queue.enqueue(

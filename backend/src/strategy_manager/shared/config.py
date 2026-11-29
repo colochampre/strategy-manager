@@ -386,6 +386,15 @@ class Settings(BaseSettings):
     # discrepancy the moment it is confirmed.
     reconciliation_auto_booking_grace_seconds: int = Field(default=300, gt=0)
 
+    # Manual-trading MT.5a (S6, owner approval L12): how long after it was CONFIRMED a
+    # futures ``ATTRIBUTABLE_FULL_CLOSE`` (the venue flat, the ledger open) may stay unbooked by
+    # real venue fills before the system closes the ledger's side itself, at the mark price of
+    # the minute the flat venue was first seen (cause ``RECONCILED``). The hour leaves time for
+    # fills that appear late. Never while a protective stop RESTS on the market. The admin is
+    # told only if this path has not booked it 15 minutes after the grace. Zero or less is
+    # refused: it would estimate a price for every close before a real fill could book it.
+    reconciliation_reconciled_close_grace_seconds: int = Field(default=3600, gt=0)
+
     # How often the worker repeats the list of what still needs the owner
     # (Q4, answered (b): a daily reminder), timed from its last announcement
     # or reminder.

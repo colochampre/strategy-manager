@@ -54,7 +54,7 @@ class ExecutionAttemptRow(Base):
         # used to provide as a side effect.
         Index("ix_execution_attempts_closes_allocation", "closes_allocation_id"),
         CheckConstraint(
-            "cause IN ('SIGNAL', 'STOP', 'SAFETY_CLOSE', 'MANUAL')",
+            "cause IN ('SIGNAL', 'STOP', 'SAFETY_CLOSE', 'MANUAL', 'RECONCILED')",
             name="ck_execution_attempts_cause",
         ),
     )
@@ -124,7 +124,8 @@ class ExecutionAttemptRow(Base):
     # the ORM ``Mapped`` type carries no default of its own on purpose, so
     # every constructor names it (design.md § 2).
     origin: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'SYSTEM'"))
-    # Migration ``0043``: what asked for the attempt (SIGNAL, STOP, SAFETY_CLOSE, MANUAL).
+    # Migration ``0043``: what asked for the attempt (SIGNAL, STOP, SAFETY_CLOSE, MANUAL,
+    # and, since ``0050``, RECONCILED).
     # The DB default only lets an older raw INSERT land; every writer names it.
     cause: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'SIGNAL'"))
     client_order_id: Mapped[str] = mapped_column(Text, nullable=False, unique=True)

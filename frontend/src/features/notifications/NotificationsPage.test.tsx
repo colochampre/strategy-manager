@@ -229,6 +229,25 @@ describe("NotificationsPage", () => {
       "NOTICE",
     ],
     [
+      "a position closed at the exchange outside the system (MT.5a)",
+      item({
+        id: "reconciled:1",
+        kind: "NOTICE",
+        event: "RECONCILED_CLOSE",
+        reason: "RECONCILED_CLOSE",
+        pair: "STXUSDT",
+        side: "SHORT",
+        entry_price: null,
+        exit_price: "0.4631",
+        leverage: null,
+        detail: { price_source: "mark" },
+      }),
+      "Position closed outside the system on STXUSDT",
+      "Your short position on STXUSDT was closed at the exchange outside the system. The close was recorded at an estimated price of 0.4631, so its result may differ slightly.",
+      "Notice",
+      "NOTICE",
+    ],
+    [
       "a read-only key",
       item({ kind: "NOTICE", event: "OPENING_REFUSED", reason: "EXCHANGE_KEY_READ_ONLY" }),
       "Opening refused in Alpha",
@@ -328,6 +347,33 @@ describe("NotificationsPage", () => {
     expect(within(row).getByText("Apalancamiento reducido en Alpha")).toBeInTheDocument();
     expect(row).toHaveTextContent(
       "El stop de Alpha cambió, así que su apalancamiento bajó de 10x a 6x. Una posición ya abierta conserva el suyo.",
+    );
+    expect(row).not.toHaveTextContent(/null|undefined/);
+    expect(within(row).queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("tells a close outside the system in Spanish, in usted, with no link and no null (MT.5a)", async () => {
+    await i18n.changeLanguage("es");
+    serve([
+      item({
+        id: "reconciled:1",
+        kind: "NOTICE",
+        event: "RECONCILED_CLOSE",
+        reason: "RECONCILED_CLOSE",
+        pair: "STXUSDT",
+        side: "LONG",
+        entry_price: null,
+        exit_price: "0.4631",
+        leverage: null,
+        detail: { price_source: "candle" },
+      }),
+    ]);
+    open();
+
+    const row = (await screen.findAllByTestId("notification"))[0] as HTMLElement;
+    expect(within(row).getByText("Posición cerrada por fuera del sistema en STXUSDT")).toBeInTheDocument();
+    expect(row).toHaveTextContent(
+      "Su posición larga en STXUSDT se cerró en el exchange por fuera del sistema. El cierre se registró a un precio estimado de 0.4631, por lo que su resultado puede diferir levemente.",
     );
     expect(row).not.toHaveTextContent(/null|undefined/);
     expect(within(row).queryByRole("link")).not.toBeInTheDocument();

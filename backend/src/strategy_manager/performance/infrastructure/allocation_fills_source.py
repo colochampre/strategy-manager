@@ -38,7 +38,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from strategy_manager.allocation.domain.pool_key import PoolKey
 from strategy_manager.allocation.infrastructure.models import ReservationRow
-from strategy_manager.execution.domain.fill import REHEARSAL_FILL_ID_PREFIX
+from strategy_manager.execution.domain.fill import (
+    RECONCILED_FILL_ID_PREFIX,
+    REHEARSAL_FILL_ID_PREFIX,
+)
 from strategy_manager.ledger.infrastructure.models import LedgerEntryRow
 from strategy_manager.performance.application.ports import PoolFills
 from strategy_manager.performance.domain.closed_trade import FillGroup
@@ -68,6 +71,11 @@ class SqlAlchemyAllocationFillsSource:
         # expression: two renderings of the LIKE would carry two bind
         # parameters, and PostgreSQL then refuses the select list.
         origin = is_rehearsal.label("is_rehearsal")
+        # A LIVE fill the system booked itself at an estimated price (manual-trading MT.5a).
+        # Grouped, like the origin, so a group never mixes real and estimated fills.
+        estimated = LedgerEntryRow.exchange_fill_id.startswith(
+            RECONCILED_FILL_ID_PREFIX, autoescape=True
+        ).label("is_estimated")
 
         grouped = await self._session.execute(
             select(
@@ -77,6 +85,7 @@ class SqlAlchemyAllocationFillsSource:
                 LedgerEntryRow.fee_currency,
                 LedgerEntryRow.symbol,
                 origin,
+                estimated,
                 func.sum(LedgerEntryRow.quantity),
                 func.sum(LedgerEntryRow.notional),
                 func.sum(LedgerEntryRow.fee),
@@ -93,6 +102,7 @@ class SqlAlchemyAllocationFillsSource:
                 LedgerEntryRow.fee_currency,
                 LedgerEntryRow.symbol,
                 origin,
+                estimated,
                 ReservationRow.pool_total_at_open,
             )
             .order_by(
@@ -101,6 +111,7 @@ class SqlAlchemyAllocationFillsSource:
                 LedgerEntryRow.fee_currency,
                 LedgerEntryRow.symbol,
                 origin,
+                estimated,
             )
         )
         live: list[FillGroup] = []
@@ -112,6 +123,7 @@ class SqlAlchemyAllocationFillsSource:
             fee_currency,
             symbol,
             rehearsal_group,
+            estimated_group,
             quantity,
             notional,
             fee,
@@ -137,6 +149,7 @@ class SqlAlchemyAllocationFillsSource:
                     None if pool_total_at_open is None else Decimal(pool_total_at_open)
                 ),
                 rehearsal=bool(rehearsal_group),
+                estimated_price=bool(estimated_group),
             )
             (dry if group.rehearsal else live).append(group)
         groups = tuple(live)

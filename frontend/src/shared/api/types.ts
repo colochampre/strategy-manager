@@ -397,6 +397,8 @@ export interface StrategyTrade {
   opened_at: string;
   closed_at: string;
   rehearsal: boolean;
+  /** True when any fill of the operation was booked by reconciliation at an estimated price (MT.5a). */
+  estimated_price: boolean;
   rehearsal_fill_price: string | null;
   base_currency: string | null;
   entry_price: string | null;
@@ -428,6 +430,8 @@ export interface OperationFill {
   fee: string;
   fee_currency: string;
   rehearsal: boolean;
+  /** True when reconciliation booked this fill at an estimated price (MT.5a). */
+  estimated_price: boolean;
 }
 
 /** The fills of one operation: never empty; `truncated` is true when only the first 200 are served. */

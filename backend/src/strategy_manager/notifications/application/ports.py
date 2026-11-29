@@ -138,6 +138,34 @@ class ManualPositionSourcePort(Protocol):
 
 
 @dataclass(frozen=True, slots=True)
+class ReconciledCloseFacts:
+    """One position of the user's the system closed in its own books because the venue had
+    closed it outside the system, at an estimated price (manual-trading MT.5a). ``attempt_id``
+    is the closing attempt (one per allocation); ``occurred_at`` is the instant the flat venue
+    was first observed; ``side`` is the direction of the position that was closed, ``LONG`` or
+    ``SHORT``; ``price_source`` says where the price came from, ``candle`` or ``mark``."""
+
+    attempt_id: UUID
+    strategy_id: UUID
+    strategy_name: str
+    exchange: str
+    venue: str
+    currency: str
+    symbol: str
+    side: str
+    price: Decimal
+    price_source: str
+    occurred_at: datetime
+
+
+class ReconciledCloseSourcePort(Protocol):
+    async def reconciled_closes(self, user_id: UUID) -> Sequence[ReconciledCloseFacts]:
+        """The user's own reconciled closes, and nobody else's. Not silenced by the DRY_RUN
+        brake: they are facts already in the ledger."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
 class DiscrepancyFacts:
     discrepancy_id: UUID
     exchange: str

@@ -107,13 +107,23 @@ class ReadConfirmed:
         grace_seconds: int,
         dry_run: bool,
         touched: TouchedMarketsPort,
+        reconciled_close_grace_seconds: int | None = None,
     ) -> None:
+        """``reconciled_close_grace_seconds`` (manual-trading MT.5a): when given, a flat
+        futures venue waits that grace plus 15 minutes, not ``grace_seconds``, before it is
+        NOT_BOOKED, because the system's own close is the path until then. ``None`` leaves
+        every row on ``grace_seconds``."""
         self._touched = touched
         self._discrepancies = discrepancies
         self._proposals = proposals
         self._names = names
         self._clock = clock
         self._grace = timedelta(seconds=grace_seconds)
+        self._reconciled_close_grace = (
+            None
+            if reconciled_close_grace_seconds is None
+            else timedelta(seconds=reconciled_close_grace_seconds)
+        )
         self._dry_run = dry_run
 
     async def read(self) -> ConfirmedReading:
@@ -156,6 +166,7 @@ class ReadConfirmed:
                 to_confirmed_row(row, approved.get(row.id, ()), row.id in touched),
                 now,
                 self._grace,
+                self._reconciled_close_grace,
             )
             # USER_ONLY: the row's own user is told, no operator surface lists it.
             if attention is None or attention.group in (

@@ -27,6 +27,7 @@ function trade(overrides: Partial<StrategyTrade> = {}): StrategyTrade {
     opened_at: "2026-09-30T10:00:00Z",
     closed_at: "2026-09-30T12:00:00Z",
     rehearsal: false,
+    estimated_price: false,
     rehearsal_fill_price: null,
     base_currency: "SOL",
     entry_price: "0.451200000000000000",

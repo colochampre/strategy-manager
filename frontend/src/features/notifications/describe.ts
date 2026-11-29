@@ -167,6 +167,19 @@ export function describeItem(item: NotificationItem, t: TFunction, i18n: I18nIns
     };
   }
 
+  // A position closed at the exchange outside the system, booked by reconciliation at an estimated price (MT.5a).
+  if (item.event === "RECONCILED_CLOSE") {
+    const sideWord = t(`notifications.positionSide.${item.side ?? "UNKNOWN"}`);
+    return {
+      ...base,
+      icon: User,
+      iconTone: "text-ink-3",
+      titleKey: "RECONCILED_CLOSE",
+      titleValues: { pair },
+      sentence: [{ key: "RECONCILED_CLOSE", values: { side: sideWord, pair, price: figure(item.exit_price) } }],
+    };
+  }
+
   if (item.event === "DISCREPANCY") {
     const known = item.reason === "NO_MATCHING_ALLOCATION";
     return {
