@@ -248,6 +248,46 @@ describe("NotificationsPage", () => {
       "NOTICE",
     ],
     [
+      "a position that no longer matches the record, which the admin was told of too (MT.5b)",
+      item({
+        id: "mismatch:1",
+        kind: "NOTICE",
+        event: "VENUE_MISMATCH",
+        reason: null,
+        strategy_id: null,
+        strategy_name: null,
+        pair: "STXUSDT",
+        exchange: "bybit",
+        side: null,
+        entry_price: null,
+        leverage: null,
+      }),
+      "Position that does not match the record on STXUSDT",
+      "Your Bybit position on STXUSDT does not match what is recorded. A fault of the system may be the cause; the administrator has been told. It leaves this list when the two match again.",
+      "Notice",
+      "NOTICE",
+    ],
+    [
+      "a position reduced by hand (MT.5b)",
+      item({
+        id: "reduced:1",
+        kind: "NOTICE",
+        event: "MANUAL_REDUCTION",
+        reason: null,
+        strategy_id: null,
+        strategy_name: null,
+        pair: "STXUSDT",
+        exchange: "bybit",
+        side: null,
+        entry_price: null,
+        leverage: null,
+      }),
+      "Position reduced outside the system on STXUSDT",
+      "Your Bybit position on STXUSDT was reduced outside the system, so what your strategies record is above what the exchange holds. To bring them level, close the position by hand at the exchange. It leaves this list when the two match again.",
+      "Notice",
+      "NOTICE",
+    ],
+    [
       "a read-only key",
       item({ kind: "NOTICE", event: "OPENING_REFUSED", reason: "EXCHANGE_KEY_READ_ONLY" }),
       "Opening refused in Alpha",
@@ -403,6 +443,43 @@ describe("NotificationsPage", () => {
     expect(row).toHaveTextContent(
       "Su cuenta de Bybit tiene una posición en STXUSDT que no abrió ninguna estrategia. Si la abrió usted, no tiene que hacer nada: ninguna estrategia la cuenta. Sale de esta lista cuando la posición se cierra.",
     );
+    expect(row).not.toHaveTextContent(/null|undefined/);
+    expect(within(row).queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      "VENUE_MISMATCH",
+      "Posición que no coincide con lo registrado en STXUSDT",
+      "Su posición de Bybit en STXUSDT no coincide con lo registrado. Puede deberse a un problema del sistema; el administrador ya fue avisado. Sale de esta lista cuando vuelvan a coincidir.",
+    ],
+    [
+      "MANUAL_REDUCTION",
+      "Posición reducida por fuera del sistema en STXUSDT",
+      "Su posición de Bybit en STXUSDT se redujo por fuera del sistema, así que lo que registran sus estrategias supera lo que tiene el exchange. Para igualarlos, ciérrela a mano en el exchange. Sale de esta lista cuando vuelvan a coincidir.",
+    ],
+  ])("tells %s in Spanish, in usted, with no link, no strategy and no null (MT.5b)", async (event, title, sentence) => {
+    await i18n.changeLanguage("es");
+    serve([
+      item({
+        id: `${event}:1`,
+        kind: "NOTICE",
+        event,
+        reason: null,
+        strategy_id: null,
+        strategy_name: null,
+        pair: "STXUSDT",
+        exchange: "bybit",
+        side: null,
+        entry_price: null,
+        leverage: null,
+      }),
+    ]);
+    open();
+
+    const row = (await screen.findAllByTestId("notification"))[0] as HTMLElement;
+    expect(within(row).getByText(title)).toBeInTheDocument();
+    expect(row).toHaveTextContent(sentence);
     expect(row).not.toHaveTextContent(/null|undefined/);
     expect(within(row).queryByRole("link")).not.toBeInTheDocument();
   });

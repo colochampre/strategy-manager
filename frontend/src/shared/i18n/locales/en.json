@@ -84,6 +84,8 @@
       "LEVERAGE_LOWERED": "Leverage lowered in {{strategy}}",
       "MANUAL_POSITION": "Position outside the system on {{pair}}",
       "RECONCILED_CLOSE": "Position closed outside the system on {{pair}}",
+      "MANUAL_REDUCTION": "Position reduced outside the system on {{pair}}",
+      "VENUE_MISMATCH": "Position that does not match the record on {{pair}}",
       "DISCREPANCY_NO_MATCHING_ALLOCATION": "Position without an allocation on {{exchange}}",
       "DISCREPANCY": "Discrepancy on {{exchange}}",
       "unknown": "Notification"
@@ -109,6 +111,8 @@
       "LEVERAGE_LOWERED": "The stop of {{strategy}} changed, so your leverage went from <num>{{from}}x</num> to <num>{{to}}x</num>. A position already open keeps its own.",
       "MANUAL_POSITION": "Your {{exchange}} account holds a <num>{{pair}}</num> position that no strategy opened. If you opened it yourself, there is nothing to do: no strategy counts it. It leaves this list when the position closes.",
       "RECONCILED_CLOSE": "Your {{side}} position on <num>{{pair}}</num> was closed at the exchange outside the system. The close was recorded at an estimated price of <num>{{price}}</num>, so its result may differ slightly.",
+      "MANUAL_REDUCTION": "Your {{exchange}} position on <num>{{pair}}</num> was reduced outside the system, so what your strategies record is above what the exchange holds. To bring them level, close the position by hand at the exchange. It leaves this list when the two match again.",
+      "VENUE_MISMATCH": "Your {{exchange}} position on <num>{{pair}}</num> does not match what is recorded. A fault of the system may be the cause; the administrator has been told. It leaves this list when the two match again.",
       "openingRefused": "The opening was refused. No capital was reserved.",
       "DISCREPANCY_NO_MATCHING_ALLOCATION": "The <num>{{pair}}</num> position on the exchange matches no allocation. It needs your decision.",
       "discrepancy": "Reconciliation found a difference that needs your decision.",

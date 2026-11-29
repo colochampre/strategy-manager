@@ -84,6 +84,8 @@
       "LEVERAGE_LOWERED": "Apalancamiento reducido en {{strategy}}",
       "MANUAL_POSITION": "Posición fuera del sistema en {{pair}}",
       "RECONCILED_CLOSE": "Posición cerrada por fuera del sistema en {{pair}}",
+      "MANUAL_REDUCTION": "Posición reducida por fuera del sistema en {{pair}}",
+      "VENUE_MISMATCH": "Posición que no coincide con lo registrado en {{pair}}",
       "DISCREPANCY_NO_MATCHING_ALLOCATION": "Posición sin asignación en {{exchange}}",
       "DISCREPANCY": "Discrepancia en {{exchange}}",
       "unknown": "Notificación"
@@ -109,6 +111,8 @@
       "LEVERAGE_LOWERED": "El stop de {{strategy}} cambió, así que su apalancamiento bajó de <num>{{from}}x</num> a <num>{{to}}x</num>. Una posición ya abierta conserva el suyo.",
       "MANUAL_POSITION": "Su cuenta de {{exchange}} tiene una posición en <num>{{pair}}</num> que no abrió ninguna estrategia. Si la abrió usted, no tiene que hacer nada: ninguna estrategia la cuenta. Sale de esta lista cuando la posición se cierra.",
       "RECONCILED_CLOSE": "Su posición {{side}} en <num>{{pair}}</num> se cerró en el exchange por fuera del sistema. El cierre se registró a un precio estimado de <num>{{price}}</num>, por lo que su resultado puede diferir levemente.",
+      "MANUAL_REDUCTION": "Su posición de {{exchange}} en <num>{{pair}}</num> se redujo por fuera del sistema, así que lo que registran sus estrategias supera lo que tiene el exchange. Para igualarlos, ciérrela a mano en el exchange. Sale de esta lista cuando vuelvan a coincidir.",
+      "VENUE_MISMATCH": "Su posición de {{exchange}} en <num>{{pair}}</num> no coincide con lo registrado. Puede deberse a un problema del sistema; el administrador ya fue avisado. Sale de esta lista cuando vuelvan a coincidir.",
       "openingRefused": "Se rechazó la apertura. No se reservó capital.",
       "DISCREPANCY_NO_MATCHING_ALLOCATION": "La posición <num>{{pair}}</num> del exchange no coincide con ninguna asignación. Requiere su decisión.",
       "discrepancy": "La conciliación encontró una diferencia que requiere su decisión.",
