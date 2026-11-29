@@ -207,7 +207,7 @@ The owner's words are quoted as written.
       - Both services restarted, `strategy-api` and `strategy-worker` `active`; `401` without identity on `/api/notifications`, and 0 ERROR, CRITICAL or Traceback lines since the restart.
       - Panel bundle (pps.6) built from a clean worktree of `origin/main` and checked by its SHA-256; `build.txt` reads `e892bbb6ee54`, and the page answers 200 `text/html`.
   - **Next, not in MT.5a:** MT.5b, telling the system's own faults from manual trades and routing each (L9), with its own mapping and contract; then the Guide's ex17 update (L10) before MT.1.
-- [ ] MT.5b (S7) Tell the system's own faults from manual trades, and route each (L9). Contract first.
+- [x] MT.5b (S7) Tell the system's own faults from manual trades, and route each (L9). Contract first.
   - Mapped 2026-11-29 by a read-only Sonnet explorer; one fact spot-checked by the parent (`execution_attempts` has `status`, `error`, `created_at`, `updated_at`). What it found:
     - `sort_confirmed` (`attention.py:95-137`), first match wins:
       - `USER_ONLY` is an untouched `NO_MATCHING_ALLOCATION` only.
@@ -239,6 +239,25 @@ The owner's words are quoted as written.
     - The same rules as MT.2 apply: nothing is sent under the brake (the dry-run rule of the admin's discrepancy source), and each user sees only their own rows.
     - An admin whose own row reaches the admin already gets the `DISCREPANCY` item for it, so they get no `VENUE_MISMATCH` for the same row.
     - The question is asked once per read, whatever the number of rows, in the statement that asks "touched" today, so the confirmed route keeps its statement count.
+  - **Built** in two commits:
+    - The panel, inline by the parent (`60e723b7`): the feed draws `VENUE_MISMATCH` and `MANUAL_REDUCTION` in EN and ES, with no link. RED first on assertions.
+    - The backend, by one Sonnet writer (`be1f9108`), RED first on assertions; the tests that passed at once were proven by mutation (nine of the sign query's filters, the kind condition, the INFO ids, the `USER_ONLY` filters, the admin exclusion, the brake, own rows only). What it changed:
+      - `reconciliation/infrastructure/fault_signs.py` (`SqlAlchemyFaultSigns`): one `UNION` with one branch per row, statuses `SUBMITTED` and `FAILED`, `market_spellings`, the window `FAULT_SIGN_WINDOW` (7 days) inclusive at both ends, no lock.
+      - `ConfirmedRow.touched` became `fault_sign`; `is_user_only` covers both never-bookable kinds with no sign. `touched_markets.py` and its tests were removed, since nothing else read them.
+      - `SqlAlchemyManualPositionSource` gives `MANUAL_POSITION` or `MANUAL_REDUCTION` by kind. The new `SqlAlchemyVenueMismatchSource` takes its rows from `ReadConfirmed.read(user_id=...)`, so through `sort_confirmed`. It is skipped for an admin.
+      - Spec `venue-reconciliation`: the routing and the notice events, with scenarios.
+    - The parent updated the wiring test of `main.py` (`test_booking_prepare_wiring.py`, outside the writer's surface) and fixed a missing space in `attention.py`.
+  - **Gates:**
+    - backend `ruff` 0, `mypy src` 0 (439 files), `pytest` exit 0;
+    - frontend `npm run lint` 0, `vitest` 186 files and 4450 tests.
+    - The first full run was stopped by Claude Code for low memory at about half of `pytest`, and run again.
+  - **Independent verifier** (Sonnet): S7 and every contract bullet PASS, S2–S6 not regressed, no blockers.
+    - Its differential ran `sort_confirmed` over 256 combinations, from worktrees of `2881a96b` and of the candidate, with the baseline's `touched` read as the sign. Exactly 8 differ, all one case: an unresolved, CONFIRMED `AMBIGUOUS_PARTIAL_REDUCE` with no sign moves from NEEDS_OWNER to `USER_ONLY`.
+    - The parent re-ran the sign query's integration tests and the routing tests (exit 0).
+    - Advisories, left as they are:
+      - A fault whose attempt is older than 7 days, or not `SUBMITTED` or `FAILED`, goes to the user alone. That is the contract's definition, and the residual risk of item 2.
+      - `VENUE_MISMATCH` says a fault "may" be the cause on every NEEDS_OWNER row, a plain NOT_BOOKED included. That is by contract.
+      - A manual reduction leaves the ledger above the venue, and only the INFO line tells an operator. That is the consequence the owner accepted.
 
 ## Log
 
