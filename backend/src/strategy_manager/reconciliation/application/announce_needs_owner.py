@@ -27,12 +27,15 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from strategy_manager.reconciliation.application.confirmed_row import to_confirmed_row, touched_ids
+from strategy_manager.reconciliation.application.confirmed_row import (
+    fault_sign_ids,
+    to_confirmed_row,
+)
 from strategy_manager.reconciliation.application.ports import (
     ApprovedObservationsPort,
     DiscrepancyRecord,
     DiscrepancyRepositoryPort,
-    TouchedMarketsPort,
+    FaultSignsPort,
 )
 from strategy_manager.reconciliation.domain.attention import (
     AttentionGroup,
@@ -52,10 +55,10 @@ logger = logging.getLogger(__name__)
 #: the bridge's per-template throttle folds a reminder into an announcement.
 ANNOUNCEMENT_TEMPLATE = "confirmed discrepancies need the owner: %s"
 REMINDER_TEMPLATE = "reminder: %d confirmed discrepancies still need the owner: %s"
-#: Logged at INFO, in each run that routes a row to its own user (MT.2): the
-#: only trace of an orphan that no operator surface lists.
+#: Logged at INFO, in each run that routes a row to its own user (MT.2, MT.5b): the
+#: only trace of an orphan or a reduction that no operator surface lists.
 ROUTED_TO_USERS_TEMPLATE = (
-    "%d confirmed discrepancies on markets this system never touched were left to their "
+    "%d confirmed discrepancies with no sign of a system fault were left to their "
     "own users, not announced: %s"
 )
 
@@ -121,12 +124,12 @@ class AnnounceNeedsOwner:
         clock: ClockPort,
         grace_seconds: int,
         reminder_seconds: int,
-        touched: TouchedMarketsPort,
+        fault_signs: FaultSignsPort,
         reconciled_close_grace_seconds: int | None = None,
     ) -> None:
         """``reconciled_close_grace_seconds`` (manual-trading MT.5a): as on ``ReadConfirmed``,
         the admin hears of a flat futures venue only after that grace plus 15 minutes."""
-        self._touched = touched
+        self._fault_signs = fault_signs
         self._discrepancies = discrepancies
         self._approved = approved
         self._clock = clock
@@ -150,15 +153,15 @@ class AnnounceNeedsOwner:
         approved = await self._approved.approved_observations([row.id for row in rows])
         now = self._clock.now()
 
-        # A failed read raises: "never touched" is not a fallback, because it
-        # would send a real orphan to its user and to nobody else.
-        touched = await touched_ids(self._touched, rows)
+        # A failed read raises: "no sign of a fault" is not a fallback, because it
+        # would send a real fault to its user and to nobody else.
+        signs = await fault_sign_ids(self._fault_signs, rows)
 
         needing: list[_Item] = []
         user_only: list[UUID] = []
         for row in rows:
             attention = sort_confirmed(
-                to_confirmed_row(row, approved.get(row.id, ()), row.id in touched),
+                to_confirmed_row(row, approved.get(row.id, ()), row.id in signs),
                 now,
                 self._grace,
                 self._reconciled_close_grace,

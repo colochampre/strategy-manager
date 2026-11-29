@@ -54,6 +54,7 @@ from strategy_manager.notifications.infrastructure.sources import (
     SqlAlchemyOperationSource,
     SqlAlchemyReconciledCloseSource,
     SqlAlchemyRefusalSource,
+    SqlAlchemyVenueMismatchSource,
 )
 from strategy_manager.shared.config import Settings, get_settings
 from strategy_manager.shared.db import get_session
@@ -84,6 +85,7 @@ def get_read_notifications(session: SessionDep, settings: SettingsDep) -> ReadNo
         SqlAlchemyLoweredSeatSource(session),
         SqlAlchemyManualPositionSource(session, settings),
         SqlAlchemyReconciledCloseSource(session),
+        SqlAlchemyVenueMismatchSource(session, settings),
     )
 
 
@@ -128,6 +130,8 @@ class NotificationBody(BaseModel):
         "OPENING_REFUSED",
         "LEVERAGE_LOWERED",
         "MANUAL_POSITION",
+        "MANUAL_REDUCTION",
+        "VENUE_MISMATCH",
         "RECONCILED_CLOSE",
         "DISCREPANCY",
     ]

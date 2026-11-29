@@ -23,9 +23,14 @@ from strategy_manager.reconciliation.domain.discrepancy import (
 )
 from strategy_manager.shared.domain.errors import InvariantViolation
 
-_NEVER_BOOKABLE: frozenset[DiscrepancyKind] = frozenset(
+NEVER_BOOKABLE_KINDS: frozenset[DiscrepancyKind] = frozenset(
     {DiscrepancyKind.AMBIGUOUS_PARTIAL_REDUCE, DiscrepancyKind.NO_MATCHING_ALLOCATION}
 )
+
+FAULT_SIGN_WINDOW = timedelta(days=7)
+"""Manual-trading MT.5b: how far back from a discrepancy's first observation an execution
+attempt of its user, on its market, in ``SUBMITTED`` or ``FAILED``, counts as a sign that the
+system itself may have caused it."""
 
 RECONCILED_CLOSE_ATTENTION_MARGIN = timedelta(minutes=15)
 """Manual-trading MT.5a: how long after the reconciled-close grace the admin keeps waiting for
@@ -62,10 +67,11 @@ class ConfirmedRow:
     open_allocation_count: int
     confirmed_at: datetime | None
     approved_observations: Sequence[Observation]
-    touched: bool
-    """Whether the row's user has ever had an execution attempt or a live fill
-    of this system on the row's pool and market (manual-trading MT.2). It is
-    read only for a ``NO_MATCHING_ALLOCATION``; every other kind ignores it."""
+    fault_sign: bool
+    """Whether the row carries a sign of a system fault (manual-trading MT.5b): its user has,
+    on the row's pool and market, an execution attempt in ``SUBMITTED`` or ``FAILED`` created
+    within ``FAULT_SIGN_WINDOW`` up to the row's first observation. It is read only for the
+    kinds that can never be booked; every other kind ignores it."""
     reconciled_close_pending: bool = False
     """Whether the system's own reconciled close (manual-trading MT.5a) is still the path
     for this row: an ``ATTRIBUTABLE_FULL_CLOSE`` of a futures pool. Such a row is NOT_BOOKED
@@ -79,16 +85,15 @@ class Attention:
 
 
 def is_user_only(row: ConfirmedRow) -> bool:
-    """A CONFIRMED, unresolved ``NO_MATCHING_ALLOCATION`` on a market this
-    system never touched for the row's user: a position its user opened by
-    hand, which no operator can act on and so no operator surface lists
-    (manual-trading S3)."""
+    """A CONFIRMED, unresolved ``NO_MATCHING_ALLOCATION`` or ``AMBIGUOUS_PARTIAL_REDUCE``
+    with no sign of a system fault: a trade its user made by hand, which no operator can act
+    on and so no operator surface lists (manual-trading S3, S7)."""
 
     return (
         row.status == DiscrepancyStatus.CONFIRMED
         and not row.resolved
-        and row.observation.kind is DiscrepancyKind.NO_MATCHING_ALLOCATION
-        and not row.touched
+        and row.observation.kind in NEVER_BOOKABLE_KINDS
+        and not row.fault_sign
     )
 
 
@@ -109,10 +114,12 @@ def sort_confirmed(
     if row.status != DiscrepancyStatus.CONFIRMED or row.resolved:
         return None
 
+    # A never-bookable row with no sign of a fault is its user's own trade (MT.5b); with a
+    # sign it needs the owner at once, as it always did.
     if is_user_only(row):
         return Attention(AttentionGroup.USER_ONLY)
 
-    if row.observation.kind in _NEVER_BOOKABLE:
+    if row.observation.kind in NEVER_BOOKABLE_KINDS:
         return Attention(AttentionGroup.NEEDS_OWNER, NeedsOwnerReason.NOT_BOOKABLE)
 
     # ``Observation`` is a frozen dataclass: ``in`` compares kind and both

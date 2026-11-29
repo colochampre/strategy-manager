@@ -611,7 +611,8 @@ async def test_a_user_who_is_not_the_admin_gets_no_discrepancy_item(
     everything = await _get(client, headers=OTHER_HEADERS)
     only = await client.get(URL, headers=OTHER_HEADERS, params={"kind": "DISCREPANCY"})
 
-    assert everything == {"items": [], "next_cursor": None}
+    # What the user is told of their own row is a NOTICE (MT.5b), never the admin's item.
+    assert {item["kind"] for item in everything["items"]} == {"NOTICE"}
     assert only.status_code == 200
     assert only.json() == {"items": [], "next_cursor": None}
 
@@ -659,7 +660,7 @@ async def _manual(
         factory,
         symbol=symbol,
         kind=DiscrepancyKind.NO_MATCHING_ALLOCATION,
-        touched=False,
+        fault_sign=False,
         user_id=user_id,
     )
 
@@ -730,26 +731,26 @@ async def test_the_notice_disappears_when_the_orphan_resolves(
     assert await _get(client) == {"items": [], "next_cursor": None}
 
 
-async def test_an_orphan_the_system_touched_is_a_discrepancy_for_the_admin_not_a_notice(
+async def test_an_orphan_with_a_sign_is_a_discrepancy_for_the_admin_and_a_mismatch_for_the_user(
     client: AsyncClient, pg_session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
     ours = await _discrepancy(
         pg_session_factory, symbol="AAAUSDT", kind=DiscrepancyKind.NO_MATCHING_ALLOCATION
     )
 
+    # The admin, signed in as the row's own user, is told once: the DISCREPANCY item.
     assert _ids(await _get(client)) == [f"discrepancy:{ours}"]
-    assert await _get(client, headers=OTHER_HEADERS) == {"items": [], "next_cursor": None}
+    # The same user, not the admin, is told by the VENUE_MISMATCH notice.
+    assert _ids(await _get(client, headers=OTHER_HEADERS)) == [f"mismatch:{ours}"]
 
 
-async def test_only_an_orphan_gets_the_manual_notice(
+async def test_a_manual_orphan_is_no_mismatch_and_no_discrepancy(
     client: AsyncClient, pg_session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
-    ambiguous = await _discrepancy(
-        pg_session_factory, symbol="AAAUSDT", kind=DiscrepancyKind.AMBIGUOUS_PARTIAL_REDUCE
-    )
+    manual = await _manual(pg_session_factory)
 
-    assert _ids(await _get(client, headers=OTHER_HEADERS)) == []
-    assert _ids(await _get(client)) == [f"discrepancy:{ambiguous}"]
+    assert _ids(await _get(client, headers=OTHER_HEADERS)) == [f"manual:{manual}"]
+    assert _ids(await _get(client)) == [f"manual:{manual}"]
 
 
 async def test_an_orphan_still_only_observed_is_no_notice_yet(
@@ -779,6 +780,243 @@ async def test_dry_run_treats_the_manual_notice_as_it_treats_the_discrepancy_ite
 
     async with _api(pg_session_factory, dry_run=True) as client:
         body = await _get(client)
+
+    assert body == {"items": [], "next_cursor": None}
+
+
+# --- MANUAL_REDUCTION ---------------------------------------------------------------------
+# A reduction the user made by hand (manual-trading MT.5b): the user's own quiet notice, and
+# no operator's discrepancy.
+
+
+async def _reduction(
+    factory: async_sessionmaker[AsyncSession],
+    symbol: str = "AAAUSDT",
+    *,
+    user_id: UUID = OWNER_ID,
+) -> UUID:
+    async with factory() as session:
+        await ensure_pool(session, BYBIT_MARKET, user_id=user_id)
+        await session.commit()
+    return await _discrepancy(
+        factory,
+        symbol=symbol,
+        kind=DiscrepancyKind.AMBIGUOUS_PARTIAL_REDUCE,
+        fault_sign=False,
+        user_id=user_id,
+    )
+
+
+async def test_the_owner_of_a_reduction_with_no_sign_gets_one_quiet_manual_reduction_notice(
+    client: AsyncClient, pg_session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    reduced = await _reduction(pg_session_factory, "AAAUSDT")
+
+    body = await _get(client, headers=OTHER_HEADERS)
+
+    (item,) = body["items"]
+    assert set(item) == ITEM_KEYS
+    assert item["id"] == f"reduced:{reduced}"
+    assert (item["kind"], item["event"]) == ("NOTICE", "MANUAL_REDUCTION")
+    assert (item["exchange"], item["venue"], item["currency"]) == ("bybit", "usdt-m", "USDT")
+    assert item["pair"] == "AAAUSDT"
+    assert item["reason"] is None
+    assert (item["strategy_id"], item["strategy_name"], item["rehearsal"]) == (None, None, False)
+    assert item["side"] is None and item["leverage"] is None and item["pnl"] is None
+    assert item["detail"] == {}
+    occurred = datetime.fromisoformat(item["occurred_at"])
+    assert timedelta(minutes=30) < datetime.now(UTC) - occurred < timedelta(hours=2)
+
+
+async def test_an_admin_who_reduces_by_hand_gets_it_as_a_user_and_no_discrepancy_item(
+    client: AsyncClient, pg_session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    reduced = await _reduction(pg_session_factory)
+
+    assert _ids(await _get(client)) == [f"reduced:{reduced}"]
+    assert await _get(client, kind="DISCREPANCY") == {"items": [], "next_cursor": None}
+
+
+async def test_the_reduction_notice_is_counted_as_one_notice_in_unseen(
+    client: AsyncClient, pg_session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    reduced = await _reduction(pg_session_factory)
+
+    assert _ids(await _get(client, kind="NOTICE")) == [f"reduced:{reduced}"]
+    assert await _unseen(client, _at(0)) == ["NOTICE"]
+    assert await _unseen(client, datetime.now(UTC)) == []
+
+
+async def test_another_users_reduction_is_not_in_my_feed(
+    client: AsyncClient, pg_session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    async with pg_session_factory() as session:
+        other = await seed_other_user(session)
+        await session.commit()
+    await _reduction(pg_session_factory, user_id=other)
+
+    assert await _get(client) == {"items": [], "next_cursor": None}
+    assert await _get(client, headers=OTHER_HEADERS) == {"items": [], "next_cursor": None}
+    assert await _unseen(client, _at(0)) == []
+
+
+async def test_the_reduction_notice_disappears_when_the_row_resolves(
+    client: AsyncClient, pg_session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    reduced = await _reduction(pg_session_factory)
+    assert _ids(await _get(client)) == [f"reduced:{reduced}"]
+
+    await _resolve(pg_session_factory, reduced)
+
+    assert await _get(client) == {"items": [], "next_cursor": None}
+
+
+async def test_dry_run_silences_the_reduction_notice(
+    pg_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    await _reduction(pg_session_factory)
+
+    async with _api(pg_session_factory, dry_run=True) as client:
+        body = await _get(client)
+
+    assert body == {"items": [], "next_cursor": None}
+
+
+async def test_a_reduction_with_a_sign_is_a_mismatch_not_a_manual_reduction(
+    client: AsyncClient, pg_session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    ours = await _discrepancy(
+        pg_session_factory, symbol="AAAUSDT", kind=DiscrepancyKind.AMBIGUOUS_PARTIAL_REDUCE
+    )
+
+    assert _ids(await _get(client, headers=OTHER_HEADERS)) == [f"mismatch:{ours}"]
+    assert _ids(await _get(client)) == [f"discrepancy:{ours}"]
+
+
+# --- VENUE_MISMATCH -----------------------------------------------------------------------
+# A row that reaches the admin also reaches its user (manual-trading MT.5b), unless the
+# admin IS that user, who already has the DISCREPANCY item.
+
+
+async def test_the_user_of_a_row_that_needs_the_owner_gets_one_quiet_venue_mismatch_notice(
+    client: AsyncClient, pg_session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    ours = await _discrepancy(
+        pg_session_factory, symbol="AAAUSDT.P", kind=DiscrepancyKind.NO_MATCHING_ALLOCATION
+    )
+
+    body = await _get(client, headers=OTHER_HEADERS)
+
+    (item,) = body["items"]
+    assert set(item) == ITEM_KEYS
+    assert item["id"] == f"mismatch:{ours}"
+    assert (item["kind"], item["event"]) == ("NOTICE", "VENUE_MISMATCH")
+    assert (item["exchange"], item["venue"], item["currency"]) == ("bybit", "usdt-m", "USDT")
+    assert item["pair"] == "AAAUSDT"
+    assert item["reason"] is None
+    assert (item["strategy_id"], item["strategy_name"], item["rehearsal"]) == (None, None, False)
+    assert item["side"] is None and item["leverage"] is None and item["pnl"] is None
+    assert item["detail"] == {}
+    occurred = datetime.fromisoformat(item["occurred_at"])
+    assert timedelta(minutes=30) < datetime.now(UTC) - occurred < timedelta(hours=2)
+
+
+@pytest.mark.parametrize(
+    "kind",
+    [
+        DiscrepancyKind.NO_MATCHING_ALLOCATION,
+        DiscrepancyKind.AMBIGUOUS_PARTIAL_REDUCE,
+        DiscrepancyKind.ATTRIBUTABLE_SINGLE_ALLOCATION,
+        DiscrepancyKind.ATTRIBUTABLE_FULL_CLOSE,
+    ],
+)
+async def test_every_kind_that_needs_the_owner_is_a_mismatch_for_its_user(
+    client: AsyncClient, pg_session_factory: async_sessionmaker[AsyncSession], kind: DiscrepancyKind
+) -> None:
+    # Past the futures full close's own grace, so a bookable kind is NOT_BOOKED.
+    row = await _discrepancy(
+        pg_session_factory, symbol="AAAUSDT", kind=kind, confirmed_ago=timedelta(hours=2)
+    )
+
+    assert _ids(await _get(client, headers=OTHER_HEADERS)) == [f"mismatch:{row}"]
+
+
+async def test_a_row_still_being_booked_is_told_to_nobody(
+    client: AsyncClient, pg_session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    await _discrepancy(
+        pg_session_factory, symbol="BBBUSDT", confirmed_ago=timedelta(seconds=10)
+    )
+
+    assert await _get(client, headers=OTHER_HEADERS) == {"items": [], "next_cursor": None}
+    assert await _get(client) == {"items": [], "next_cursor": None}
+
+
+async def test_an_admin_whose_own_row_needs_the_owner_gets_the_discrepancy_and_no_mismatch(
+    client: AsyncClient, pg_session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    ours = await _discrepancy(
+        pg_session_factory, symbol="AAAUSDT", kind=DiscrepancyKind.NO_MATCHING_ALLOCATION
+    )
+
+    everything = await _get(client)
+
+    assert _ids(everything) == [f"discrepancy:{ours}"]
+    assert await _get(client, kind="NOTICE") == {"items": [], "next_cursor": None}
+
+
+async def test_the_mismatch_is_listed_under_notice_and_counted_as_one_in_unseen(
+    client: AsyncClient, pg_session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    ours = await _discrepancy(
+        pg_session_factory, symbol="AAAUSDT", kind=DiscrepancyKind.NO_MATCHING_ALLOCATION
+    )
+
+    assert _ids(await _get(client, headers=OTHER_HEADERS, kind="NOTICE")) == [f"mismatch:{ours}"]
+    assert await _unseen(client, _at(0), headers=OTHER_HEADERS) == ["NOTICE"]
+    assert await _unseen(client, datetime.now(UTC), headers=OTHER_HEADERS) == []
+
+
+async def test_another_users_mismatch_is_not_in_my_feed(
+    client: AsyncClient, pg_session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    async with pg_session_factory() as session:
+        other = await seed_other_user(session)
+        await ensure_pool(session, BYBIT_MARKET, user_id=other)
+        await session.commit()
+    await _discrepancy(
+        pg_session_factory,
+        symbol="AAAUSDT",
+        kind=DiscrepancyKind.NO_MATCHING_ALLOCATION,
+        user_id=other,
+    )
+
+    assert await _get(client, headers=OTHER_HEADERS) == {"items": [], "next_cursor": None}
+    assert await _unseen(client, _at(0), headers=OTHER_HEADERS) == []
+
+
+async def test_the_mismatch_disappears_when_the_row_resolves(
+    client: AsyncClient, pg_session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    ours = await _discrepancy(
+        pg_session_factory, symbol="AAAUSDT", kind=DiscrepancyKind.NO_MATCHING_ALLOCATION
+    )
+    assert _ids(await _get(client, headers=OTHER_HEADERS)) == [f"mismatch:{ours}"]
+
+    await _resolve(pg_session_factory, ours)
+
+    assert await _get(client, headers=OTHER_HEADERS) == {"items": [], "next_cursor": None}
+
+
+async def test_dry_run_silences_the_mismatch_notice(
+    pg_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    await _discrepancy(
+        pg_session_factory, symbol="AAAUSDT", kind=DiscrepancyKind.NO_MATCHING_ALLOCATION
+    )
+
+    async with _api(pg_session_factory, dry_run=True) as client:
+        body = await _get(client, headers=OTHER_HEADERS)
 
     assert body == {"items": [], "next_cursor": None}
 
@@ -951,7 +1189,8 @@ async def test_unseen_leaves_the_discrepancy_out_for_a_user_who_is_not_the_admin
         pg_session_factory, symbol="AAAUSDT", kind=DiscrepancyKind.NO_MATCHING_ALLOCATION
     )
 
-    assert await _unseen(client, _at(0), headers=OTHER_HEADERS) == []
+    # The user who is not the admin has no DISCREPANCY, but is told of their own row (MT.5b).
+    assert await _unseen(client, _at(0), headers=OTHER_HEADERS) == ["NOTICE"]
     assert await _unseen(client, _at(0)) == ["DISCREPANCY"]
 
 

@@ -44,7 +44,7 @@ def _row(
         open_allocation_count=1,
         confirmed_at=_NOW - confirmed_ago,
         approved_observations=(),
-        touched=True,
+        fault_sign=True,
         reconciled_close_pending=is_reconciled_close_candidate(kind, venue),
     )
 

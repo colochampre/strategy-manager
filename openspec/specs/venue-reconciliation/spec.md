@@ -360,3 +360,30 @@ While the system's own reconciled close (see `venue-close-booking`) is still the
 - GIVEN a futures `ATTRIBUTABLE_FULL_CLOSE` confirmed 45 minutes ago and unbooked, WHEN the confirmed read or the announcement runs, THEN it is BEING_BOOKED and the admin is not told.
 - GIVEN the same row unbooked one second past the grace plus 15 minutes, THEN it is `NOT_BOOKED` and the admin is told.
 - GIVEN an `ATTRIBUTABLE_SINGLE_ALLOCATION` row, or a spot `ATTRIBUTABLE_FULL_CLOSE`, unbooked past 300 seconds, THEN it is `NOT_BOOKED` as before.
+
+### Requirement: A Trade With No Sign Of A System Fault Is Its User's Alone (manual-trading S3 and S7, MT.2 and MT.5b, 2026-11-29)
+A CONFIRMED, unresolved `NO_MATCHING_ALLOCATION` or `AMBIGUOUS_PARTIAL_REDUCE` MUST be told apart, at read time and with no migration, by whether it carries a **sign of a system fault**: its user has, on the row's exchange, venue, settlement currency and market in any spelling (`market_spellings`), an execution attempt in status `SUBMITTED` or `FAILED` whose `created_at` falls within the 7 days up to and including the row's `first_observed_at` (`FAULT_SIGN_WINDOW`). An attempt in any other status, of another user, on another pool or market, older than 7 days or created after the first observation, is no sign. The question MUST be asked once per read, whatever the number of rows, and a failed read MUST fail the read: it is never read as "no sign".
+
+- A row with **no sign** is `USER_ONLY`, touched or not: it MUST reach no operator surface, that is, no Telegram ERROR, no reminder, not `needs_owner` (so not the nav badge, the Discrepancies page or the admin's feed) and not `GET /reconciliation/discrepancies`; resolved rows stay in the history. The worker's INFO line names every such row by id, reductions included.
+- A row **with a sign** is `NEEDS_OWNER` (`NOT_BOOKABLE`) at once, as before.
+- Every other kind is routed exactly as before, and ignores the sign.
+
+- GIVEN a CONFIRMED `NO_MATCHING_ALLOCATION` and an `AMBIGUOUS_PARTIAL_REDUCE`, each with no `SUBMITTED` or `FAILED` attempt of its user on the market in the 7 days before it was first observed, WHEN the announcement or the confirmed read runs, THEN neither is announced, reminded or listed, and the INFO line names both ids.
+- GIVEN the same row and a `SUBMITTED` attempt of its user on `STXUSDT.P`, the row stored as `STXUSDT`, created 6 days 23 hours before the first observation, THEN it is `NEEDS_OWNER`.
+- GIVEN that attempt created 7 days and 1 second before the first observation, or one second after it, or in status `FILLED` or `ABORTED_EXPIRED`, or of another user, THEN the row is `USER_ONLY`.
+- GIVEN an `ATTRIBUTABLE_SINGLE_ALLOCATION` row with no sign, past the grace, THEN it is `NOT_BOOKED` as before.
+
+### Requirement: The User Is Told Of Their Own Rows, Each In Its Own Notice (manual-trading MT.5b, 2026-11-29)
+The Notifications feed MUST give a user, for their own rows only, a quiet `NOTICE` (no push, none while the reconciliation reads `dry_run`, gone when the row resolves, counted in `/unseen` as NOTICE), with the exchange, the pair and when the row was confirmed:
+
+- `MANUAL_POSITION`, id `manual:<discrepancy id>`, for every `USER_ONLY` `NO_MATCHING_ALLOCATION`;
+- `MANUAL_REDUCTION`, id `reduced:<discrepancy id>`, for every `USER_ONLY` `AMBIGUOUS_PARTIAL_REDUCE`;
+- `VENUE_MISMATCH`, id `mismatch:<discrepancy id>`, for every `NEEDS_OWNER` row, whatever its kind or reason, decided by the same routing as the admin's list.
+
+An admin MUST NOT be given a `VENUE_MISMATCH` for a row of their own, since they already have its `DISCREPANCY` item; an admin who trades by hand gets the first two as a user.
+
+- GIVEN a user's `AMBIGUOUS_PARTIAL_REDUCE` with no sign, THEN their feed holds one `MANUAL_REDUCTION` and no other user's, and the admin's `DISCREPANCY` items hold none for it.
+- GIVEN a user's `NO_MATCHING_ALLOCATION` with a sign, THEN the user (not signed in as admin) holds one `VENUE_MISMATCH`, and the admin holds a `DISCREPANCY` item.
+- GIVEN the same admin signed in as the row's own user, THEN they hold the `DISCREPANCY` item and no `VENUE_MISMATCH`.
+- GIVEN a row still `BEING_BOOKED`, THEN nobody is told.
+- GIVEN the row resolves, or `DRY_RUN` is on, THEN its notice is gone.

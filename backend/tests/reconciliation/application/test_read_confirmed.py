@@ -28,7 +28,7 @@ from strategy_manager.reconciliation.application.read_confirmed import (
 from strategy_manager.reconciliation.domain.attention import NeedsOwnerReason
 from strategy_manager.reconciliation.domain.discrepancy import DiscrepancyKind, DiscrepancyStatus
 from tests.owner import OWNER_ID
-from tests.reconciliation.application.fake_touched import FakeTouched
+from tests.reconciliation.application.fake_fault_signs import FakeFaultSigns
 
 T0 = datetime(2026, 10, 16, 12, 0, 0, tzinfo=UTC)
 GRACE = 300
@@ -143,7 +143,7 @@ def _use_case(
     proposals: Sequence[ApprovedProposalSummary] = (),
     names: FakeNames | None = None,
     dry_run: bool = False,
-    touched: FakeTouched | None = None,
+    fault_signs: FakeFaultSigns | None = None,
 ) -> tuple[ReadConfirmed, FakeProposals, FakeNames]:
     fake_proposals = FakeProposals(proposals)
     fake_names = names or FakeNames()
@@ -154,17 +154,17 @@ def _use_case(
         clock=FixedClock(),
         grace_seconds=GRACE,
         dry_run=dry_run,
-        touched=touched or FakeTouched(),
+        fault_signs=fault_signs or FakeFaultSigns(),
     )
     return use_case, fake_proposals, fake_names
 
 
-# --- MT.2: a position the system never touched is its user's alone -----------
+# --- MT.2, MT.5b: a trade with no sign of a system fault is its user's alone ----
 
 
-async def test_an_untouched_no_matching_allocation_is_in_none_of_the_lists() -> None:
+async def test_an_orphan_with_no_sign_is_in_none_of_the_lists() -> None:
     orphan = _row(kind=DiscrepancyKind.NO_MATCHING_ALLOCATION, allocations=[])
-    use_case, _, names = _use_case([orphan], touched=FakeTouched(touched=[]))
+    use_case, _, names = _use_case([orphan], fault_signs=FakeFaultSigns(signs=[]))
 
     reading = await use_case.read()
 
@@ -173,23 +173,41 @@ async def test_an_untouched_no_matching_allocation_is_in_none_of_the_lists() -> 
     assert names.asked == []
 
 
-async def test_a_touched_no_matching_allocation_still_needs_the_owner() -> None:
-    orphan = _row(kind=DiscrepancyKind.NO_MATCHING_ALLOCATION, allocations=[])
-    use_case, _, _ = _use_case([orphan], touched=FakeTouched(touched=[orphan.id]))
+async def test_a_reduction_with_no_sign_is_in_none_of_the_lists() -> None:
+    reduction = _row(kind=DiscrepancyKind.AMBIGUOUS_PARTIAL_REDUCE)
+    use_case, _, names = _use_case([reduction], fault_signs=FakeFaultSigns(signs=[]))
+
+    reading = await use_case.read()
+
+    assert (reading.needs_owner, reading.being_booked) == ((), ())
+    assert reading.needs_owner_count == 0
+    assert names.asked == []
+
+
+@pytest.mark.parametrize(
+    "kind", [DiscrepancyKind.NO_MATCHING_ALLOCATION, DiscrepancyKind.AMBIGUOUS_PARTIAL_REDUCE]
+)
+async def test_a_never_bookable_row_with_a_sign_still_needs_the_owner(
+    kind: DiscrepancyKind,
+) -> None:
+    row = _row(kind=kind, allocations=[])
+    use_case, _, _ = _use_case([row], fault_signs=FakeFaultSigns(signs=[row.id]))
 
     reading = await use_case.read()
 
     [item] = reading.needs_owner
-    assert item.discrepancy_id == orphan.id
+    assert item.discrepancy_id == row.id
     assert item.reason is NeedsOwnerReason.NOT_BOOKABLE
 
 
-async def test_only_the_untouched_orphan_is_left_out_of_a_mixed_read() -> None:
+async def test_only_the_rows_with_no_sign_are_left_out_of_a_mixed_read() -> None:
     manual = _row(kind=DiscrepancyKind.NO_MATCHING_ALLOCATION, allocations=[], symbol="AAAUSDT")
     ours = _row(kind=DiscrepancyKind.NO_MATCHING_ALLOCATION, allocations=[], symbol="BBBUSDT")
-    ambiguous = _row(kind=DiscrepancyKind.AMBIGUOUS_PARTIAL_REDUCE)
+    ambiguous = _row(kind=DiscrepancyKind.AMBIGUOUS_PARTIAL_REDUCE, symbol="CCCUSDT")
+    reduced = _row(kind=DiscrepancyKind.AMBIGUOUS_PARTIAL_REDUCE, symbol="DDDUSDT")
     use_case, _, _ = _use_case(
-        [manual, ours, ambiguous], touched=FakeTouched(touched=[ours.id])
+        [manual, ours, ambiguous, reduced],
+        fault_signs=FakeFaultSigns(signs=[ours.id, ambiguous.id]),
     )
 
     reading = await use_case.read()
@@ -197,23 +215,28 @@ async def test_only_the_untouched_orphan_is_left_out_of_a_mixed_read() -> None:
     assert [d.discrepancy_id for d in reading.needs_owner] == [ours.id, ambiguous.id]
 
 
-async def test_the_touched_question_is_one_batch_about_the_open_orphans_only() -> None:
+async def test_the_fault_sign_question_is_one_batch_about_the_never_bookable_rows_only() -> None:
     first = _row(kind=DiscrepancyKind.NO_MATCHING_ALLOCATION, allocations=[], symbol="AAAUSDT")
-    second = _row(kind=DiscrepancyKind.NO_MATCHING_ALLOCATION, allocations=[], symbol="BBBUSDT")
-    other_kind = _row(kind=DiscrepancyKind.AMBIGUOUS_PARTIAL_REDUCE)
-    touched = FakeTouched()
-    use_case, _, _ = _use_case([first, other_kind, second], touched=touched)
+    second = _row(kind=DiscrepancyKind.AMBIGUOUS_PARTIAL_REDUCE, symbol="BBBUSDT")
+    bookable = _row(kind=DiscrepancyKind.ATTRIBUTABLE_FULL_CLOSE)
+    fault_signs = FakeFaultSigns()
+    use_case, _, _ = _use_case([first, bookable, second], fault_signs=fault_signs)
 
     await use_case.read()
 
-    assert touched.asked == [[first.id, second.id]]
+    assert fault_signs.asked == [[first.id, second.id]]
 
 
-async def test_a_failed_touched_read_fails_the_read_and_is_never_read_as_untouched() -> None:
-    orphan = _row(kind=DiscrepancyKind.NO_MATCHING_ALLOCATION, allocations=[])
-    use_case, _, _ = _use_case([orphan], touched=FakeTouched(fail=True))
+@pytest.mark.parametrize(
+    "kind", [DiscrepancyKind.NO_MATCHING_ALLOCATION, DiscrepancyKind.AMBIGUOUS_PARTIAL_REDUCE]
+)
+async def test_a_failed_fault_sign_read_fails_the_read_and_is_never_read_as_no_sign(
+    kind: DiscrepancyKind,
+) -> None:
+    row = _row(kind=kind, allocations=[])
+    use_case, _, _ = _use_case([row], fault_signs=FakeFaultSigns(fail=True))
 
-    with pytest.raises(RuntimeError, match="the touched read failed"):
+    with pytest.raises(RuntimeError, match="the fault-sign read failed"):
         await use_case.read()
 
 

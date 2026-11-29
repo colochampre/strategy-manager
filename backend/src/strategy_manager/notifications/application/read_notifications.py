@@ -20,11 +20,17 @@ RD.5 (``openspec/changes/panel-redesign/tasks.md``):
 * a seat an author's wider stop lowered (RD.9a) is a ``NOTICE`` item of the seat's
   owner alone, from its event: ``reason`` ``STOP_CHANGED``, ``leverage`` the new one and
   ``detail`` the old and the new, as strings;
-* a position the user's account holds that no strategy opened, on a market this
-  system never touched for them (manual-trading MT.2), is a ``NOTICE`` item of that
-  user alone, ``MANUAL_POSITION``, from its open discrepancy; it leaves the feed when
-  the position closes, and none is made while the reconciliation reads ``dry_run``.
-  The same row is no ``DISCREPANCY`` item for the admin;
+* a position the user's account holds that no strategy opened, with no sign of a system
+  fault (manual-trading MT.2, MT.5b), is a ``NOTICE`` item of that user alone,
+  ``MANUAL_POSITION``, from its open discrepancy; a reduction of one the user made by
+  hand (``AMBIGUOUS_PARTIAL_REDUCE`` with no sign) is ``MANUAL_REDUCTION``, id
+  ``reduced:<discrepancy>``. Each leaves the feed when its row resolves, and none is made
+  while the reconciliation reads ``dry_run``. The same row is no ``DISCREPANCY`` item for
+  the admin;
+* a row that needs the owner, whatever its kind or reason (manual-trading MT.5b), is a
+  ``NOTICE`` item of its user too, ``VENUE_MISMATCH``, id ``mismatch:<discrepancy>``, the
+  same shape as ``MANUAL_POSITION``. An admin gets it for no row of their own, since they
+  already have the ``DISCREPANCY`` item for it;
 * a position the venue closed outside the system, which the system then closed in its own
   books at an estimated price (manual-trading MT.5a, cause ``RECONCILED``), is a ``NOTICE``
   item of the allocation's user alone, ``RECONCILED_CLOSE``, one per closing attempt, with
@@ -54,6 +60,8 @@ from strategy_manager.notifications.application.ports import (
     ReconciledCloseSourcePort,
     RefusalFacts,
     RefusalSourcePort,
+    VenueMismatchFacts,
+    VenueMismatchSourcePort,
 )
 from strategy_manager.notifications.domain.notification import (
     Cursor,
@@ -103,7 +111,9 @@ class ReadNotifications:
         lowered_seats: LoweredSeatSourcePort,
         manual_positions: ManualPositionSourcePort,
         reconciled_closes: ReconciledCloseSourcePort,
+        venue_mismatches: VenueMismatchSourcePort,
     ) -> None:
+        self._venue_mismatches = venue_mismatches
         self._manual_positions = manual_positions
         self._reconciled_closes = reconciled_closes
         self._operations = operations
@@ -151,6 +161,11 @@ class ReadNotifications:
                 _reconciled_close_item(c)
                 for c in await self._reconciled_closes.reconciled_closes(user_id)
             ]
+            # An admin already has the DISCREPANCY item for every such row, their own
+            # included; the notice is for the user who cannot see the admin's page.
+            if not is_admin:
+                mismatches = await self._venue_mismatches.venue_mismatches(user_id)
+                items += [_mismatch_item(m) for m in mismatches]
         if NotificationKind.DISCREPANCY in wanted and is_admin:
             reading = await self._discrepancies.needs_owner()
             if not reading.dry_run:
@@ -244,16 +259,39 @@ def _notice_item(notice: NoticeFacts) -> NotificationItem:
     )
 
 
+#: The kind of discrepancy a manual reduction is (the facts carry it as the source's string).
+_REDUCTION_KIND = "AMBIGUOUS_PARTIAL_REDUCE"
+
+
 def _manual_item(position: ManualPositionFacts) -> NotificationItem:
+    """A position (``manual:``) or a reduction (``reduced:``) the user made by hand."""
+    reduction = position.kind == _REDUCTION_KIND
     return NotificationItem(
-        id=f"manual:{position.discrepancy_id}",
+        id=f"{'reduced' if reduction else 'manual'}:{position.discrepancy_id}",
         kind=NotificationKind.NOTICE,
-        event=NotificationEvent.MANUAL_POSITION,
+        event=(
+            NotificationEvent.MANUAL_REDUCTION if reduction else NotificationEvent.MANUAL_POSITION
+        ),
         occurred_at=position.occurred_at,
         exchange=position.exchange,
         venue=position.venue,
         pair=market_key(position.symbol),
         currency=position.currency,
+    )
+
+
+def _mismatch_item(mismatch: VenueMismatchFacts) -> NotificationItem:
+    """The position on the pair does not match what is recorded, and the administrator
+    has been told."""
+    return NotificationItem(
+        id=f"mismatch:{mismatch.discrepancy_id}",
+        kind=NotificationKind.NOTICE,
+        event=NotificationEvent.VENUE_MISMATCH,
+        occurred_at=mismatch.occurred_at,
+        exchange=mismatch.exchange,
+        venue=mismatch.venue,
+        pair=market_key(mismatch.symbol),
+        currency=mismatch.currency,
     )
 
 

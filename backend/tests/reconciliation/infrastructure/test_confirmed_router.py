@@ -27,6 +27,7 @@ from strategy_manager.reconciliation.application.ports import (
     NewBookingProposal,
     ProposedFillSnapshot,
 )
+from strategy_manager.reconciliation.domain.attention import NEVER_BOOKABLE_KINDS
 from strategy_manager.reconciliation.domain.discrepancy import (
     DiscrepancyKind,
     DiscrepancyStatus,
@@ -167,15 +168,23 @@ async def _discrepancy(
     venue_net_base: Decimal = Decimal("0"),
     ledger_net_base: Decimal = Decimal("0.5"),
     user_id: UUID = OWNER_ID,
-    touched: bool = True,
+    fault_sign: bool = True,
 ) -> UUID:
-    """One CONFIRMED, open discrepancy. A ``NO_MATCHING_ALLOCATION`` is, unless
-    ``touched`` says otherwise, on a market the system touched for its user (an
-    execution attempt of theirs on it), which is what routes it to the operator;
-    ``touched=False`` is a position its user opened by hand (manual-trading MT.2)."""
-    if touched and kind is DiscrepancyKind.NO_MATCHING_ALLOCATION:
+    """One CONFIRMED, open discrepancy. A ``NO_MATCHING_ALLOCATION`` or an
+    ``AMBIGUOUS_PARTIAL_REDUCE`` carries, unless ``fault_sign`` says otherwise, a sign of a
+    system fault (a ``SUBMITTED`` attempt of its user on the market, an hour before the row
+    was first observed), which is what routes it to the operator; ``fault_sign=False`` is a
+    trade its user made by hand (manual-trading MT.2, MT.5b)."""
+    at = datetime.now(UTC) - confirmed_ago
+    if fault_sign and kind in NEVER_BOOKABLE_KINDS:
         # The signal's spelling, a different one from the discrepancy's own.
-        await seed_attempt(factory, user_id, market=POOL, symbol=f"{market_key(symbol)}.P")
+        await seed_attempt(
+            factory,
+            user_id,
+            market=POOL,
+            symbol=f"{market_key(symbol)}.P",
+            created_at=at - timedelta(hours=1),
+        )
     async with factory() as session:
         await SqlAlchemyDiscrepancyRepository(session).upsert_open(
             user_id,
@@ -186,7 +195,7 @@ async def _discrepancy(
             consecutive_scans=2,
             status=DiscrepancyStatus.CONFIRMED,
             scan_id=uuid4(),
-            at=datetime.now(UTC) - confirmed_ago,
+            at=at,
         )
         await session.commit()
     async with factory() as session:
@@ -530,7 +539,7 @@ async def test_the_statement_count_is_the_same_for_one_and_for_twenty_open_discr
         allocation_id=allocation_id,
         symbol="HHH0USDT",
     )
-    # One open orphan from the start, so the touched-markets question (MT.2) is
+    # One open orphan from the start, so the fault-sign question (MT.2, MT.5b) is
     # asked in both reads: it is one statement for the whole set, not one per row.
     await _discrepancy(
         pg_session_factory,
@@ -544,15 +553,20 @@ async def test_the_statement_count_is_the_same_for_one_and_for_twenty_open_discr
         await _discrepancy(
             pg_session_factory,
             symbol=f"HHH{i}USDT",
-            kind=DiscrepancyKind.NO_MATCHING_ALLOCATION,
+            # Orphans and reductions alike: both kinds are asked about, in one statement.
+            kind=(
+                DiscrepancyKind.NO_MATCHING_ALLOCATION
+                if i % 2
+                else DiscrepancyKind.AMBIGUOUS_PARTIAL_REDUCE
+            ),
             allocations=[allocation_id, uuid4()],
         )
     twenty, body_twenty = await _count_statements(client, pg_engine)
 
     assert len(body_one["booked"]) == 1
     assert len(body_twenty["needs_owner"]) == 20
-    # The fourth is whether the system touched the open orphans' markets (MT.2),
-    # the fifth the users' e-mails (B.8), one query for every item, and the
+    # The fourth is whether the open orphans and reductions carry a sign of a system fault
+    # (MT.2, MT.5b), the fifth the users' e-mails (B.8), one query for every item, and the
     # sixth whether a live user is scanned (E.6).
     assert one == twenty == 6
 
@@ -661,41 +675,52 @@ async def test_each_confirmed_discrepancy_names_the_e_mail_of_its_user(
     assert emails == {str(mine): OWNER_EMAIL, str(theirs): other_email}
 
 
-async def test_a_position_the_system_never_touched_is_in_none_of_the_confirmed_lists(
+async def test_a_trade_with_no_sign_of_a_fault_is_in_none_of_the_confirmed_lists(
     client: AsyncClient, pg_session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
-    """MT.2: the nav badge, the Discrepancies page and the admin's feed read this
-    route. An orphan on a market the system never touched for its user is theirs
-    alone; the same orphan after an execution attempt of theirs on it is not."""
-    await _discrepancy(
-        pg_session_factory,
-        symbol="MANUALUSDT",
-        kind=DiscrepancyKind.NO_MATCHING_ALLOCATION,
-        touched=False,
-    )
+    """MT.2, MT.5b: the nav badge, the Discrepancies page and the admin's feed read this
+    route. An orphan or a reduction with no sign of a system fault is its user's alone;
+    the same ones after a ``SUBMITTED`` attempt of theirs on the market are not."""
+    for symbol, kind in (
+        ("MANUALUSDT", DiscrepancyKind.NO_MATCHING_ALLOCATION),
+        ("REDUCEDUSDT", DiscrepancyKind.AMBIGUOUS_PARTIAL_REDUCE),
+    ):
+        await _discrepancy(pg_session_factory, symbol=symbol, kind=kind, fault_sign=False)
     ours = await _discrepancy(
         pg_session_factory, symbol="OURSUSDT", kind=DiscrepancyKind.NO_MATCHING_ALLOCATION
+    )
+    ours_reduced = await _discrepancy(
+        pg_session_factory, symbol="OURREDUSDT", kind=DiscrepancyKind.AMBIGUOUS_PARTIAL_REDUCE
     )
 
     body = (await client.get("/reconciliation/confirmed", headers=ADMIN_HEADERS)).json()
 
-    assert [item["discrepancy_id"] for item in body["needs_owner"]] == [str(ours)]
-    assert body["needs_owner_count"] == 1
+    assert {item["discrepancy_id"] for item in body["needs_owner"]} == {
+        str(ours),
+        str(ours_reduced),
+    }
+    assert body["needs_owner_count"] == 2
     assert body["being_booked"] == []
 
 
-async def test_another_users_attempt_does_not_touch_this_users_market(
+async def test_another_users_attempt_is_no_sign_of_a_fault_for_this_user(
     client: AsyncClient, pg_session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
     async with pg_session_factory() as session:
         other = await seed_other_user(session)
         await session.commit()
-    await seed_attempt(pg_session_factory, other, market=POOL, symbol="MANUALUSDT.P")
+    await seed_attempt(
+        pg_session_factory,
+        other,
+        market=POOL,
+        symbol="MANUALUSDT.P",
+        created_at=datetime.now(UTC) - timedelta(hours=2),
+    )
     await _discrepancy(
         pg_session_factory,
         symbol="MANUALUSDT",
         kind=DiscrepancyKind.NO_MATCHING_ALLOCATION,
-        touched=False,
+        fault_sign=False,
     )
 
     body = (await client.get("/reconciliation/confirmed", headers=ADMIN_HEADERS)).json()

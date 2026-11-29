@@ -31,7 +31,7 @@ from strategy_manager.reconciliation.domain.discrepancy import (
     Observation,
 )
 from tests.owner import OWNER_ID
-from tests.reconciliation.application.fake_touched import FakeTouched
+from tests.reconciliation.application.fake_fault_signs import FakeFaultSigns
 
 T0 = datetime(2026, 11, 29, 12, 0, 0, tzinfo=UTC)
 GRACE = 300
@@ -112,7 +112,7 @@ def _reader(
         clock=FixedClock(),
         grace_seconds=GRACE,
         dry_run=False,
-        touched=FakeTouched(),
+        fault_signs=FakeFaultSigns(),
         reconciled_close_grace_seconds=reconciled_grace,
     )
 
@@ -129,7 +129,7 @@ async def _announced(
         clock=FixedClock(),
         grace_seconds=GRACE,
         reminder_seconds=86400,
-        touched=FakeTouched(),
+        fault_signs=FakeFaultSigns(),
         reconciled_close_grace_seconds=reconciled_grace,
     )
     with caplog.at_level(logging.DEBUG):
