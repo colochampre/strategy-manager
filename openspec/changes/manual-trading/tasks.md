@@ -18,6 +18,7 @@ The owner's words are quoted as written.
 - **S5 An opening opposite to another strategy's open position on the same pair is refused.** L10: "Si, por favor", on the assistant's proposal to refuse "la apertura de una estrategia en sentido opuesto a otra posición abierta del mismo usuario en ese par, con un motivo nuevo que el usuario vea en Notificaciones".
 
 - **S6 A venue found flat that real fills cannot book is closed by the system itself.** L9: "Siempre que se puedan corregir las discrepancias sin que intervenga el admin o el usuario, se debe hacer así." The close is a reconciled close at an estimated price, whose PnL may be inexact (the procedure the owner accepted in L9); its contract, MT.5a, was approved in L12.
+- **S7 A discrepancy the system cannot correct reaches whoever can act on it, told apart by its origin.** L9: "the system tells its own faults from manual trades, a manual trade reaches its user only and only when it affects one of their strategies", while the system's own faults keep L8's "Sí, que le llegue a los dos." Its contract, MT.5b, was approved in L13.
 
 ## Tasks
 
@@ -206,6 +207,38 @@ The owner's words are quoted as written.
       - Both services restarted, `strategy-api` and `strategy-worker` `active`; `401` without identity on `/api/notifications`, and 0 ERROR, CRITICAL or Traceback lines since the restart.
       - Panel bundle (pps.6) built from a clean worktree of `origin/main` and checked by its SHA-256; `build.txt` reads `e892bbb6ee54`, and the page answers 200 `text/html`.
   - **Next, not in MT.5a:** MT.5b, telling the system's own faults from manual trades and routing each (L9), with its own mapping and contract; then the Guide's ex17 update (L10) before MT.1.
+- [ ] MT.5b (S7) Tell the system's own faults from manual trades, and route each (L9). Contract first.
+  - Mapped 2026-11-29 by a read-only Sonnet explorer; one fact spot-checked by the parent (`execution_attempts` has `status`, `error`, `created_at`, `updated_at`). What it found:
+    - `sort_confirmed` (`attention.py:95-137`), first match wins:
+      - `USER_ONLY` is an untouched `NO_MATCHING_ALLOCATION` only.
+      - A touched `NO_MATCHING_ALLOCATION` and every `AMBIGUOUS_PARTIAL_REDUCE` are NEEDS_OWNER (NOT_BOOKABLE) at once.
+      - The two bookable kinds are BEING_BOOKED, then NEEDS_OWNER (NOT_BOOKED) after the grace, with the worker's remembered refusal.
+    - NEEDS_OWNER reaches the admin alone: the Telegram ERROR, the reminder, the badge, the page and the admin's `DISCREPANCY` feed item. The user is told nothing beyond the mark on an open position (`MarkLine.tsx`). This is L8's gap.
+    - Fills are read only for the two bookable kinds, in `PrepareBooking`. `VenueFill` carries the venue's order id and no client order id. `SYSTEM_ORDER_FILL` matches the venue order ids against `execution_attempts.exchange_order_id`.
+    - No column links a discrepancy to an attempt. The only join is by user, pool and `market_spellings`, as `SqlAlchemyTouchedMarkets` does.
+    - The admin has no write action on a discrepancy, in the panel or by script. The user's "Close now" needs a ledger allocation.
+  - **Contract, approved by the owner (L13).** Route: one Sonnet writer for the backend (the long-session backstop of the parent); the panel inline by the parent; then the parent's full gates and an independent verifier.
+    - **Computed at read time, no migration**, as MT.2 did. Each confirmed, unresolved `NO_MATCHING_ALLOCATION` or `AMBIGUOUS_PARTIAL_REDUCE` is asked whether it carries a **sign of a system fault**: its user has, on its exchange, venue, settlement currency and market in any spelling, an execution attempt in `SUBMITTED` or `FAILED`, created in the 7 days up to the row's first observation. That covers Binance's lookup lag (CLAUDE.md, "a lookup lags the write").
+    - **Fault, or cannot be told: to both.** The admin hears it as today (NEEDS_OWNER). The user gets a new Notice: "The position on <pair> at <exchange> does not match what is recorded. A fault of the system may be the cause; the administrator has been told."
+      - It covers every NEEDS_OWNER row of the user. That includes a refusal `SYSTEM_ORDER_FILL`, and the bookable kinds' refusals that cannot tell (fills that do not add up, a failed read, no order id, a window over 7 days).
+    - **Manual: to the user only.** A `NO_MATCHING_ALLOCATION` (touched or not) or an `AMBIGUOUS_PARTIAL_REDUCE` with no sign is `USER_ONLY`. It reaches no operator surface, and the INFO line of MT.2 still names it.
+      - The user gets MT.2's `MANUAL_POSITION` Notice for a position, and a new Notice for a reduction, saying it was traded outside the system and what they can do: close it by hand at the exchange.
+    - The 7-day window replaces MT.2's "touched ever", which only grew (MT.2 verifier advisory).
+    - **Unchanged:**
+      - the scan, the classification, the automatic booking and MT.5a's reconciled close;
+      - the key-delete guard, and the mark on an open position;
+      - the BEING_BOOKED rows, of which nobody is told while the system is still working on them.
+    - Privacy: the user is shown their own data; no version bump.
+    - **Consequence the owner accepted:** a manual reduction routed to the user alone leaves the ledger above the venue, and the admin is not told.
+    - Risk: items 2 and 6 (the operator alert is a guard, and silencing it by mistake fails no test); an independent verifier after the gates.
+  - **Decisions the parent added to complete the contract**, given to the writer as binding:
+    - The new Notices are kind `NOTICE` and have no push. Their events and ids:
+      - the row that reaches both is `VENUE_MISMATCH`, id `mismatch:<discrepancy id>`;
+      - the manual reduction is `MANUAL_REDUCTION`, id `reduced:<discrepancy id>`.
+      - Each carries the exchange, the pair and when it was confirmed, as `MANUAL_POSITION` does, and disappears when its row resolves.
+    - The same rules as MT.2 apply: nothing is sent under the brake (the dry-run rule of the admin's discrepancy source), and each user sees only their own rows.
+    - An admin whose own row reaches the admin already gets the `DISCREPANCY` item for it, so they get no `VENUE_MISMATCH` for the same row.
+    - The question is asked once per read, whatever the number of rows, in the statement that asks "touched" today, so the confirmed route keeps its statement count.
 
 ## Log
 
@@ -221,3 +254,4 @@ The owner's words are quoted as written.
 - L10 (2026-11-28, owner, on refusing a strategy's opening on the side opposite to another open position of the same user on that pair, which in one-way mode nets the two at the venue while the ledger keeps both open; no guard against it was found): "Si, por favor" Decided: the refusal goes into MT.4, with a reason the user sees in Notifications; the Guide explains both cases (same side, opposite sides).
 - L11 (2026-11-28, owner, on the MT.4 contract: a LIVE opening refused, inside the pool lock, when another strategy of the same user holds a LIVE position on the opposite side of the same pair, code `OPPOSITE_POSITION_HELD`, a notice to the user): "Si, apruebo"
 - L12 (2026-11-29, owner, on the MT.5a contract: a flat venue still unbooked an hour after confirmation, never while a stop rests, closed by the system as a reconciled close at the mark price of the minute it was first seen flat, cause `RECONCILED`, migration 0050, a notice to the user, nothing to the admin): "Apruebo"
+- L13 (2026-11-29, owner, on the MT.5b contract: a sign of a system fault, a SUBMITTED or FAILED attempt on the market in the 7 days before the row was first seen, sends a row to both; a row with no sign that cannot be booked, a position or a reduction, goes to its user only; every row that reaches the admin also reaches its user; no migration): "Apruebo"
