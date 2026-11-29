@@ -14,8 +14,9 @@ builds it. None of them writes, signs or calls an exchange.
 * ``SqlAlchemyLoweredSeatSource``: the user's own seats an author's wider stop lowered.
 * ``SqlAlchemyReconciledCloseSource``: the user's own closes the system booked itself at an
   estimated price (manual-trading MT.5a).
-* ``SqlAlchemyManualPositionSource``: the user's own open orphans on a market the system
-  never touched for them (manual-trading MT.2).
+* ``SqlAlchemyManualPositionSource``: the user's own open orphans and reductions with no
+  sign of a system fault (manual-trading MT.2, MT.5b).
+* ``SqlAlchemyVenueMismatchSource``: the user's own rows that need the owner (MT.5b).
 * ``ReconciliationDiscrepancySource``: ``ReadConfirmed``, assembled exactly as
   ``GET /reconciliation/confirmed`` assembles it.
 """
@@ -45,6 +46,7 @@ from strategy_manager.notifications.application.ports import (
     OperationFacts,
     ReconciledCloseFacts,
     RefusalFacts,
+    VenueMismatchFacts,
 )
 from strategy_manager.notifications.application.read_notifications import REFUSAL_KINDS
 from strategy_manager.performance.application.read_my_trades import ReadMyTrades
@@ -69,6 +71,7 @@ from strategy_manager.reconciliation.domain.discrepancy import DiscrepancyStatus
 from strategy_manager.reconciliation.infrastructure.booking_proposal_repository import (
     SqlAlchemyBookingProposalRepository,
 )
+from strategy_manager.reconciliation.infrastructure.fault_signs import SqlAlchemyFaultSigns
 from strategy_manager.reconciliation.infrastructure.reconciled_users import (
     SqlAlchemyReconciledUsers,
 )
@@ -77,9 +80,6 @@ from strategy_manager.reconciliation.infrastructure.repository import (
 )
 from strategy_manager.reconciliation.infrastructure.strategy_name_adapter import (
     StrategyNameAdapter,
-)
-from strategy_manager.reconciliation.infrastructure.touched_markets import (
-    SqlAlchemyTouchedMarkets,
 )
 from strategy_manager.safety.infrastructure.repository import SqlAlchemySafetyEventReader
 from strategy_manager.shared.config import Settings
@@ -245,6 +245,27 @@ class SqlAlchemyNoticeSource:
         ]
 
 
+async def _reconciliation_is_dry(session: AsyncSession, settings: Settings) -> bool:
+    """``dry_run`` as ``GET /reconciliation/confirmed`` says it: the brake, or a scan that
+    skips every user (nothing is compared for anyone then). Every reconciliation notice
+    follows it."""
+    return settings.dry_run or not await SqlAlchemyReconciledUsers(session).anyone()
+
+
+def _confirmed_reader(session: AsyncSession, settings: Settings, dry_run: bool) -> ReadConfirmed:
+    """``ReadConfirmed``, assembled exactly as ``GET /reconciliation/confirmed`` assembles it."""
+    return ReadConfirmed(
+        discrepancies=SqlAlchemyDiscrepancyRepository(session),
+        proposals=SqlAlchemyBookingProposalRepository(session),
+        names=StrategyNameAdapter(session),
+        clock=SystemClock(),
+        grace_seconds=settings.reconciliation_auto_booking_grace_seconds,
+        dry_run=dry_run,
+        fault_signs=SqlAlchemyFaultSigns(session),
+        reconciled_close_grace_seconds=settings.reconciliation_reconciled_close_grace_seconds,
+    )
+
+
 class ReconciliationDiscrepancySource:
     """Implements ``DiscrepancySourcePort``. Whole-system, as the confirmed read
     is: the use case asks for it for an admin only."""
@@ -254,25 +275,10 @@ class ReconciliationDiscrepancySource:
         self._settings = settings
 
     async def needs_owner(self) -> DiscrepancyReading:
-        # ``dry_run`` as ``GET /reconciliation/confirmed`` says it: the brake, or a
-        # scan that skips every user (nothing is compared for anyone then).
-        dry_run = self._settings.dry_run or not await SqlAlchemyReconciledUsers(
-            self._session
-        ).anyone()
+        dry_run = await _reconciliation_is_dry(self._session, self._settings)
         if dry_run:
             return DiscrepancyReading(dry_run=True)
-        reading = await ReadConfirmed(
-            discrepancies=SqlAlchemyDiscrepancyRepository(self._session),
-            proposals=SqlAlchemyBookingProposalRepository(self._session),
-            names=StrategyNameAdapter(self._session),
-            clock=SystemClock(),
-            grace_seconds=self._settings.reconciliation_auto_booking_grace_seconds,
-            dry_run=dry_run,
-            touched=SqlAlchemyTouchedMarkets(self._session),
-            reconciled_close_grace_seconds=(
-                self._settings.reconciliation_reconciled_close_grace_seconds
-            ),
-        ).read()
+        reading = await _confirmed_reader(self._session, self._settings, dry_run).read()
         return DiscrepancyReading(
             dry_run=reading.dry_run,
             needs_owner=tuple(
@@ -292,8 +298,8 @@ class ReconciliationDiscrepancySource:
 
 class SqlAlchemyManualPositionSource:
     """Implements ``ManualPositionSourcePort``: the user's own open, CONFIRMED
-    ``NO_MATCHING_ALLOCATION`` rows on a market the system never touched for them
-    (``user_only_ids``, the rule the operator surfaces leave them out by). The
+    ``NO_MATCHING_ALLOCATION`` and ``AMBIGUOUS_PARTIAL_REDUCE`` rows with no sign of a
+    system fault (``user_only_ids``, the rule the operator surfaces leave them out by). The
     ``user_id`` filter is the only way in. Under ``dry_run``, as the discrepancy
     source reads it, there is nothing: the rows are stale then, not compared."""
 
@@ -302,15 +308,12 @@ class SqlAlchemyManualPositionSource:
         self._settings = settings
 
     async def manual_positions(self, user_id: UUID) -> Sequence[ManualPositionFacts]:
-        dry_run = self._settings.dry_run or not await SqlAlchemyReconciledUsers(
-            self._session
-        ).anyone()
-        if dry_run:
+        if await _reconciliation_is_dry(self._session, self._settings):
             return []
         rows = await SqlAlchemyDiscrepancyRepository(self._session).list_discrepancies(
             status=DiscrepancyStatus.CONFIRMED, open_only=True, user_id=user_id
         )
-        user_only = await user_only_ids(SqlAlchemyTouchedMarkets(self._session), rows)
+        user_only = await user_only_ids(SqlAlchemyFaultSigns(self._session), rows)
         return [
             ManualPositionFacts(
                 discrepancy_id=row.id,
@@ -318,10 +321,43 @@ class SqlAlchemyManualPositionSource:
                 venue=row.venue,
                 currency=row.settlement_currency,
                 symbol=row.symbol,
+                kind=row.kind.value,
                 occurred_at=row.confirmed_at or row.last_observed_at,
             )
             for row in rows
             if row.id in user_only
+        ]
+
+
+class SqlAlchemyVenueMismatchSource:
+    """Implements ``VenueMismatchSourcePort``: the user's own rows that need the owner,
+    whatever their kind or reason (manual-trading MT.5b). Membership is the confirmed read's
+    own, ``sort_confirmed`` through ``ReadConfirmed``, so this notice can never disagree with
+    the admin's list; it is read for the one user, and filtered on ``user_id`` again here, the
+    way in. Under ``dry_run`` there is nothing, as for the discrepancy source."""
+
+    def __init__(self, session: AsyncSession, settings: Settings) -> None:
+        self._session = session
+        self._settings = settings
+
+    async def venue_mismatches(self, user_id: UUID) -> Sequence[VenueMismatchFacts]:
+        dry_run = await _reconciliation_is_dry(self._session, self._settings)
+        if dry_run:
+            return []
+        reading = await _confirmed_reader(self._session, self._settings, dry_run).read(
+            user_id=user_id
+        )
+        return [
+            VenueMismatchFacts(
+                discrepancy_id=d.discrepancy_id,
+                exchange=d.exchange,
+                venue=d.venue,
+                currency=d.settlement_currency,
+                symbol=d.symbol,
+                occurred_at=d.confirmed_at or d.last_observed_at,
+            )
+            for d in reading.needs_owner
+            if d.user_id == user_id
         ]
 
 

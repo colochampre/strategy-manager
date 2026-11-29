@@ -65,6 +65,7 @@ from strategy_manager.reconciliation.domain.discrepancy import (
 from strategy_manager.reconciliation.infrastructure.booking_proposal_repository import (
     SqlAlchemyBookingProposalRepository,
 )
+from strategy_manager.reconciliation.infrastructure.fault_signs import SqlAlchemyFaultSigns
 from strategy_manager.reconciliation.infrastructure.reconciled_users import (
     SqlAlchemyReconciledUsers,
 )
@@ -73,9 +74,6 @@ from strategy_manager.reconciliation.infrastructure.repository import (
 )
 from strategy_manager.reconciliation.infrastructure.strategy_name_adapter import (
     StrategyNameAdapter,
-)
-from strategy_manager.reconciliation.infrastructure.touched_markets import (
-    SqlAlchemyTouchedMarkets,
 )
 from strategy_manager.shared.config import Settings, get_settings
 from strategy_manager.shared.db import get_session
@@ -167,10 +165,10 @@ async def list_discrepancies(
     # it is filtered below, on the already-small result set.
     records = await repository.list_discrepancies(open_only=resolution == "open")
 
-    # MT.2: a position its user opened by hand (an open CONFIRMED orphan on a
-    # market the system never touched for them) reaches no operator surface, this
-    # list included. Resolved rows are history and stay.
-    user_only = await user_only_ids(SqlAlchemyTouchedMarkets(session), records)
+    # MT.2, MT.5b: a trade its user made by hand (an open CONFIRMED orphan or reduction
+    # with no sign of a system fault) reaches no operator surface, this list included.
+    # Resolved rows are history and stay.
+    user_only = await user_only_ids(SqlAlchemyFaultSigns(session), records)
     records = [record for record in records if record.id not in user_only]
 
     if resolution == "resolved":
@@ -309,7 +307,7 @@ async def read_confirmed(
         clock=SystemClock(),
         grace_seconds=settings.reconciliation_auto_booking_grace_seconds,
         dry_run=dry_run,
-        touched=SqlAlchemyTouchedMarkets(session),
+        fault_signs=SqlAlchemyFaultSigns(session),
         # Manual-trading MT.5a: the admin hears of a flat futures venue only if the system's
         # own close has not booked it by then.
         reconciled_close_grace_seconds=settings.reconciliation_reconciled_close_grace_seconds,

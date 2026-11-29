@@ -1,10 +1,12 @@
-"""Seeds what makes a market "touched" for a user (manual-trading S3, MT.2): an
-execution attempt of the user on the market, whatever its status.
+"""Seeds what is a sign of a system fault for a user (manual-trading S7, MT.5b): an
+execution attempt of the user on the market, in ``SUBMITTED`` or ``FAILED`` and recent
+enough (``created_at`` defaults to now).
 
-Shared by the touched-markets query's own tests and by the router tests whose
+Shared by the fault-signs query's own tests and by the router tests whose
 orphans are meant to be ones the system caused, so that they keep asserting the
 operator's routing."""
 
+from datetime import datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import text
@@ -26,10 +28,12 @@ async def seed_attempt(
     market: tuple[str, str, str] = BYBIT,
     symbol: str = "STXUSDT.P",
     status: str = "SUBMITTED",
+    created_at: datetime | None = None,
 ) -> tuple[UUID, UUID, UUID]:
     """A strategy, a signal, a reservation of ``user_id`` (one opening attempt per
-    reservation) and that attempt, on ``market`` and ``symbol``. Returns
-    ``(strategy_id, allocation_id, attempt_id)``."""
+    reservation) and that attempt, on ``market`` and ``symbol``, created at
+    ``created_at`` (now when ``None``). Returns ``(strategy_id, allocation_id,
+    attempt_id)``."""
     strategy_id, signal_id, allocation_id, attempt_id = uuid4(), uuid4(), uuid4(), uuid4()
     await seed_strategy(factory, strategy_id=strategy_id)
     await seed_signal(
@@ -48,9 +52,10 @@ async def seed_attempt(
             text(
                 "INSERT INTO execution_attempts "
                 "(id, user_id, reservation_id, exchange, venue, settlement_currency, symbol, "
-                "side, quantity, status, client_order_id) "
+                "side, quantity, status, client_order_id, created_at) "
                 "VALUES (:id, :user_id, :reservation_id, :exchange, :venue, :currency, :symbol, "
-                "'BUY', 0.004, :status, :client_order_id)"
+                "'BUY', 0.004, :status, :client_order_id, "
+                "COALESCE(CAST(:created_at AS timestamptz), now()))"
             ),
             {
                 "id": attempt_id,
@@ -62,6 +67,7 @@ async def seed_attempt(
                 "symbol": symbol,
                 "status": status,
                 "client_order_id": f"client-{attempt_id}",
+                "created_at": created_at,
             },
         )
         await session.commit()

@@ -670,19 +670,20 @@ class SystemOrderIdsPort(Protocol):
         ...
 
 
-class TouchedMarketsPort(Protocol):
-    """Which of the given discrepancies sit on a market this system has touched
-    for the row's own user (manual-trading S3): the user has, on the row's
-    ``(exchange, venue, settlement_currency)`` and market, ANY execution attempt
-    (whatever its status) or any LIVE ledger fill, ever. A rehearsal fill does
-    not count.
+class FaultSignsPort(Protocol):
+    """Which of the given discrepancies carry a sign of a system fault
+    (manual-trading S7, MT.5b): the row's own user has, on the row's
+    ``(exchange, venue, settlement_currency)`` and market in any spelling, an
+    execution attempt in ``SUBMITTED`` or ``FAILED`` created within
+    ``FAULT_SIGN_WINDOW`` up to and including the row's first observation.
 
     One question for the whole set, never one per row. The answer holds the ids
-    of the touched rows only. A failed read raises; the caller never reads a
-    failure as "never touched", because that would send a real orphan to nobody.
-    No lock is taken: the answer only ever moves from untouched to touched."""
+    of the rows WITH a sign only. A failed read raises; the caller never reads a
+    failure as "no sign", because that would send a real fault to nobody but its
+    user. No lock is taken: an attempt written after the first observation is
+    outside the window by definition, so the answer never changes under a race."""
 
-    async def touched(self, rows: Sequence[DiscrepancyRecord]) -> frozenset[UUID]: ...
+    async def fault_signs(self, rows: Sequence[DiscrepancyRecord]) -> frozenset[UUID]: ...
 
 
 class ApprovedObservationsPort(Protocol):

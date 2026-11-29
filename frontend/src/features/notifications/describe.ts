@@ -167,6 +167,30 @@ export function describeItem(item: NotificationItem, t: TFunction, i18n: I18nIns
     };
   }
 
+  // A position reduced by hand on a market a strategy holds (MT.5b): the record stays above the exchange until the
+  // user closes it there, which the sentence says. It wears the person icon of the other trades made by hand.
+  if (item.event === "MANUAL_REDUCTION") {
+    return {
+      ...base,
+      icon: User,
+      iconTone: "text-ink-3",
+      titleKey: "MANUAL_REDUCTION",
+      titleValues: { pair },
+      sentence: [{ key: "MANUAL_REDUCTION", values: { exchange, pair } }],
+    };
+  }
+
+  // A position that does not match the record and may be the system's own fault (MT.5b). The admin was told as well;
+  // the Discrepancies page is theirs, so the user gets no link.
+  if (item.event === "VENUE_MISMATCH") {
+    return {
+      ...base,
+      titleKey: "VENUE_MISMATCH",
+      titleValues: { pair },
+      sentence: [{ key: "VENUE_MISMATCH", values: { exchange, pair } }],
+    };
+  }
+
   // A position closed at the exchange outside the system, booked by reconciliation at an estimated price (MT.5a).
   if (item.event === "RECONCILED_CLOSE") {
     const sideWord = t(`notifications.positionSide.${item.side ?? "UNKNOWN"}`);

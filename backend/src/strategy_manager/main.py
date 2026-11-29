@@ -213,6 +213,7 @@ from strategy_manager.reconciliation.infrastructure.bybit_venue_position_reader 
 from strategy_manager.reconciliation.infrastructure.fake_venue_position_reader import (
     FakeVenuePositionReader,
 )
+from strategy_manager.reconciliation.infrastructure.fault_signs import SqlAlchemyFaultSigns
 from strategy_manager.reconciliation.infrastructure.in_flight_close_adapter import (
     InFlightCloseAdapter,
 )
@@ -239,9 +240,6 @@ from strategy_manager.reconciliation.infrastructure.router import (
 )
 from strategy_manager.reconciliation.infrastructure.system_order_ids_adapter import (
     SystemOrderIdsAdapter,
-)
-from strategy_manager.reconciliation.infrastructure.touched_markets import (
-    SqlAlchemyTouchedMarkets,
 )
 from strategy_manager.reconciliation.infrastructure.user_venue_fill_readers import (
     UserVenueFillReaders,
@@ -2449,7 +2447,7 @@ def build_worker_runner(
                         clock=SystemClock(),
                         grace_seconds=settings.reconciliation_auto_booking_grace_seconds,
                         reminder_seconds=settings.reconciliation_needs_owner_reminder_seconds,
-                        touched=SqlAlchemyTouchedMarkets(session),
+                        fault_signs=SqlAlchemyFaultSigns(session),
                         # MT.5a: the admin hears of a flat futures venue only if the
                         # system's own close has not booked it by then.
                         reconciled_close_grace_seconds=(

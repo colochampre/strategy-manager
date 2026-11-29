@@ -253,25 +253,52 @@ async def _symbols(client: AsyncClient, **params: str) -> set[str]:
     return {row["symbol"] for row in response.json()}
 
 
-async def test_an_untouched_confirmed_orphan_is_not_in_the_admin_list(
+_AMBIGUOUS = Observation(
+    DiscrepancyKind.AMBIGUOUS_PARTIAL_REDUCE, Decimal("0.2"), Decimal("0.5")
+)
+
+
+async def test_a_confirmed_trade_with_no_sign_of_a_fault_is_not_in_the_admin_list(
     pg_session_factory: async_sessionmaker[AsyncSession],
     authenticated_client: AsyncClient,
 ) -> None:
-    """MT.2: a position its user opened by hand reaches no operator surface,
-    the raw list included. A touched one, and every other kind, stays."""
-    await _seed(
-        pg_session_factory, pool=_MARKET, symbol="MANUALUSDT",
-        status=DiscrepancyStatus.CONFIRMED, observation=_NO_MATCH,
-    )  # fmt: skip
-    await _seed(
-        pg_session_factory, pool=_MARKET, symbol="OURSUSDT",
-        status=DiscrepancyStatus.CONFIRMED, observation=_NO_MATCH,
-    )  # fmt: skip
-    await seed_attempt(pg_session_factory, OWNER_ID, market=_MARKET, symbol="OURSUSDT.P")
+    """MT.2, MT.5b: a trade its user made by hand (an orphan or a reduction with no
+    sign of a system fault) reaches no operator surface, the raw list included. The
+    same kinds with a sign, and every other kind, stay."""
+    for symbol, observation in (("MANUALUSDT", _NO_MATCH), ("REDUCEDUSDT", _AMBIGUOUS)):
+        await _seed(
+            pg_session_factory, pool=_MARKET, symbol=symbol,
+            status=DiscrepancyStatus.CONFIRMED, observation=observation,
+        )  # fmt: skip
+    for symbol, observation in (("OURSUSDT", _NO_MATCH), ("OURREDUSDT", _AMBIGUOUS)):
+        await _seed(
+            pg_session_factory, pool=_MARKET, symbol=symbol,
+            status=DiscrepancyStatus.CONFIRMED, observation=observation,
+        )  # fmt: skip
+        await seed_attempt(
+            pg_session_factory, OWNER_ID, market=_MARKET, symbol=f"{symbol}.P",
+            created_at=NOW - timedelta(hours=1),
+        )  # fmt: skip
     await _seed(pg_session_factory, pool=_MARKET, symbol="BOOKABLEUSDT",
         status=DiscrepancyStatus.CONFIRMED)  # fmt: skip
 
-    assert await _symbols(authenticated_client) == {"OURSUSDT", "BOOKABLEUSDT"}
+    assert await _symbols(authenticated_client) == {"OURSUSDT", "OURREDUSDT", "BOOKABLEUSDT"}
+
+
+async def test_an_attempt_after_the_first_observation_is_no_sign_for_the_admin_list(
+    pg_session_factory: async_sessionmaker[AsyncSession],
+    authenticated_client: AsyncClient,
+) -> None:
+    await _seed(
+        pg_session_factory, pool=_MARKET, symbol="LATEUSDT",
+        status=DiscrepancyStatus.CONFIRMED, observation=_NO_MATCH,
+    )  # fmt: skip
+    await seed_attempt(
+        pg_session_factory, OWNER_ID, market=_MARKET, symbol="LATEUSDT.P",
+        created_at=NOW + timedelta(hours=1),
+    )  # fmt: skip
+
+    assert await _symbols(authenticated_client) == set()
 
 
 async def test_an_untouched_orphan_still_observed_is_listed_as_before(
@@ -299,7 +326,7 @@ async def test_a_resolved_untouched_orphan_is_still_in_the_resolved_history(
     assert await _symbols(authenticated_client, status="all") == {"GONEUSDT"}
 
 
-async def test_an_untouched_orphan_of_another_user_is_not_made_touched_by_ours(
+async def test_an_orphan_of_another_user_is_not_given_a_sign_by_our_attempt(
     pg_session_factory: async_sessionmaker[AsyncSession],
     authenticated_client: AsyncClient,
 ) -> None:
@@ -310,7 +337,10 @@ async def test_an_untouched_orphan_of_another_user_is_not_made_touched_by_ours(
         pg_session_factory, pool=_MARKET, symbol="SHAREDUSDT",
         status=DiscrepancyStatus.CONFIRMED, observation=_NO_MATCH, user_id=other,
     )  # fmt: skip
-    await seed_attempt(pg_session_factory, OWNER_ID, market=_MARKET, symbol="SHAREDUSDT.P")
+    await seed_attempt(
+        pg_session_factory, OWNER_ID, market=_MARKET, symbol="SHAREDUSDT.P",
+        created_at=NOW - timedelta(hours=1),
+    )  # fmt: skip
 
     assert await _symbols(authenticated_client) == set()
 

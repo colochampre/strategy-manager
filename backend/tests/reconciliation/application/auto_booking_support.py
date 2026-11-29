@@ -70,6 +70,7 @@ from strategy_manager.reconciliation.infrastructure.booking_proposal_repository 
 from strategy_manager.reconciliation.infrastructure.booking_writer import (
     SqlAlchemyBookingWriter,
 )
+from strategy_manager.reconciliation.infrastructure.fault_signs import SqlAlchemyFaultSigns
 from strategy_manager.reconciliation.infrastructure.in_flight_close_adapter import (
     InFlightCloseAdapter,
 )
@@ -78,9 +79,6 @@ from strategy_manager.reconciliation.infrastructure.repository import (
 )
 from strategy_manager.reconciliation.infrastructure.system_order_ids_adapter import (
     SystemOrderIdsAdapter,
-)
-from strategy_manager.reconciliation.infrastructure.touched_markets import (
-    SqlAlchemyTouchedMarkets,
 )
 from strategy_manager.shared.application.job import ClaimedJob, Job, JobKind
 from strategy_manager.shared.config import get_settings
@@ -367,7 +365,7 @@ def build_handler(
             clock=FrozenClock(at),
             grace_seconds=GRACE_SECONDS,
             reminder_seconds=REMINDER_SECONDS,
-            touched=SqlAlchemyTouchedMarkets(session),
+            fault_signs=SqlAlchemyFaultSigns(session),
         ),
         queue=queue,
         clock=FrozenClock(at),

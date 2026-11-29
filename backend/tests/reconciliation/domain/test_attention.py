@@ -58,7 +58,7 @@ def _row(
     status: DiscrepancyStatus = DiscrepancyStatus.CONFIRMED,
     resolved: bool = False,
     approved: tuple[Observation, ...] = (),
-    touched: bool = True,
+    fault_sign: bool = True,
 ) -> ConfirmedRow:
     return ConfirmedRow(
         status=status,
@@ -67,7 +67,7 @@ def _row(
         open_allocation_count=allocations,
         confirmed_at=confirmed_at,
         approved_observations=approved,
-        touched=touched,
+        fault_sign=fault_sign,
     )
 
 
@@ -284,28 +284,7 @@ def test_a_row_confirmed_long_ago_demoted_and_confirmed_again_counts_at_once() -
     assert sort_confirmed(row, _NOW, _GRACE) == Attention(_NEEDS, NeedsOwnerReason.NOT_BOOKED)
 
 
-# --- MT.2: a position the system never touched belongs to its user only -----
-
-
-def test_an_untouched_no_matching_allocation_is_for_its_user_only() -> None:
-    row = _row(_NO_MATCH, allocations=0, touched=False)
-
-    assert sort_confirmed(row, _NOW, _GRACE) == Attention(AttentionGroup.USER_ONLY)
-
-
-@pytest.mark.parametrize("confirmed_at", [_INSIDE, _PAST, _LONG_AGO])
-def test_an_untouched_no_matching_allocation_is_user_only_whatever_its_age(
-    confirmed_at: datetime,
-) -> None:
-    row = _row(_NO_MATCH, allocations=0, touched=False, confirmed_at=confirmed_at)
-
-    assert sort_confirmed(row, _NOW, _GRACE) == Attention(AttentionGroup.USER_ONLY)
-
-
-def test_a_touched_no_matching_allocation_still_needs_the_owner() -> None:
-    row = _row(_NO_MATCH, allocations=0, touched=True)
-
-    assert sort_confirmed(row, _NOW, _GRACE) == Attention(_NEEDS, NeedsOwnerReason.NOT_BOOKABLE)
+# --- MT.2, MT.5b: a trade with no sign of a system fault belongs to its user only ----------
 
 
 @pytest.mark.parametrize(
@@ -316,36 +295,82 @@ def test_a_touched_no_matching_allocation_still_needs_the_owner() -> None:
         (DiscrepancyStatus.OBSERVED, True),
     ],
 )
-def test_an_untouched_row_that_is_observed_or_resolved_belongs_to_no_group(
+def test_a_no_matching_row_with_no_sign_that_is_observed_or_resolved_belongs_to_no_group(
     status: DiscrepancyStatus, resolved: bool
 ) -> None:
-    row = _row(_NO_MATCH, allocations=0, touched=False, status=status, resolved=resolved)
+    row = _row(_NO_MATCH, allocations=0, fault_sign=False, status=status, resolved=resolved)
 
     assert sort_confirmed(row, _NOW, _GRACE) is None
     # The predicate the notice reads on its own carries the same guard.
     assert is_user_only(row) is False
 
 
-def test_is_user_only_is_true_for_exactly_the_open_confirmed_untouched_no_matching() -> None:
-    assert is_user_only(_row(_NO_MATCH, allocations=0, touched=False)) is True
-    assert is_user_only(_row(_NO_MATCH, allocations=0, touched=True)) is False
-    assert is_user_only(_row(_AMBIGUOUS, touched=False)) is False
-    assert is_user_only(_row(_SINGLE, touched=False)) is False
+def test_is_user_only_is_true_for_exactly_the_open_confirmed_never_bookable_with_no_sign() -> None:
+    assert is_user_only(_row(_NO_MATCH, allocations=0, fault_sign=False)) is True
+    assert is_user_only(_row(_AMBIGUOUS, fault_sign=False)) is True
+    assert is_user_only(_row(_NO_MATCH, allocations=0, fault_sign=True)) is False
+    assert is_user_only(_row(_AMBIGUOUS, fault_sign=True)) is False
+    assert is_user_only(_row(_SINGLE, fault_sign=False)) is False
+    assert is_user_only(_row(_FULL, fault_sign=False)) is False
 
 
-@pytest.mark.parametrize("touched", [True, False])
-def test_the_ambiguous_partial_reduce_ignores_touched(touched: bool) -> None:
-    row = _row(_AMBIGUOUS, touched=touched)
+@pytest.mark.parametrize("kind", [_NO_MATCH, _AMBIGUOUS])
+@pytest.mark.parametrize("confirmed_at", [_INSIDE, _PAST, _LONG_AGO])
+def test_a_never_bookable_row_with_no_sign_of_a_fault_is_user_only_whatever_its_age(
+    kind: DiscrepancyKind, confirmed_at: datetime
+) -> None:
+    row = _row(kind, allocations=0, fault_sign=False, confirmed_at=confirmed_at)
+
+    assert sort_confirmed(row, _NOW, _GRACE) == Attention(AttentionGroup.USER_ONLY)
+
+
+@pytest.mark.parametrize("kind", [_NO_MATCH, _AMBIGUOUS])
+def test_a_never_bookable_row_with_a_sign_of_a_fault_needs_the_owner(
+    kind: DiscrepancyKind,
+) -> None:
+    row = _row(kind, allocations=0, fault_sign=True)
 
     assert sort_confirmed(row, _NOW, _GRACE) == Attention(_NEEDS, NeedsOwnerReason.NOT_BOOKABLE)
 
 
-@pytest.mark.parametrize("kind", [_SINGLE, _FULL])
-def test_a_bookable_kind_ignores_touched(kind: DiscrepancyKind) -> None:
-    untouched = sort_confirmed(_row(kind, touched=False), _NOW, _GRACE)
+def test_an_ambiguous_partial_reduce_with_no_sign_is_user_only_even_if_a_booking_matches() -> None:
+    row = _row(_AMBIGUOUS, fault_sign=False, approved=(_same_by_value(_AMBIGUOUS),))
 
-    assert untouched == sort_confirmed(_row(kind, touched=True), _NOW, _GRACE)
-    assert untouched == Attention(AttentionGroup.BEING_BOOKED)
+    assert sort_confirmed(row, _NOW, _GRACE) == Attention(AttentionGroup.USER_ONLY)
+
+
+@pytest.mark.parametrize(
+    ("status", "resolved"),
+    [
+        (DiscrepancyStatus.OBSERVED, False),
+        (DiscrepancyStatus.CONFIRMED, True),
+    ],
+)
+def test_an_ambiguous_row_with_no_sign_that_is_observed_or_resolved_belongs_to_no_group(
+    status: DiscrepancyStatus, resolved: bool
+) -> None:
+    row = _row(_AMBIGUOUS, fault_sign=False, status=status, resolved=resolved)
+
+    assert sort_confirmed(row, _NOW, _GRACE) is None
+    assert is_user_only(row) is False
+
+
+@pytest.mark.parametrize("kind", [_SINGLE, _FULL])
+def test_a_bookable_kind_ignores_the_sign_of_a_fault(kind: DiscrepancyKind) -> None:
+    no_sign = sort_confirmed(_row(kind, fault_sign=False), _NOW, _GRACE)
+
+    assert no_sign == sort_confirmed(_row(kind, fault_sign=True), _NOW, _GRACE)
+    assert no_sign == Attention(AttentionGroup.BEING_BOOKED)
+
+
+def test_a_bookable_kind_past_the_grace_with_no_sign_still_needs_the_owner_as_not_booked() -> None:
+    row = _row(_FULL, fault_sign=False, confirmed_at=_PAST)
+
+    assert sort_confirmed(row, _NOW, _GRACE) == Attention(_NEEDS, NeedsOwnerReason.NOT_BOOKED)
+
+
+def test_the_sign_of_a_fault_looks_back_seven_days() -> None:
+    assert getattr(attention, "FAULT_SIGN_WINDOW", None) == timedelta(days=7)
 
 
 def test_the_domain_module_imports_no_framework() -> None:

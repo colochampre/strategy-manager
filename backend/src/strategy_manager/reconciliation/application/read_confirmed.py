@@ -10,13 +10,16 @@ from typing import Literal
 from uuid import UUID
 
 from strategy_manager.reconciliation.application.auto_book_pending import AUTO_BOOKING_ACTOR
-from strategy_manager.reconciliation.application.confirmed_row import to_confirmed_row, touched_ids
+from strategy_manager.reconciliation.application.confirmed_row import (
+    fault_sign_ids,
+    to_confirmed_row,
+)
 from strategy_manager.reconciliation.application.ports import (
     ApprovedProposalsPort,
     DiscrepancyRecord,
     DiscrepancyRepositoryPort,
+    FaultSignsPort,
     StrategyNamesPort,
-    TouchedMarketsPort,
 )
 from strategy_manager.reconciliation.domain.attention import (
     AttentionGroup,
@@ -106,14 +109,14 @@ class ReadConfirmed:
         clock: ClockPort,
         grace_seconds: int,
         dry_run: bool,
-        touched: TouchedMarketsPort,
+        fault_signs: FaultSignsPort,
         reconciled_close_grace_seconds: int | None = None,
     ) -> None:
         """``reconciled_close_grace_seconds`` (manual-trading MT.5a): when given, a flat
         futures venue waits that grace plus 15 minutes, not ``grace_seconds``, before it is
         NOT_BOOKED, because the system's own close is the path until then. ``None`` leaves
         every row on ``grace_seconds``."""
-        self._touched = touched
+        self._fault_signs = fault_signs
         self._discrepancies = discrepancies
         self._proposals = proposals
         self._names = names
@@ -126,17 +129,25 @@ class ReadConfirmed:
         )
         self._dry_run = dry_run
 
-    async def read(self) -> ConfirmedReading:
-        """Four statements however many rows there are (the open CONFIRMED
-        discrepancies, the APPROVED proposals, which open orphans sit on a
-        market the system touched, the strategies by allocation); no write, no
+    async def read(self, user_id: UUID | None = None) -> ConfirmedReading:
+        """``user_id`` given (manual-trading MT.5b, the user's own notice): only that user's
+        rows are read and sorted; ``None`` is every user's, the admin's view.
+
+        Four statements however many rows there are (the open CONFIRMED
+        discrepancies, the APPROVED proposals, which open orphans and reductions
+        carry a sign of a system fault, the strategies by allocation); no write, no
         lock. A fault in stored data is a WARNING, never an
         ERROR: the route is polled every 60 s per open tab (K row 13)."""
 
         now = self._clock.now()
-        rows = await self._discrepancies.list_discrepancies(
-            status=DiscrepancyStatus.CONFIRMED, open_only=True
-        )
+        if user_id is None:
+            rows = await self._discrepancies.list_discrepancies(
+                status=DiscrepancyStatus.CONFIRMED, open_only=True
+            )
+        else:
+            rows = await self._discrepancies.list_discrepancies(
+                status=DiscrepancyStatus.CONFIRMED, open_only=True, user_id=user_id
+            )
         proposals = await self._proposals.approved_since(now - BOOKED_WINDOW)
 
         # Rule 2 of design § D reads the observations frozen by EVERY APPROVED
@@ -154,16 +165,16 @@ class ReadConfirmed:
                     )
                 )
 
-        # One more statement, only when an open orphan is among the rows. It
-        # raises when it fails: a read that cannot tell whether the system ever
-        # touched a market must not guess "never", which would hide a real orphan.
-        touched = await touched_ids(self._touched, rows)
+        # One more statement, only when an open orphan or reduction is among the rows. It
+        # raises when it fails: a read that cannot tell whether a row carries a sign of a
+        # system fault must not guess "none", which would hide a real fault from the admin.
+        signs = await fault_sign_ids(self._fault_signs, rows)
 
         needing: list[tuple[DiscrepancyRecord, NeedsOwnerReason]] = []
         being: list[DiscrepancyRecord] = []
         for row in rows:
             attention = sort_confirmed(
-                to_confirmed_row(row, approved.get(row.id, ()), row.id in touched),
+                to_confirmed_row(row, approved.get(row.id, ()), row.id in signs),
                 now,
                 self._grace,
                 self._reconciled_close_grace,
