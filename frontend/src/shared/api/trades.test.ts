@@ -18,6 +18,7 @@ const ROW = {
   opened_at: "2026-11-01T10:00:00Z",
   closed_at: "2026-11-01T12:00:00Z",
   rehearsal: false,
+  estimated_price: false,
   entry_price: "100",
   exit_price: "110",
   pnl: "5.5",
@@ -78,6 +79,16 @@ describe("fetchMyTrades", () => {
     await expect(fetchMyTrades({ limit: 20, offset: 0, closedSince: null, strategyId: null, exchange: null })).rejects.toBeInstanceOf(
       ApiError,
     );
+  });
+
+  it("refuses a row whose estimated_price is missing or not a boolean", async () => {
+    const query = { limit: 20, offset: 0, closedSince: null, strategyId: null, exchange: null };
+    const { estimated_price: _dropped, ...without } = ROW;
+    respond({ ...BODY, trades: [without] });
+    await expect(fetchMyTrades(query)).rejects.toBeInstanceOf(ApiError);
+
+    respond({ ...BODY, trades: [{ ...ROW, estimated_price: "true" }] });
+    await expect(fetchMyTrades(query)).rejects.toBeInstanceOf(ApiError);
   });
 
   it("keys the cache by every parameter", () => {

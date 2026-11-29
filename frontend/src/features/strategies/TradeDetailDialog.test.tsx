@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TradeDetailDialog } from "@/features/strategies/TradeDetailDialog";
@@ -22,6 +22,7 @@ function trade(overrides: Partial<StrategyTrade> = {}): StrategyTrade {
     opened_at: "2026-09-30T10:00:00Z",
     closed_at: "2026-09-30T12:30:00.000001Z",
     rehearsal: false,
+    estimated_price: false,
     rehearsal_fill_price: null,
     base_currency: "STX",
     entry_price: "0.451200000000000000",
@@ -45,6 +46,7 @@ const fill = (overrides: Partial<OperationFill> = {}): OperationFill => ({
   fee: "0.310000000000000000",
   fee_currency: "USDT",
   rehearsal: false,
+  estimated_price: false,
   ...overrides,
 });
 
@@ -98,6 +100,17 @@ describe("TradeDetailDialog", () => {
     expect(screen.queryByText("PnL over the pool's capital when the operation opened, not over the position's margin.")).toBeInTheDocument();
     expect(figure("Pool capital at open (USDT)")?.textContent).toBe("1,000.00");
     expect(figure("Operation id")?.textContent).toBe(ALLOCATION);
+  });
+
+  it("tags the exit price of a trade closed at an estimated price, and says nothing otherwise (MT.5a)", async () => {
+    serve(null);
+    renderDialog(trade({ estimated_price: true }));
+
+    expect(within(figure("Exit price") as HTMLElement).getByText("Estimated price")).toBeInTheDocument();
+    cleanup();
+
+    renderDialog(trade());
+    expect(screen.queryByText("Estimated price")).toBeNull();
   });
 
   it("shows fees in other currencies only when there are some", async () => {

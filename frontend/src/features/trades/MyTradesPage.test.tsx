@@ -42,6 +42,7 @@ function closed(overrides: Partial<MyTrade> & { hoursAgo?: number } = {}): MyTra
     opened_at: new Date(NOW - (hoursAgo + 5) * 3600e3).toISOString(),
     closed_at: new Date(NOW - hoursAgo * 3600e3).toISOString(),
     rehearsal: false,
+    estimated_price: false,
     entry_price: "100.5",
     exit_price: "110",
     pnl: "5.5",
@@ -246,6 +247,17 @@ describe("My trades: the open rows", () => {
 });
 
 describe("My trades: the closed rows", () => {
+  it("tags the exit price of a close recorded at an estimated price, and no other, with its tip (MT.5a)", async () => {
+    serve({ closed: [closed({ pair: "ESTUSDT", estimated_price: true }), closed({ pair: "PLAINUSDT" })] });
+    open();
+
+    const [estimated, plain] = await screen.findAllByTestId("my-trade-row");
+    const exitCell = (row: HTMLElement | undefined) => cellsOf(row as HTMLElement)[COL.exit] as HTMLElement;
+    const tag = within(exitCell(estimated)).getByText("Estimated price");
+    expect(within(exitCell(plain)).queryByText("Estimated price")).toBeNull();
+    expect(tipOf(tag)).toBe("Closed outside the system; recorded at the exchange's mark price.");
+  });
+
   it("draws a live operation's dot in gain and a rehearsal's in amber, each with its tip (L53)", async () => {
     serve({ closed: [closed({ pair: "LIVEUSDT" }), closed({ pair: "SIMUSDT", rehearsal: true })] });
     open();

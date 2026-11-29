@@ -55,6 +55,7 @@
     "unknownStrategy": "una estrategia",
     "unknownExchange": "el exchange",
     "unknownSide": "Posición",
+    "positionSide": { "LONG": "larga", "SHORT": "corta", "UNKNOWN": "abierta" },
     "bell": {
       "label": "Notificaciones",
       "new": "Notificaciones: hay nuevas"
@@ -82,6 +83,7 @@
       "OPENING_REFUSED": "Apertura rechazada en {{strategy}}",
       "LEVERAGE_LOWERED": "Apalancamiento reducido en {{strategy}}",
       "MANUAL_POSITION": "Posición fuera del sistema en {{pair}}",
+      "RECONCILED_CLOSE": "Posición cerrada por fuera del sistema en {{pair}}",
       "DISCREPANCY_NO_MATCHING_ALLOCATION": "Posición sin asignación en {{exchange}}",
       "DISCREPANCY": "Discrepancia en {{exchange}}",
       "unknown": "Notificación"
@@ -106,6 +108,7 @@
       "OPPOSITE_POSITION_HELD": "Otra de sus estrategias tiene <num>{{pair}}</num> en el sentido opuesto. En una cuenta en modo unidireccional el exchange compensaría las dos posiciones, por eso se rechazó esta apertura. No se reservó capital.",
       "LEVERAGE_LOWERED": "El stop de {{strategy}} cambió, así que su apalancamiento bajó de <num>{{from}}x</num> a <num>{{to}}x</num>. Una posición ya abierta conserva el suyo.",
       "MANUAL_POSITION": "Su cuenta de {{exchange}} tiene una posición en <num>{{pair}}</num> que no abrió ninguna estrategia. Si la abrió usted, no tiene que hacer nada: ninguna estrategia la cuenta. Sale de esta lista cuando la posición se cierra.",
+      "RECONCILED_CLOSE": "Su posición {{side}} en <num>{{pair}}</num> se cerró en el exchange por fuera del sistema. El cierre se registró a un precio estimado de <num>{{price}}</num>, por lo que su resultado puede diferir levemente.",
       "openingRefused": "Se rechazó la apertura. No se reservó capital.",
       "DISCREPANCY_NO_MATCHING_ALLOCATION": "La posición <num>{{pair}}</num> del exchange no coincide con ninguna asignación. Requiere su decisión.",
       "discrepancy": "La conciliación encontró una diferencia que requiere su decisión.",
@@ -125,6 +128,8 @@
     "retry": "Reintentar",
     "empty": "Ninguna operación coincide con estos filtros.",
     "noValue": "—",
+    "estimatedPrice": "Precio estimado",
+    "estimatedPriceTip": "Cerrada por fuera del sistema; registrada al precio mark del exchange.",
     "filters": {
       "label": "Filtros",
       "period": "Período",

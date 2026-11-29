@@ -23,6 +23,7 @@ function fill(overrides: Partial<OperationFill> = {}): OperationFill {
     fee: "0.310000000000000000",
     fee_currency: "USDT",
     rehearsal: false,
+    estimated_price: false,
     ...overrides,
   };
 }
@@ -177,6 +178,17 @@ describe("OperationFillsTable", () => {
     const [real, simulated] = bodyRows() as [HTMLElement, HTMLElement];
     expect(within(real).queryByText(text("rehearsal"))).toBeNull();
     expect(within(simulated).queryByText(text("rehearsal"))).toBeInTheDocument();
+  });
+
+  it("tags the price of a fill reconciliation booked at an estimated price, and no other (MT.5a)", async () => {
+    serveFills(answerWith(body({ fills: [fill(), fill({ side: "SELL", estimated_price: true })] })));
+    renderFills(false);
+
+    await shows(() => screen.queryByRole("table", { name: "Fills" }));
+
+    const [real, estimated] = bodyRows() as [HTMLElement, HTMLElement];
+    expect(within(real).queryByText("Estimated price")).toBeNull();
+    expect(within(estimated).queryByText("Estimated price")).toBeInTheDocument();
   });
 
   it("tags no fill when every flag equals the operation's", async () => {

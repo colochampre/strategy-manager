@@ -26,6 +26,7 @@ function fill(overrides: Partial<OperationFill> = {}): OperationFill {
     fee: "0.310000000000000000",
     fee_currency: "USDT",
     rehearsal: false,
+    estimated_price: false,
     ...overrides,
   };
 }
@@ -104,6 +105,7 @@ describe("fetchOperationFills", () => {
     ["fee", { fee: 0.31 }],
     ["fee_currency", { fee_currency: null }],
     ["rehearsal", { rehearsal: "false" }],
+    ["estimated_price", { estimated_price: "false" }],
   ])("refuses a fill whose %s is of the wrong type", async (_name, overrides) => {
     respond(200, body({ fills: [{ ...fill(), ...overrides }] }));
 
@@ -113,6 +115,14 @@ describe("fetchOperationFills", () => {
   it("refuses a fill that lacks a field", async () => {
     const incomplete: Record<string, unknown> = { ...fill() };
     delete incomplete.fee_currency;
+    respond(200, body({ fills: [incomplete] }));
+
+    await expect(fetchOperationFills(ID, ALLOCATION)).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it("refuses a fill that lacks estimated_price", async () => {
+    const incomplete: Record<string, unknown> = { ...fill() };
+    delete incomplete.estimated_price;
     respond(200, body({ fills: [incomplete] }));
 
     await expect(fetchOperationFills(ID, ALLOCATION)).rejects.toBeInstanceOf(ApiError);

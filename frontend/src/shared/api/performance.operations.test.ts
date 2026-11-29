@@ -27,6 +27,7 @@ function trade(overrides: Partial<StrategyTrade> = {}): StrategyTrade {
     opened_at: "2026-09-30T10:00:00Z",
     closed_at: "2026-09-30T12:00:00Z",
     rehearsal: false,
+    estimated_price: false,
     rehearsal_fill_price: null,
     base_currency: "STX",
     entry_price: "0.451200000000000000",
@@ -61,6 +62,7 @@ describe("a page of the trades list under decision 43", () => {
   it.each([
     "rehearsal",
     "rehearsal_fill_price",
+    "estimated_price",
     "fees",
     "other_fees",
     "entry_price",
@@ -81,6 +83,7 @@ describe("a page of the trades list under decision 43", () => {
     ["entry_price", { entry_price: 0.4512 }],
     ["exit_price", { exit_price: 0.4631 }],
     ["base_currency", { base_currency: 7 }],
+    ["estimated_price", { estimated_price: "true" }],
     ["an other_fees amount", { other_fees: [{ currency: "BNB", amount: 0.00012 }] }],
   ])("refuses a number where a string is due: %s", async (_name, overrides) => {
     respond(200, page({ ...trade(), ...overrides }));

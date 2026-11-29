@@ -31,6 +31,7 @@ function trade(overrides: Partial<StrategyTrade> = {}): StrategyTrade {
     opened_at: "2026-09-30T10:00:00Z",
     closed_at: "2026-09-30T12:30:00.000001Z",
     rehearsal: false,
+    estimated_price: false,
     rehearsal_fill_price: null,
     base_currency: "STX",
     entry_price: "0.451200000000000000",
@@ -54,6 +55,7 @@ const fill = (): OperationFill => ({
   fee: "0.310000000000000000",
   fee_currency: "USDT",
   rehearsal: false,
+  estimated_price: false,
 });
 
 function stat(overrides: Partial<PairStat> = {}): PairStat {

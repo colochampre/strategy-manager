@@ -7,6 +7,7 @@ import { Link } from "react-router";
 
 import { PositionMark, OriginDot } from "@/features/positions/PositionMark";
 import { placementOf, type TipPlacement } from "@/features/strategies/StrategyTableCells";
+import { EstimatedPriceTag } from "@/features/trades/EstimatedPriceTag";
 import { currencyOf, exchangeOf, openedAtOf, pairOf, sideOf, strategyOf, type TradeLine } from "@/features/trades/lines";
 import type { CloseCause } from "@/shared/api/trades";
 import { exchangeName } from "@/shared/exchanges/exchange-name";
@@ -161,7 +162,14 @@ function useFacts(line: TradeLine, placement: TipPlacement, asOf: string, mixed:
     side: side === null ? t("trades.noValue") : t(`positions.table.sideWord.${side}`),
     exchange: exchangeName(t, i18n, exchangeOf(line)),
     entry: <Price value={open ? line.position.entry_price : line.trade.entry_price} />,
-    exit: open ? <span className="text-ink-3">{t("trades.noValue")}</span> : <Price value={line.trade.exit_price} />,
+    exit: open ? (
+      <span className="text-ink-3">{t("trades.noValue")}</span>
+    ) : (
+      <>
+        <Price value={line.trade.exit_price} />
+        {line.trade.estimated_price && <EstimatedPriceTag />}
+      </>
+    ),
     pnl: open ? (
       // An open row's figure is the unrealized one, and its tip says so.
       <Tooltip text={t("trades.unrealized")} describes={false} placement={placement}>

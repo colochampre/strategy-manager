@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { amountText, parseDecimal, percentText, toneClass } from "@/shared/lib/amount-text";
 import { OperationFillsTable } from "@/features/strategies/OperationFillsTable";
+import { EstimatedPriceTag } from "@/features/trades/EstimatedPriceTag";
 import { dateTimeText, figureText } from "@/shared/lib/figure-text";
 import type { StrategyTrade } from "@/shared/api/types";
 import { cn } from "@/shared/lib/cn";
@@ -137,7 +138,10 @@ export function TradeDetailDialog({ strategyId, trade, currency, locale, onClose
           <Figure label={t(`${KEY}.opened`)}>{dateTimeText(trade.opened_at, locale)}</Figure>
           <Figure label={t(`${KEY}.closed`)}>{dateTimeText(trade.closed_at, locale)}</Figure>
           <Figure label={t(`${KEY}.detail.entryPrice`)}>{figure(trade.entry_price)}</Figure>
-          <Figure label={t(`${KEY}.detail.exitPrice`)}>{figure(trade.exit_price)}</Figure>
+          <Figure label={t(`${KEY}.detail.exitPrice`)}>
+            {figure(trade.exit_price)}
+            {trade.estimated_price && <EstimatedPriceTag />}
+          </Figure>
           <Figure
             label={
               trade.base_currency === null

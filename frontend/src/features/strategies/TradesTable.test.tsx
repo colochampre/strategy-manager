@@ -22,6 +22,7 @@ function trade(n: number, overrides: Partial<StrategyTrade> = {}): StrategyTrade
     opened_at: `2026-09-${String(30 - n).padStart(2, "0")}T10:00:00Z`,
     closed_at: `2026-09-${String(30 - n).padStart(2, "0")}T12:30:00.${String(n).padStart(6, "0")}Z`,
     rehearsal: false,
+    estimated_price: false,
     rehearsal_fill_price: null,
     base_currency: "SOL",
     entry_price: "0.451200000000000000",
@@ -641,6 +642,36 @@ describe("TradesTable", () => {
 // The rehearsal mark (decision 43): a dry-run operation keeps its stored numbers. How it was filled is a dot
 // beside the pair in the dry-run badge's amber, named by its tag and told in a tooltip, as the open positions
 // mark their origin (L31); a real operation has the live dot.
+// A close reconciliation booked at an estimated price (MT.5a) says so beside its exit price, with a tip.
+describe("TradesTable estimated-price rows", () => {
+  const exitCell = (row: HTMLElement) => within(row).getAllByRole("cell")[5] as HTMLElement;
+
+  it("tags the exit price of a trade closed at an estimated price, and no other, with its tip", async () => {
+    serve([trade(1, { estimated_price: true }), trade(2)], 5);
+    renderTable();
+
+    await screen.findByRole("table");
+
+    const [estimated, plain] = bodyRows() as [HTMLElement, HTMLElement];
+    expect(within(exitCell(estimated)).getByText("Estimated price")).toBeInTheDocument();
+    expect(within(exitCell(plain)).queryByText("Estimated price")).toBeNull();
+    fireEvent.mouseEnter(within(exitCell(estimated)).getByText("Estimated price"));
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Closed outside the system; recorded at the exchange's mark price.");
+  });
+
+  it("writes the tag and its tip in Spanish", async () => {
+    await i18n.changeLanguage("es");
+    serve([trade(1, { estimated_price: true })], 5);
+    renderTable();
+
+    await screen.findByRole("table");
+
+    const cell = exitCell(bodyRows()[0] as HTMLElement);
+    fireEvent.mouseEnter(within(cell).getByText("Precio estimado"));
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Cerrada por fuera del sistema; registrada al precio mark del exchange.");
+  });
+});
+
 describe("TradesTable rehearsal rows", () => {
   const rehearsal = (n: number, fillPrice: string, overrides: Partial<StrategyTrade> = {}) =>
     trade(n, { rehearsal: true, rehearsal_fill_price: fillPrice, ...overrides });
@@ -940,7 +971,7 @@ describe("TradesTable opening an operation", () => {
   const fillsBody = (allocation: string) => ({
     allocation_id: allocation,
     fills: [
-      { filled_at: "2026-09-30T10:00:00Z", side: "BUY", price: "0.451200000000000000", quantity: "1250.000000000000000000", fee: "0.310000000000000000", fee_currency: "USDT", rehearsal: false },
+      { filled_at: "2026-09-30T10:00:00Z", side: "BUY", price: "0.451200000000000000", quantity: "1250.000000000000000000", fee: "0.310000000000000000", fee_currency: "USDT", rehearsal: false, estimated_price: false },
     ],
     truncated: false,
   });
@@ -1137,6 +1168,7 @@ describe("TradesTable localization", () => {
           fee: "0",
           fee_currency: "USDT",
           rehearsal: true,
+          estimated_price: false,
         };
         return Promise.resolve(
           jsonResponse({
