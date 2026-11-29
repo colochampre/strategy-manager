@@ -79,6 +79,7 @@ from strategy_manager.allocation.infrastructure.lock_key_invariant import (
     PoolLockKeyCollisionError,
     assert_pool_lock_keys_distinct,
 )
+from strategy_manager.allocation.infrastructure.market_holdings import SqlAlchemyMarketHoldings
 from strategy_manager.allocation.infrastructure.repository import SqlAlchemyReservationRepository
 from strategy_manager.allocation.infrastructure.reservation_gateway import (
     ReservationGatewayAdapter,
@@ -621,6 +622,7 @@ def _build_process_delivery(
         user_mode=user_mode,
         trade_capability=trade_capability,
         subscription_state=SqlAlchemyDeliverySubscription(session),
+        market_holdings=SqlAlchemyMarketHoldings(session),
     )
 
     place_order = PlaceOrder(

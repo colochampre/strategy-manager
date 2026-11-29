@@ -36,6 +36,7 @@ from tests.allocation.fakes import (
     AnyKeyTrades,
     FixedUserMode,
     RecordingSkipRecorder,
+    ScriptedMarketHoldings,
 )
 from tests.allocation.infrastructure.conftest import seed_signal, seed_strategy
 from tests.owner import OWNER_ID, allocate_command
@@ -71,6 +72,7 @@ def _build_allocate_capital(session: AsyncSession) -> AllocateCapital:
         user_mode=FixedUserMode(),
         trade_capability=AnyKeyTrades(),
         subscription_state=ActiveSubscription(),
+        market_holdings=ScriptedMarketHoldings(),
     )
 
 

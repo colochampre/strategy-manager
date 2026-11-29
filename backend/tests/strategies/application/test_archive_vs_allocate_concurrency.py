@@ -85,6 +85,7 @@ from tests.allocation.fakes import (
     AnyKeyTrades,
     FixedUserMode,
     RecordingSkipRecorder,
+    ScriptedMarketHoldings,
 )
 from tests.owner import OWNER_ID, allocate_command, ensure_author_subscription, secret_hash
 from tests.strategies.author_names import FixedAuthorNames
@@ -326,6 +327,7 @@ async def test_allocation_wins_lock_first_archive_then_refused_sees_live_reserva
                 user_mode=FixedUserMode(),
                 trade_capability=AnyKeyTrades(),
                 subscription_state=ActiveSubscription(),
+                market_holdings=ScriptedMarketHoldings(),
             )
             allocate_result["value"] = await use_case.allocate(command)
 
@@ -413,6 +415,7 @@ async def test_archive_wins_lock_first_allocation_in_lock_reread_sees_archived_s
                 user_mode=FixedUserMode(),
                 trade_capability=AnyKeyTrades(),
                 subscription_state=ActiveSubscription(),
+                market_holdings=ScriptedMarketHoldings(),
             )
             allocate_result["value"] = await use_case.allocate(command)
 
@@ -529,6 +532,7 @@ async def test_archive_takes_pool_lock_before_row_lock_no_deadlock_with_inflight
                 user_mode=FixedUserMode(),
                 trade_capability=AnyKeyTrades(),
                 subscription_state=ActiveSubscription(),
+                market_holdings=ScriptedMarketHoldings(),
             )
             try:
                 allocate_result["value"] = await use_case.allocate(command)
@@ -661,6 +665,7 @@ async def test_disable_wins_lock_first_allocation_in_lock_reread_sees_disabled_s
                 user_mode=FixedUserMode(),
                 trade_capability=AnyKeyTrades(),
                 subscription_state=ActiveSubscription(),
+                market_holdings=ScriptedMarketHoldings(),
             )
             allocate_result["value"] = await use_case.allocate(command)
 
@@ -737,6 +742,7 @@ async def test_allocation_wins_lock_first_disable_waits_then_is_refused_and_stay
                 user_mode=FixedUserMode(),
                 trade_capability=AnyKeyTrades(),
                 subscription_state=ActiveSubscription(),
+                market_holdings=ScriptedMarketHoldings(),
             )
             allocate_result["value"] = await use_case.allocate(command)
 

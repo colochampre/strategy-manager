@@ -63,6 +63,7 @@ from tests.allocation.fakes import (
     AnyKeyTrades,
     FixedUserMode,
     RecordingSkipRecorder,
+    ScriptedMarketHoldings,
 )
 from tests.ledger.infrastructure.conftest import seed_strategy
 from tests.owner import OWNER_ID, allocate_command, ensure_author_subscription
@@ -364,6 +365,7 @@ async def test_an_opening_in_a_subscribers_pool_waits_for_archive_and_is_then_re
                 user_mode=FixedUserMode(),
                 trade_capability=AnyKeyTrades(),
                 subscription_state=ActiveSubscription(),
+                market_holdings=ScriptedMarketHoldings(),
             )
             outcome["value"] = await use_case.allocate(command)
 

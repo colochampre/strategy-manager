@@ -87,6 +87,7 @@ from tests.allocation.fakes import (
     FixedUserMode,
     RecordedModes,
     RecordingSkipRecorder,
+    ScriptedMarketHoldings,
 )
 from tests.ledger.infrastructure.conftest import (  # noqa: F401
     pg_engine,
@@ -445,6 +446,7 @@ def _allocate_capital(
         user_mode=FixedUserMode(mode),
         trade_capability=AnyKeyTrades(),
         subscription_state=ActiveSubscription(),
+        market_holdings=ScriptedMarketHoldings(),
     )
 
 

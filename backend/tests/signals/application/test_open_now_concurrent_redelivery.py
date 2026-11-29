@@ -111,6 +111,7 @@ from tests.allocation.fakes import (
     OpeningsSettled,
     RecordedModes,
     RecordingSkipRecorder,
+    ScriptedMarketHoldings,
 )
 from tests.execution.fakes import OneRegistry, RecordingOrderOutcomes
 from tests.owner import OWNER_ID, ensure_delivery, ensure_pool, seed_snapshot
@@ -477,6 +478,7 @@ def _build_handler(
             user_mode=FixedUserMode(),
             trade_capability=AnyKeyTrades(),
             subscription_state=ActiveSubscription(),
+            market_holdings=ScriptedMarketHoldings(),
         ),
         place_order=PlaceOrder(
             reservations=ReservationGatewayAdapter(own_reservations),

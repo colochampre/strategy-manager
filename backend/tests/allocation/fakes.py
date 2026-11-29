@@ -3,6 +3,8 @@
 from dataclasses import dataclass, field
 from uuid import UUID
 
+from strategy_manager.allocation.application.ports import OpeningMarket
+from strategy_manager.allocation.domain.opposite_position import HeldSide
 from strategy_manager.shared.domain.mode import Mode
 from strategy_manager.shared.domain.trade_capability import TradeCapability
 from strategy_manager.signals.application.close_after_open import CloseStep
@@ -36,6 +38,28 @@ class ActiveSubscription:
         self.asked.append(delivery_id)
         self.events.append("subscription_state")
         return self.active
+
+
+@dataclass
+class ScriptedMarketHoldings:
+    """``MarketHoldingsPort`` for tests: the opening is on ``symbol``, on the side
+    ``long`` says, and the user holds ``holdings`` there (none by default, so a test
+    that is not about MT.4 allocates as before). ``asked`` records each call and
+    ``events`` is shared with the fakes around it, so a test can prove the read came
+    after the lock, or never happened."""
+
+    symbol: str = "BTCUSDT.P"
+    long: bool = True
+    holdings: tuple[HeldSide, ...] = ()
+    asked: list[tuple[UUID, str, str, str, UUID]] = field(default_factory=list)
+    events: list[str] = field(default_factory=list)
+
+    async def opening_market(
+        self, user_id: UUID, exchange: str, venue: str, settlement_currency: str, signal_id: UUID
+    ) -> OpeningMarket:
+        self.asked.append((user_id, exchange, venue, settlement_currency, signal_id))
+        self.events.append("market_holdings")
+        return OpeningMarket(symbol=self.symbol, long=self.long, holdings=self.holdings)
 
 
 class AlwaysEnabledPool:

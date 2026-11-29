@@ -133,6 +133,16 @@ The owner's words are quoted as written.
     - Privacy: the notice tells a user about their own positions, which the panel already shows them. No new sharing, so no privacy version bump.
     - Unchanged: same-side openings, the lock key, `HoldingGuard`, reconciliation.
     - Risk: items 2 (a new guard on openings) and 4 (decided inside the pool lock); an independent verifier after the gates.
+  - **Built** inline by the parent, RED first on assertions. Gates: backend `ruff` 0, `mypy src` 0 (432 files), `pytest` exit 0; frontend `npm run lint` 0, `vitest` 185 files and 4372 tests.
+    - `allocation/domain/opposite_position.py`: `opposite_holder`, the rule (another strategy, the opposite side, the lowest id when several).
+    - `MarketHoldingsPort` (`allocation/application/ports.py`) and `SqlAlchemyMarketHoldings` (`allocation/infrastructure/market_holdings.py`): the opening's symbol and side from its signal; the user's LIVE ledger nets on the market (rehearsal fills left out, a base-coin fee subtracted as `symbol_holdings` does) and LIVE PENDING or SUBMITTED reservations through their signals, in every spelling. A plain read, no lock.
+    - `AllocateCapital`: asked after the key re-check, for a LIVE opening only; a refusal goes through `_skip_in_lock` (a WARNING naming the delivery, both strategies, the market and the pool, staged before the commit that releases the lock). Every construction site passes the port; production wires the adapter in `main.py`.
+    - `OPPOSITE_POSITION_HELD` in `NOTICE_REASONS`; the page lists it as an opening refusal; EN and ES copy.
+    - `openspec/specs/capital-allocation/spec.md`: requirement "Opposite-Position Refusal".
+    - Tests: 7 unit tests of the use case, 3 of the rule, 6 on real PostgreSQL (the reads, every spelling, what is not read, a missing signal, the lock-hold race and its same-side control), the notice end to end (router and page). The adapter and the rule were written before their tests; their tests were proven by mutation instead: each of the rehearsal, status, mode, spelling, user, exchange, venue, `HAVING` and side filters, the in-lock `if`, the own-strategy exclusion and the ordering, each turned the tests red.
+    - **Deviations from the contract:**
+      - The log line is a WARNING, as for the lock's other refusals, not INFO.
+      - A REVERSE refused here ends flat, but its recorded detail does not say "flat rather than flipped". That phrase is added only by the refusals before the lock; the in-lock key re-check records its own detail the same way. The detail never leaves the database, so the user sees no difference.
   - **Next, not in MT.4:** the discrepancies the system corrects by itself (L9), as MT.5 with its own mapping and contract; and the Guide's explanation of both cases (L10), carried into ex17 before MT.1 builds it.
 
 ## Log

@@ -110,6 +110,7 @@ from tests.allocation.fakes import (
     OpeningsSettled,
     RecordedModes,
     RecordingSkipRecorder,
+    ScriptedMarketHoldings,
 )
 from tests.execution.fakes import OneRegistry, RecordingOrderOutcomes, RecordingSettleOutcomes
 from tests.owner import OWNER_ID, ensure_delivery, ensure_pool, seed_snapshot
@@ -521,6 +522,7 @@ async def test_the_open_waits_for_the_close_to_settle_then_grants_the_freed_bala
             user_mode=FixedUserMode(),
             trade_capability=AnyKeyTrades(),
             subscription_state=ActiveSubscription(),
+            market_holdings=ScriptedMarketHoldings(),
         )
         place_order = PlaceOrder(
             reservations=ReservationGatewayAdapter(reservation_repository),

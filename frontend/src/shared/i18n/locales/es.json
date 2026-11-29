@@ -103,6 +103,7 @@
       "MARGIN_NOT_ISOLATED": "Su cuenta de {{exchange}} no está en margen aislado. No se reservó capital.",
       "LEVERAGE_CONFLICT": "Usted ya tiene <num>{{pair}}</num> con otro apalancamiento, y el de una posición nunca se cambia. No se reservó capital.",
       "LEVERAGE_NOT_APPLIED": "El exchange no aplicó el apalancamiento que eligió. No se reservó capital.",
+      "OPPOSITE_POSITION_HELD": "Otra de sus estrategias tiene <num>{{pair}}</num> en el sentido opuesto. En una cuenta en modo unidireccional el exchange compensaría las dos posiciones, por eso se rechazó esta apertura. No se reservó capital.",
       "LEVERAGE_LOWERED": "El stop de {{strategy}} cambió, así que su apalancamiento bajó de <num>{{from}}x</num> a <num>{{to}}x</num>. Una posición ya abierta conserva el suyo.",
       "MANUAL_POSITION": "Su cuenta de {{exchange}} tiene una posición en <num>{{pair}}</num> que no abrió ninguna estrategia. Si la abrió usted, no tiene que hacer nada: ninguna estrategia la cuenta. Sale de esta lista cuando la posición se cierra.",
       "openingRefused": "Se rechazó la apertura. No se reservó capital.",

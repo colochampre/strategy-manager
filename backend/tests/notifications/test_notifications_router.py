@@ -69,6 +69,7 @@ NOTICE_REASONS = (
     "MARGIN_NOT_ISOLATED",
     "LEVERAGE_CONFLICT",
     "LEVERAGE_NOT_APPLIED",
+    "OPPOSITE_POSITION_HELD",
 )
 ITEM_KEYS = {
     "id", "kind", "event", "occurred_at", "reason", "strategy_id", "strategy_name", "exchange",
