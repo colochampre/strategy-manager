@@ -431,7 +431,7 @@ The owner's words (2026-11-24) are quoted as written.
       - the bundle (pps.6), built from a clean worktree of `origin/main` at `f76014f079db`: 29 entries, SHA-256 `c8822cfc397bf1566fd5db03dd22646adf954fed5ee076cc643630d7a48ab995`. The VPS answered the checksum `OK`, `readable`, `bundle f76014f079db`, `panel: 200 text/html`;
       - `GET /api/notifications` without identity `401`, and 0 ERROR, CRITICAL or Traceback lines since the restart.
 
-- [ ] RD.10: the Discrepancies page as tables, and the sidebar's foot group opening upward (L70, L71). Prototype first: ex18.
+- [x] RD.10: the Discrepancies page as tables, and the sidebar's foot group opening upward (L70, L71). Prototype first: ex18.
   - Found in the code (2026-11-29):
     - The Admin group sits in the sidebar's foot, anchored to the bottom (`mt-auto`, `Sidebar.tsx:196`). Its list opens below its button, so the foot grows upward and pushes the button up, while the chevron turns from down to up (`rotate-180`, `Sidebar.tsx:120`): it points the other way from what the eye sees.
     - The page draws "Needs you" and "Being booked" as one card per discrepancy (`DiscrepancyItem.tsx`); only "Booked automatically" is a table (`BookedList.tsx`).
@@ -447,6 +447,11 @@ The owner's words (2026-11-24) are quoted as written.
     - Deviations: the dates use the panel's `Instant` format (`29/11/2026 15:45`), as Mis operaciones does, not ex18's ISO-like text; the read line keeps its layout, the button on the right; a section that says it is empty shows no count. The writer once edited a test file with a Python script, against the rule; the parent read the result.
     - Rendered in the real panel (the local fixture server, headless Edge at 1600 px): it matches ex18. The local fixture's discrepancies predate `user_email`, so the parser refused them; the local-only `vite.fixture.config.ts` now adds a fictitious one.
     - Gates: frontend `npm run lint` 0, `vitest` 186 files and 4446 tests. No backend file changed.
+  - *Delivered 2026-11-29 as PR #164*, three commits: the prototype (L70, L71), the sidebar and the tables (L72). The owner merged it with a merge commit, `1fb7d0bc82ba`.
+    - **Deploy, run by the owner**, by `deploy_1fb7d0bc82ba.sh`. Frontend only: no backend file changed since `e892bbb6ee54`, so no restart and no migration. The bundle was built from a clean worktree of `origin/main` at `1fb7d0bc82ba`: 29 entries, SHA-256 `cfa47fb11fe366997694349171022ef92cc1d5635e49cfcbf98a9cc8e233da9d`.
+    - The VPS answered: the checksum `OK`, `readable`, checkout and bundle `1fb7d0bc82ba`, `backend files changed since e892bbb6ee54: 0`, `panel: 200 text/html`, `api: active`, `worker: active`.
+    - Both files were copied with `scp`, and the script ran from this session with `!` and the `SSH_ASKPASS` prefix.
+
 ## Log
 
 - L1 (2026-11-24, owner): "Quiero hacer un rediseño general de la app. Comentame si te parece bien, qué cambiarías o si falta algo:" followed by S1 to S8 as quoted, with screenshots of Edelap's home, Binance's assets overview and Edelap's "Mis facturas".
