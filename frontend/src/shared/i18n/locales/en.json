@@ -103,6 +103,7 @@
       "MARGIN_NOT_ISOLATED": "Your {{exchange}} account is not on isolated margin. No capital was reserved.",
       "LEVERAGE_CONFLICT": "You already hold <num>{{pair}}</num> at another leverage, and the leverage of a position is never changed. No capital was reserved.",
       "LEVERAGE_NOT_APPLIED": "The exchange did not apply the leverage you chose. No capital was reserved.",
+      "OPPOSITE_POSITION_HELD": "Another of your strategies holds <num>{{pair}}</num> on the opposite side. On a one-way account the exchange would net the two positions, so this opening was refused. No capital was reserved.",
       "LEVERAGE_LOWERED": "The stop of {{strategy}} changed, so your leverage went from <num>{{from}}x</num> to <num>{{to}}x</num>. A position already open keeps its own.",
       "MANUAL_POSITION": "Your {{exchange}} account holds a <num>{{pair}}</num> position that no strategy opened. If you opened it yourself, there is nothing to do: no strategy counts it. It leaves this list when the position closes.",
       "openingRefused": "The opening was refused. No capital was reserved.",

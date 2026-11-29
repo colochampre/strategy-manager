@@ -40,6 +40,7 @@ from tests.allocation.fakes import (
     AnyKeyTrades,
     FixedUserMode,
     RecordingSkipRecorder,
+    ScriptedMarketHoldings,
 )
 from tests.owner import OWNER_ID
 
@@ -103,6 +104,7 @@ def _rig(*, active: bool) -> _Rig:
         user_mode=FixedUserMode(),
         trade_capability=AnyKeyTrades(),
         subscription_state=subscription,
+        market_holdings=ScriptedMarketHoldings(),
     )
     return _Rig(use_case, strategy_id, subscription, reservations, recorder, events)
 

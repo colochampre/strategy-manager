@@ -54,7 +54,12 @@ from strategy_manager.subscriptions.infrastructure.adapters import (
 from strategy_manager.subscriptions.infrastructure.repository import (
     SqlAlchemySubscriptionRepository,
 )
-from tests.allocation.fakes import AlwaysEnabledPool, AnyKeyTrades, FixedUserMode
+from tests.allocation.fakes import (
+    AlwaysEnabledPool,
+    AnyKeyTrades,
+    FixedUserMode,
+    ScriptedMarketHoldings,
+)
 from tests.ledger.infrastructure.conftest import seed_signal
 from tests.owner import allocate_command
 from tests.strategies.infrastructure.conftest import (  # noqa: F401
@@ -128,6 +133,7 @@ def _allocate(
         user_mode=FixedUserMode(),
         trade_capability=AnyKeyTrades(),
         subscription_state=SqlAlchemyDeliverySubscription(session),
+        market_holdings=ScriptedMarketHoldings(),
     )
 
 

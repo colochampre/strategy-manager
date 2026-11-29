@@ -93,6 +93,7 @@ from tests.allocation.fakes import (
     AnyKeyTrades,
     FixedUserMode,
     RecordingSkipRecorder,
+    ScriptedMarketHoldings,
 )
 from tests.ledger.infrastructure.conftest import (  # noqa: F401
     pg_engine,
@@ -683,6 +684,7 @@ def _allocator(session: AsyncSession, policy: Any, commit: Any) -> AllocateCapit
         user_mode=FixedUserMode(),
         trade_capability=AnyKeyTrades(),
         subscription_state=ActiveSubscription(),
+        market_holdings=ScriptedMarketHoldings(),
     )
 
 

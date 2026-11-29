@@ -14,6 +14,7 @@ from typing import Protocol
 from uuid import UUID
 
 from strategy_manager.allocation.domain.lock_key import LockKey
+from strategy_manager.allocation.domain.opposite_position import HeldSide
 from strategy_manager.allocation.domain.reservation import Reservation, ReservationStatus
 from strategy_manager.shared.domain.mode import Mode
 from strategy_manager.shared.domain.trade_capability import TradeCapability
@@ -198,6 +199,35 @@ class TradeCapabilityPort(Protocol):
     and no remote call."""
 
     async def capability(self, user_id: UUID, exchange: str) -> TradeCapability: ...
+
+
+@dataclass(frozen=True, slots=True)
+class OpeningMarket:
+    """The market an opening is for, the side it opens, and what the opening's user
+    already holds on that market (manual-trading MT.4, S5).
+
+    ``holdings`` counts every strategy of the user, this opening's own included:
+    - each allocation whose LIVE fills net to anything but zero, in any spelling of
+      the market;
+    - each LIVE reservation still PENDING or SUBMITTED whose signal is on the market,
+      on the side its signal opens, so an opening in flight counts before it fills.
+    A simulated position never counts: a simulated book never nets at a venue."""
+
+    symbol: str
+    long: bool
+    holdings: tuple[HeldSide, ...]
+
+
+class MarketHoldingsPort(Protocol):
+    """``AllocateCapital`` asks inside the pool advisory lock, for a LIVE opening.
+    The lock is the user's pool, which every market of the pool shares, so an
+    opening that waited for it reads the reservation another one committed.
+
+    MUST be a plain read of committed rows, with no row lock and no remote call."""
+
+    async def opening_market(
+        self, user_id: UUID, exchange: str, venue: str, settlement_currency: str, signal_id: UUID
+    ) -> OpeningMarket: ...
 
 
 class AdvisoryLockPort(Protocol):

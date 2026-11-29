@@ -261,6 +261,14 @@ describe("NotificationsPage", () => {
       "NOTICE",
     ],
     [
+      "another strategy on the opposite side",
+      item({ kind: "NOTICE", event: "OPENING_REFUSED", reason: "OPPOSITE_POSITION_HELD" }),
+      "Opening refused in Alpha",
+      "Another of your strategies holds SOLUSDT on the opposite side",
+      "Notice",
+      "NOTICE",
+    ],
+    [
       "a leverage the exchange did not apply",
       item({ kind: "NOTICE", event: "OPENING_REFUSED", reason: "LEVERAGE_NOT_APPLIED" }),
       "Opening refused in Alpha",

@@ -34,6 +34,7 @@ from tests.allocation.fakes import (
     FixedUserMode,
     RecordingPoolStatus,
     RecordingSkipRecorder,
+    ScriptedMarketHoldings,
 )
 from tests.owner import OWNER_ID
 
@@ -189,6 +190,7 @@ def _build_use_case(
         user_mode=user_mode or FixedUserMode(),
         trade_capability=trade_capability or AnyKeyTrades(),
         subscription_state=ActiveSubscription(),
+        market_holdings=ScriptedMarketHoldings(),
     )
     return use_case, lock, reservations, commit
 
@@ -216,6 +218,7 @@ async def test_the_pool_read_and_checked_is_the_deliverys_users_not_the_authors(
         user_mode=FixedUserMode(),
         trade_capability=AnyKeyTrades(),
         subscription_state=ActiveSubscription(),
+        market_holdings=ScriptedMarketHoldings(),
     )
 
     result = await use_case.allocate(
@@ -493,6 +496,7 @@ async def test_in_lock_reread_skips_with_strategy_disabled_when_disabled_after_p
         user_mode=FixedUserMode(),
         trade_capability=AnyKeyTrades(),
         subscription_state=ActiveSubscription(),
+        market_holdings=ScriptedMarketHoldings(),
     )
 
     with caplog.at_level("WARNING"):
@@ -558,6 +562,7 @@ async def test_in_lock_reread_skips_with_strategy_archived_when_archived_after_p
         user_mode=FixedUserMode(),
         trade_capability=AnyKeyTrades(),
         subscription_state=ActiveSubscription(),
+        market_holdings=ScriptedMarketHoldings(),
     )
 
     with caplog.at_level("WARNING"):
@@ -797,6 +802,7 @@ async def test_reservation_records_in_lock_pool_capital_not_prelock_read() -> No
         user_mode=FixedUserMode(),
         trade_capability=AnyKeyTrades(),
         subscription_state=ActiveSubscription(),
+        market_holdings=ScriptedMarketHoldings(),
     )
 
     result = await use_case.allocate(
@@ -951,6 +957,7 @@ async def test_resume_of_retried_allocation_returns_existing_row_unchanged() -> 
         user_mode=FixedUserMode(),
         trade_capability=AnyKeyTrades(),
         subscription_state=ActiveSubscription(),
+        market_holdings=ScriptedMarketHoldings(),
     )
 
     result = await use_case.allocate(
@@ -1036,6 +1043,7 @@ async def test_the_mode_is_read_after_the_pool_lock_and_before_the_policy_reread
         user_mode=FixedUserMode(events=events),
         trade_capability=AnyKeyTrades(),
         subscription_state=ActiveSubscription(),
+        market_holdings=ScriptedMarketHoldings(),
     )
 
     await use_case.allocate(_open_command())

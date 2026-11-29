@@ -23,6 +23,7 @@ from strategy_manager.allocation.application.ports import (
     AdvisoryLockPort,
     CommitPort,
     DeliverySubscriptionPort,
+    MarketHoldingsPort,
     PoolBalancePort,
     PoolStatusPort,
     ReservationRepositoryPort,
@@ -34,6 +35,10 @@ from strategy_manager.allocation.application.ports import (
 from strategy_manager.allocation.domain.capital_pool import CapitalPool
 from strategy_manager.allocation.domain.decision import DecisionOutcome, decide
 from strategy_manager.allocation.domain.lock_key import LockKey
+from strategy_manager.allocation.domain.opposite_position import (
+    OPPOSITE_POSITION_HELD_SKIP_REASON,
+    opposite_holder,
+)
 from strategy_manager.allocation.domain.pool_key import PoolKey
 from strategy_manager.allocation.domain.reservation import Reservation, ReservationStatus
 from strategy_manager.allocation.domain.rules import AllocationRules, FillMode
@@ -138,6 +143,7 @@ class AllocateCapital:
         user_mode: UserModePort,
         trade_capability: TradeCapabilityPort,
         subscription_state: DeliverySubscriptionPort,
+        market_holdings: MarketHoldingsPort,
     ) -> None:
         self._strategy_policy = strategy_policy
         self._pool_balance = pool_balance
@@ -151,6 +157,7 @@ class AllocateCapital:
         self._user_mode = user_mode
         self._trade_capability = trade_capability
         self._subscription_state = subscription_state
+        self._market_holdings = market_holdings
 
     async def allocate(self, command: AllocateCommand) -> AllocationResult:
         # The reservations are the DELIVERY's user's (multi-user design AD5 and
@@ -358,6 +365,31 @@ class AllocateCapital:
                     granted=Decimal("0"),
                     reservation_id=None,
                     skip_reason=code,
+                )
+
+            # Manual-trading MT.4 (S5): a one-way account holds one position per
+            # market, so an opening opposite to another strategy's position would net
+            # against it at the venue while the ledger kept both open. Asked here, in
+            # the lock every opening of this pool takes, so of two racing openings the
+            # second reads the first's reservation.
+            market = await self._market_holdings.opening_market(
+                command.user_id,
+                policy.exchange,
+                policy.venue,
+                policy.settlement_currency,
+                command.signal_id,
+            )
+            holder = opposite_holder(command.strategy_id, market.long, market.holdings)
+            if holder is not None:
+                return await self._skip_in_lock(
+                    command,
+                    OPPOSITE_POSITION_HELD_SKIP_REASON,
+                    f"in-lock check skips signal {command.signal_id} of delivery "
+                    f"{command.delivery_id} for strategy {command.strategy_id}: strategy "
+                    f"{holder} holds {market.symbol} on "
+                    f"{policy.exchange}/{policy.venue}/{policy.settlement_currency} on the "
+                    f"opposite side; no capital reserved "
+                    f"({OPPOSITE_POSITION_HELD_SKIP_REASON})",
                 )
 
         try:

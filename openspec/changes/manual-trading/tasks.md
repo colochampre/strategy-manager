@@ -15,6 +15,7 @@ The owner's words are quoted as written.
 - **S2 Reconciliation still reads the whole pool.** Proposal item 2. An invariant of S3, not a change.
 - **S3 The alert is routed by whether the system ever touched the symbol.** Proposal item 3, as agreed there on 2026-11-27.
 - **S4 A full close shared by several allocations is booked automatically.** Proposal item 4, as agreed there on 2026-11-27.
+- **S5 An opening opposite to another strategy's open position on the same pair is refused.** L10: "Si, por favor", on the assistant's proposal to refuse "la apertura de una estrategia en sentido opuesto a otra posición abierta del mismo usuario en ese par, con un motivo nuevo que el usuario vea en Notificaciones".
 
 ## Tasks
 
@@ -97,6 +98,56 @@ The owner's words are quoted as written.
       - Backup `pre-0049-20261128T221055Z.dump` (4.2M); 0 pending booking proposals before the migration.
       - Production at `0049`: `booking_proposal_shares` present and empty, CHECKs single/observed 0/1, `ux_ledger_exchange_fill` on (user_id, exchange, venue, exchange_fill_id, allocation_id).
       - Both services restarted, `strategy-api` and `strategy-worker` `active`; `401` without identity on `/api/reconciliation/discrepancies`, and 0 ERROR, CRITICAL or Traceback lines since the restart.
+- [ ] MT.4 (S5) Refuse an opening opposite to another strategy's open position on the same pair. Contract first.
+  - Mapped 2026-11-28 by a read-only Sonnet explorer. What it found:
+    - No guard exists. `HoldingGuard` (`signals/application/holding_guard.py`) looks at one strategy only; `LEVERAGE_CONFLICT` is raised at the venue, after the lock, and only for another leverage.
+    - Both `ProcessDelivery.handle` and `open_now` (the second half of a REVERSE) reach `AllocateCapital.allocate`. The pool lock (`allocate_capital.py:212`) is keyed by user and pool, with no symbol, so two signals of one user on one pool already wait for each other.
+    - A reservation carries `mode` and `strategy_id`, but no symbol or side: both are on its signal (`symbol`, the sign of `position_size`). Its active states are PENDING and SUBMITTED; FILLED stays after the fill.
+    - `symbol_holdings` (`ledger/infrastructure/repository.py:175`) returns, for one user and market across every spelling, each allocation's signed net by strategy. It sees filled positions only and does not filter by mode; rehearsal fills are told apart by their fill-id prefix.
+    - A rejected delivery becomes a user notice only if its reason is in `NOTICE_REASONS` (`read_notifications.py:69`) and has EN and ES copy (`features/notifications/describe.ts`, `locales/*.json`).
+  - **Contract, approved by the owner (L11).** Route: inline by the parent, unless the context backstop calls for a Sonnet writer; then the parent's full gates and an independent verifier.
+    - **When.** A LIVE opening is refused when the same user holds, on the same market (exchange, venue, settlement currency, and the symbol in any spelling), a LIVE position of another strategy on the opposite side. "Holds" means either of these:
+      - a filled allocation whose net is not zero, counting live fills only;
+      - an active reservation (PENDING or SUBMITTED) whose signal is on that market, with the side its signal gives. This covers an opening still in flight.
+    - **Not refused:**
+      - a position on the same side, which is unchanged and still refused by `LEVERAGE_CONFLICT` at another leverage;
+      - the strategy's own allocation, so a REVERSE whose close is still in flight is not refused by itself;
+      - a simulated opening, and a simulated position, since a simulated book never nets at a venue;
+      - a position opened by hand, since the ledger does not see it.
+    - **Where.** Inside the pool lock, in `AllocateCapital.allocate`, after the key re-check and before the balance read, through a new port. Two opposite signals of two strategies racing on one pool are serialized: the second sees the first's reservation and is refused.
+    - **Outcome.**
+      - Recorded as the lock's other refusals are, with the code `OPPOSITE_POSITION_HELD`. No capital is reserved and no order is sent.
+      - A refused REVERSE ends flat, with today's "the position is flat rather than flipped" detail.
+      - No safety event: nothing was at risk, since nothing was sent.
+    - **The user is told.**
+      - `OPPOSITE_POSITION_HELD` joins `NOTICE_REASONS`. The notice names the pair and says that another of the user's strategies holds it on the other side, that a one-way account would net the two, and that no capital was reserved.
+      - EN and ES copy; the Spanish uses "usted".
+    - **What fails without a log line:** each refusal logs at INFO the delivery, both strategy ids and the market (no amount, no e-mail).
+    - **Already open in production:** the deploy script counts, read-only, the users and markets that hold LIVE positions of two strategies on opposite sides today. Nothing is changed for them.
+    - **Tests:**
+      - RED first on assertions.
+      - A unit test per case named above, refused and not refused.
+      - An integration test on real PostgreSQL, with a different spelling on each side.
+      - A lock-hold test: the second actor waits (`not task.done()`), then is refused.
+      - The notice, end to end, through the router and the page.
+    - Privacy: the notice tells a user about their own positions, which the panel already shows them. No new sharing, so no privacy version bump.
+    - Unchanged: same-side openings, the lock key, `HoldingGuard`, reconciliation.
+    - Risk: items 2 (a new guard on openings) and 4 (decided inside the pool lock); an independent verifier after the gates.
+  - **Built** inline by the parent, RED first on assertions. Gates: backend `ruff` 0, `mypy src` 0 (432 files), `pytest` exit 0; frontend `npm run lint` 0, `vitest` 185 files and 4372 tests.
+    - `allocation/domain/opposite_position.py`: `opposite_holder`, the rule (another strategy, the opposite side, the lowest id when several).
+    - `MarketHoldingsPort` (`allocation/application/ports.py`) and `SqlAlchemyMarketHoldings` (`allocation/infrastructure/market_holdings.py`): the opening's symbol and side from its signal; the user's LIVE ledger nets on the market (rehearsal fills left out, a base-coin fee subtracted as `symbol_holdings` does) and LIVE PENDING or SUBMITTED reservations through their signals, in every spelling. A plain read, no lock.
+    - `AllocateCapital`: asked after the key re-check, for a LIVE opening only; a refusal goes through `_skip_in_lock` (a WARNING naming the delivery, both strategies, the market and the pool, staged before the commit that releases the lock). Every construction site passes the port; production wires the adapter in `main.py`.
+    - `OPPOSITE_POSITION_HELD` in `NOTICE_REASONS`; the page lists it as an opening refusal; EN and ES copy.
+    - `openspec/specs/capital-allocation/spec.md`: requirement "Opposite-Position Refusal".
+    - Tests: 7 unit tests of the use case, 3 of the rule, 6 on real PostgreSQL (the reads, every spelling, what is not read, a missing signal, the lock-hold race and its same-side control), the notice end to end (router and page). The adapter and the rule were written before their tests; their tests were proven by mutation instead: each of the rehearsal, status, mode, spelling, user, exchange, venue, `HAVING` and side filters, the in-lock `if`, the own-strategy exclusion and the ordering, each turned the tests red.
+    - **Deviations from the contract:**
+      - The log line is a WARNING, as for the lock's other refusals, not INFO.
+      - A REVERSE refused here ends flat, but its recorded detail does not say "flat rather than flipped". That phrase is added only by the refusals before the lock; the in-lock key re-check records its own detail the same way. The detail never leaves the database, so the user sees no difference.
+  - **Independent verifier** (Sonnet): S5 and every contract bullet PASS, no blockers; both deviations judged acceptable. It ran the focused suites (`tests/allocation`, the notifications router, the page) and wrote no probe of its own; the parent re-ran the new unit and integration files (exit 0). Advisories, left as they are:
+    - A reservation that goes stale while PENDING or SUBMITTED, or a ledger net still non-zero while a close is in flight, refuses an opposite opening until it settles: the contract's "holds", on the safe side.
+    - The race test writes A's reservation directly, not through a second `AllocateCapital`; it proves B reads what A committed after waiting.
+    - A symbol `base_currency_of` cannot read in the pool's currency raises inside the lock and the job retries. Not new: `HoldingGuard` reads `symbol_holdings`, which calls it, before the lock (`holding_guard.py:136`).
+  - **Next, not in MT.4:** the discrepancies the system corrects by itself (L9), as MT.5 with its own mapping and contract; and the Guide's explanation of both cases (L10), carried into ex17 before MT.1 builds it.
 
 ## Log
 
@@ -106,3 +157,8 @@ The owner's words are quoted as written.
 - L4 (2026-11-28, owner, on ex17 and on whether the Reminders, a new stored date per strategy, go in now): "Si, con los Recordatorios incluidos. Y de paso te consulto: así como unificamos los avisos de Eventos de seguridad con Notificaciones, estaría bien unificar Discepancias con Notificaciones también? Ya que ya hay un tipo de aviso que solo ve el admin, o eso tengo entendido". Checked: the admin's feed already carries the discrepancies that need the owner (`ReconciliationDiscrepancySource`, admin only), each linking to `/discrepancies`.
 - L5 (2026-11-28, owner, on the MT.2 contract and on folding Discrepancies into Notifications, which the assistant advised to decide after MT.3, once the volume left is known): "Dale apruebo, y después de MT.3 decidimos si unificamos"
 - L6 (2026-11-28, owner, on the MT.3 contract: shared closes of same-side allocations booked automatically, shares at the ledger's precision, the ledger constraint widened to one fill per allocation, migration 0049): "Dale, apruebo"
+- L7 (2026-11-28, owner, on folding Discrepancies into Notifications, after MT.3; the assistant found the notice already unified, a `DISCREPANCY` item for the admin, and advised keeping the page as the admin's work view): "Si, dejémoslo así." Decided: the Discrepancies page stays; nothing is folded.
+- L8 (2026-11-28, owner, on who is told of a discrepancy on a market the system touched, today the admin alone, after the assistant found the admin has no action for it in the panel and only the user can close a position in their own account): "Sí, que le llegue a los dos. Se puede estimar qué procedimiento se debería hacer llegado el caso de que llegue una discrepancia de esas?" Decided: such a discrepancy reaches the user as well as the admin; the procedure is to be drafted.
+- L9 (2026-11-28, owner, on the procedure drafted after L8: the system tells its own faults from manual trades, a manual trade reaches its user only and only when it affects one of their strategies, and a flat venue the sweep cannot book is closed by the system itself as a reconciled close whose PnL may be inexact): "Si, acepto. Siempre que se puedan corregir las discrepancias sin que intervenga el admin o el usuario, se debe hacer así. Se me ocurre que si no está ya en la guía, un aviso para el usuario en el caso de que mas de una estrategia opere sobre el mismo par. Qué pasa en ese caso si coinciden posiciones abiertas de distintas estrategias sobre el mismo par? Las dos operaciones en el mismo sentido u opuestos?" Decided: whatever the system can correct by itself it corrects, with neither the admin nor the user; this supersedes L8's "to both" for manual trades, which only the system's own faults keep. The Guide is to warn about several strategies on one pair (it covers only manual trading today).
+- L10 (2026-11-28, owner, on refusing a strategy's opening on the side opposite to another open position of the same user on that pair, which in one-way mode nets the two at the venue while the ledger keeps both open; no guard against it was found): "Si, por favor" Decided: the refusal goes into MT.4, with a reason the user sees in Notifications; the Guide explains both cases (same side, opposite sides).
+- L11 (2026-11-28, owner, on the MT.4 contract: a LIVE opening refused, inside the pool lock, when another strategy of the same user holds a LIVE position on the opposite side of the same pair, code `OPPOSITE_POSITION_HELD`, a notice to the user): "Si, apruebo"

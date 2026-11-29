@@ -59,6 +59,7 @@ from tests.allocation.fakes import (
     AlwaysEnabledPool,
     AnyKeyTrades,
     RecordingSkipRecorder,
+    ScriptedMarketHoldings,
 )
 from tests.allocation.infrastructure.conftest import (  # noqa: F401
     pg_engine,
@@ -220,6 +221,7 @@ async def _allocate(
             user_mode=SqlAlchemyUserMode(session, brake=False),
             trade_capability=AnyKeyTrades(),
             subscription_state=ActiveSubscription(),
+            market_holdings=ScriptedMarketHoldings(),
         )
         return await use_case.allocate(command)
 

@@ -66,6 +66,7 @@ from tests.allocation.fakes import (
     AnyKeyTrades,
     FixedUserMode,
     RecordingSkipRecorder,
+    ScriptedMarketHoldings,
 )
 from tests.ledger.infrastructure.conftest import (  # noqa: F401
     pg_engine,
@@ -162,6 +163,7 @@ class _Allocation:
                 user_mode=FixedUserMode(),
                 trade_capability=AnyKeyTrades(),
                 subscription_state=ActiveSubscription(),
+                market_holdings=ScriptedMarketHoldings(),
             )
             command = await _allocate_command(self._factory, self.signal_id, self._strategy_id)
             self.delivery_id = command.delivery_id

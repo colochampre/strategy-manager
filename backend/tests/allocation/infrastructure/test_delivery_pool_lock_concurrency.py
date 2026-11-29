@@ -43,6 +43,7 @@ from tests.allocation.fakes import (
     AnyKeyTrades,
     FixedUserMode,
     RecordingSkipRecorder,
+    ScriptedMarketHoldings,
 )
 from tests.ledger.infrastructure.conftest import (  # noqa: F401
     pg_engine,
@@ -118,6 +119,7 @@ async def _allocate(
             user_mode=FixedUserMode(),
             trade_capability=AnyKeyTrades(),
             subscription_state=ActiveSubscription(),
+            market_holdings=ScriptedMarketHoldings(),
         )
         return await use_case.allocate(command)
 

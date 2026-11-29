@@ -31,6 +31,7 @@ from tests.allocation.fakes import (
     AnyKeyTrades,
     FixedUserMode,
     RecordingSkipRecorder,
+    ScriptedMarketHoldings,
 )
 from tests.owner import OWNER_ID, allocate_command
 
@@ -67,6 +68,7 @@ def build_allocate_capital(session: AsyncSession, lock: AdvisoryLockPort) -> All
         user_mode=FixedUserMode(),
         trade_capability=AnyKeyTrades(),
         subscription_state=ActiveSubscription(),
+        market_holdings=ScriptedMarketHoldings(),
     )
 
 
