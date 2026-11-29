@@ -179,6 +179,28 @@ describe("the sidebar", () => {
     );
   });
 
+  it("opens the foot's admin group upward: its list above the button, the chevron up while closed and down while open (RD.10)", async () => {
+    renderShell("/");
+    const admin = await screen.findByRole("button", { name: "Administration" });
+    const panel = admin.parentElement?.querySelector("[data-group-panel]") as HTMLElement;
+    expect(panel.compareDocumentPosition(admin) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const chevron = admin.querySelector("svg.lucide-chevron-up");
+    expect(chevron).not.toBeNull();
+    expect(chevron).not.toHaveClass("rotate-180");
+
+    fireEvent.click(admin);
+
+    expect(chevron).toHaveClass("rotate-180");
+  });
+
+  it("still opens Strategies downward, below its button", async () => {
+    renderShell("/");
+    const group = await screen.findByRole("button", { name: "Strategies" });
+    const panel = group.parentElement?.querySelector("[data-group-panel]") as HTMLElement;
+
+    expect(group.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("marks only the current page with aria-current", async () => {
     renderShell("/strategies/explore");
 

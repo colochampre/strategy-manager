@@ -1,4 +1,4 @@
-import { ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen, User, X } from "lucide-react";
+import { ChevronDown, ChevronUp, LogOut, PanelLeftClose, PanelLeftOpen, User, X } from "lucide-react";
 import { type ReactNode, type Ref, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { matchPath, NavLink, useLocation } from "react-router";
@@ -78,13 +78,18 @@ function SubLink({ item, onNavigate }: { item: NavLinkItem; onNavigate?: (() => 
  * A button that opens its pages below it. Its chevron turns and the list grows with the height of its content, both
  * at 200 ms and instant under `prefers-reduced-motion`. While the sidebar is collapsed to icons there is no room for
  * a list, so pressing the button opens the sidebar first: the pages stay reachable.
+ *
+ * `upward` is for the foot's group (RD.10, ex18). The foot is anchored to the bottom, so a list below its button
+ * would grow upward and push the button up while the chevron said "down". The list is drawn above the button
+ * instead, which then stays put, and the chevron points up while closed and down while open.
  */
 function Group({
   group,
   collapsed,
   onNavigate,
   onExpandSidebar,
-}: { group: NavGroup; onExpandSidebar: () => void } & Pick<BodyProps, "collapsed" | "onNavigate">) {
+  upward = false,
+}: { group: NavGroup; onExpandSidebar: () => void; upward?: boolean } & Pick<BodyProps, "collapsed" | "onNavigate">) {
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const inside = group.children.some((child) => matchPath({ path: child.to, end: false }, pathname) !== null);
@@ -99,9 +104,31 @@ function Group({
     }
     setOpen(!open);
   };
+  const Chevron = upward ? ChevronUp : ChevronDown;
+
+  const panel = (
+    <div
+      data-group-panel
+      aria-hidden={!shown}
+      inert={!shown}
+      className={cn(
+        "grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none",
+        shown ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+      )}
+    >
+      <div className="overflow-hidden">
+        <div className={cn("ml-5 flex flex-col border-l border-rule", upward ? "mb-0.5 mt-1" : "mb-1 mt-0.5")}>
+          {group.children.map((child) => (
+            <SubLink key={child.to} item={child} onNavigate={onNavigate} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
 
   return (
     <div>
+      {upward && panel}
       <button
         type="button"
         aria-expanded={shown}
@@ -113,7 +140,7 @@ function Group({
         {/* What needs the owner stays in view while the list that holds it is closed. */}
         {!shown && group.children.some((child) => child.badge) && <NavBadge corner={collapsed} />}
         {!collapsed && (
-          <ChevronDown
+          <Chevron
             aria-hidden="true"
             className={cn(
               "size-4 shrink-0 text-ink-3 transition-transform duration-200 ease-out motion-reduce:transition-none",
@@ -122,23 +149,7 @@ function Group({
           />
         )}
       </button>
-      <div
-        data-group-panel
-        aria-hidden={!shown}
-        inert={!shown}
-        className={cn(
-          "grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none",
-          shown ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
-        )}
-      >
-        <div className="overflow-hidden">
-          <div className="mb-1 ml-5 mt-0.5 flex flex-col border-l border-rule">
-            {group.children.map((child) => (
-              <SubLink key={child.to} item={child} onNavigate={onNavigate} />
-            ))}
-          </div>
-        </div>
-      </div>
+      {!upward && panel}
     </div>
   );
 }
@@ -195,7 +206,7 @@ function SidebarBody({ collapsed, onNavigate, control }: BodyProps) {
       </div>
       <div className="mt-auto flex flex-col gap-0.5 border-t border-rule pt-3">
         {admin !== null && (
-          <Group group={admin} collapsed={collapsed} onNavigate={onNavigate} onExpandSidebar={expandSidebar} />
+          <Group group={admin} collapsed={collapsed} onNavigate={onNavigate} onExpandSidebar={expandSidebar} upward />
         )}
         <NavLink
           to="/settings"
