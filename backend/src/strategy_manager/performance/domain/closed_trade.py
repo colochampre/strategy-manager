@@ -41,6 +41,12 @@ class FillGroup:
     ``rehearsal`` is true when the group's fills were written by the simulated
     exchange (their fill id carries the rehearsal prefix). It has no default: a
     builder that forgets to say which origin it means must not compile.
+
+    ``estimated_price`` is true when the group's fills were booked by the system itself at an
+    ESTIMATED price (their fill id carries the reconciled prefix, manual-trading MT.5a). Such a
+    fill is LIVE, so ``rehearsal`` stays false and it counts for PnL; the flag only says its
+    price is a minute's mark, not a real fill's. It defaults to false so a builder of real
+    fills need not say so.
     """
 
     allocation_id: UUID
@@ -58,6 +64,7 @@ class FillGroup:
     last_filled_at: datetime
     pool_total_at_open: Decimal | None
     rehearsal: bool
+    estimated_price: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,6 +80,9 @@ class ClosedTrade:
     spellings of one market are one pair. ``direction`` is how the trade was
     opened (see ``Direction`` and ``derive_trade``). ``pool_total_at_open`` is the
     denominator of the trade's return; ``None`` means the trade has no return.
+
+    ``estimated_price`` is true when any fill of the trade was booked by the system at an
+    estimated price (``FillGroup.estimated_price``): its ``pnl`` may be inexact.
     """
 
     allocation_id: UUID
@@ -87,3 +97,4 @@ class ClosedTrade:
     pnl: Decimal
     fees_complete: bool
     pool_total_at_open: Decimal | None
+    estimated_price: bool = False

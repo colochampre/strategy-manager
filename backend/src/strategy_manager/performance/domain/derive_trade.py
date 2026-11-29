@@ -135,6 +135,7 @@ def derive_trade(groups: Sequence[FillGroup]) -> ClosedTrade | None:
         pnl=sold - bought - settlement_fees,
         fees_complete=fees_complete,
         pool_total_at_open=first.pool_total_at_open,
+        estimated_price=any(g.estimated_price for g in groups),
     )
 
 

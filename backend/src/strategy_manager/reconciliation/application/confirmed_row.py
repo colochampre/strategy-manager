@@ -21,6 +21,7 @@ from strategy_manager.reconciliation.domain.discrepancy import (
     DiscrepancyStatus,
     Observation,
 )
+from strategy_manager.reconciliation.domain.reconciled_close import is_reconciled_close_candidate
 
 
 def needs_touched_answer(record: DiscrepancyRecord) -> bool:
@@ -75,4 +76,5 @@ def to_confirmed_row(
         confirmed_at=record.confirmed_at,
         approved_observations=approved_observations,
         touched=touched,
+        reconciled_close_pending=is_reconciled_close_candidate(record.kind, record.venue),
     )

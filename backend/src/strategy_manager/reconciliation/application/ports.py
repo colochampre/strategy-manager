@@ -751,6 +751,55 @@ class ApprovedProposalsPort(Protocol):
     async def approved_since(self, since: datetime) -> Sequence[ApprovedProposalSummary]: ...
 
 
+class ClosePriceReadError(DomainError):
+    """Raised by ``ReconciledClosePricesPort`` when a price cannot be read: the venue
+    refused or failed, answered something the parser will not accept, or is not one the
+    port serves. The ONE error ``ReconciledClose`` answers by trying the next source, and,
+    when none is left, by booking nothing (manual-trading MT.5a)."""
+
+
+class ReconciledClosePricesPort(Protocol):
+    """The price a reconciled close is booked at, from the venue's PUBLIC market data (no
+    key). REMOTE by nature. ``market`` is the market key; the implementation asks the venue
+    in its own spelling."""
+
+    async def candle_close(self, exchange: str, market: str, minute_start: datetime) -> Decimal:
+        """The close of the 1-minute MARK-price candle that contains ``minute_start``."""
+        ...
+
+    async def mark_price(self, exchange: str, market: str) -> Decimal:
+        """The current mark price: the fallback when the candle cannot be read."""
+        ...
+
+
+class UserVenuePositionReadersPort(Protocol):
+    """Which position readers read ONE user's account, signed with that user's own key
+    (multi-user design AD10). ``None`` for a user with no reader this cycle (no active key,
+    no enabled pool): there is deliberately no fallback to ANOTHER user's registry."""
+
+    def for_user(self, user_id: UUID) -> VenuePositionReaderRegistryPort | None: ...
+
+
+class PoolLockPort(Protocol):
+    """Takes EXACTLY the advisory lock ``AllocateCapital`` takes for this user's pool
+    (``pg_advisory_xact_lock`` keyed by ``LockKey``, released by commit or rollback). Declared
+    here by its consumer; implemented by ``strategies.infrastructure.pool_lock_adapter
+    .PoolLockAdapter``, which derives the key through ``LockKey.from_pool_key``."""
+
+    async def acquire(
+        self, user_id: UUID, exchange: str, venue: str, settlement_currency: str
+    ) -> None: ...
+
+
+class ProposalCoveragePort(Protocol):
+    """Which of the given discrepancies a booking proposal already covers: one PENDING (on
+    its way to being approved by the automatic step), or one APPROVED that froze the row's
+    CURRENT observation (booked, waiting for the next scan to resolve the row). One question
+    for the whole set, never one per row."""
+
+    async def covered(self, rows: Sequence[DiscrepancyRecord]) -> frozenset[UUID]: ...
+
+
 class BookingWriteOutcome(StrEnum):
     """design.md § 6, step 5: ``BookingWritePort.write``'s two expected
     outcomes. ``WRITTEN`` is the ordinary path; ``ALREADY_RECORDED`` is the

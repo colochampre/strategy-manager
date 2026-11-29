@@ -310,6 +310,9 @@ async def read_confirmed(
         grace_seconds=settings.reconciliation_auto_booking_grace_seconds,
         dry_run=dry_run,
         touched=SqlAlchemyTouchedMarkets(session),
+        # Manual-trading MT.5a: the admin hears of a flat futures venue only if the system's
+        # own close has not booked it by then.
+        reconciled_close_grace_seconds=settings.reconciliation_reconciled_close_grace_seconds,
     ).read()
     emails = await _user_emails(
         session, {i.user_id for i in (*reading.needs_owner, *reading.being_booked)}

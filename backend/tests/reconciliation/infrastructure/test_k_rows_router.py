@@ -63,8 +63,12 @@ async def test_a_discrepancy_confirmed_six_minutes_ago_with_no_proposal_at_all_n
     api: AsyncClient, pg_session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
     # The booking chain never ran: there is no proposal row of any state.
+    # Not a flat futures venue: that one waits for the system's own close (MT.5a, below).
     discrepancy_id = await _discrepancy(
-        pg_session_factory, symbol="HHHUSDT", confirmed_ago=timedelta(minutes=6)
+        pg_session_factory,
+        symbol="HHHUSDT",
+        kind=DiscrepancyKind.ATTRIBUTABLE_SINGLE_ALLOCATION,
+        confirmed_ago=timedelta(minutes=6),
     )
     async with pg_session_factory() as session:
         proposals = (
@@ -91,7 +95,10 @@ async def test_the_same_discrepancy_confirmed_four_minutes_ago_is_still_being_bo
     NEEDS_OWNER for any reason but its age."""
 
     discrepancy_id = await _discrepancy(
-        pg_session_factory, symbol="IIIUSDT", confirmed_ago=timedelta(minutes=4)
+        pg_session_factory,
+        symbol="IIIUSDT",
+        kind=DiscrepancyKind.ATTRIBUTABLE_SINGLE_ALLOCATION,
+        confirmed_ago=timedelta(minutes=4),
     )
 
     body: dict[str, Any] = (
@@ -101,6 +108,42 @@ async def test_the_same_discrepancy_confirmed_four_minutes_ago_is_still_being_bo
     assert body["needs_owner_count"] == 0
     assert [item["discrepancy_id"] for item in body["being_booked"]] == [str(discrepancy_id)]
     assert body["being_booked"][0]["reason"] is None
+
+
+@pytest.mark.parametrize(
+    ("kind", "confirmed_ago", "group"),
+    [
+        (DiscrepancyKind.ATTRIBUTABLE_FULL_CLOSE, timedelta(minutes=45), "being_booked"),
+        (DiscrepancyKind.ATTRIBUTABLE_FULL_CLOSE, timedelta(minutes=74), "being_booked"),
+        (DiscrepancyKind.ATTRIBUTABLE_FULL_CLOSE, timedelta(minutes=76), "needs_owner"),
+        # Every other kind keeps the ordinary 300 seconds.
+        (DiscrepancyKind.ATTRIBUTABLE_SINGLE_ALLOCATION, timedelta(minutes=45), "needs_owner"),
+    ],
+)
+async def test_a_flat_futures_venue_reaches_the_admin_only_after_the_system_has_had_its_turn(
+    api: AsyncClient,
+    pg_session_factory: async_sessionmaker[AsyncSession],
+    kind: DiscrepancyKind,
+    confirmed_ago: timedelta,
+    group: str,
+) -> None:
+    """Manual-trading MT.5a: the route's grace for a futures ``ATTRIBUTABLE_FULL_CLOSE`` is the
+    reconciled-close grace (3600 s) plus 15 minutes, so a close the system is about to book
+    itself is not the admin's. 76 minutes in, it failed to, and the admin hears."""
+    discrepancy_id = await _discrepancy(
+        pg_session_factory,
+        symbol=f"RTE{kind.value[:6]}{int(confirmed_ago.total_seconds())}USDT".replace("_", ""),
+        kind=kind,
+        confirmed_ago=confirmed_ago,
+    )
+
+    body: dict[str, Any] = (
+        await api.get("/reconciliation/confirmed", headers=ADMIN_HEADERS)
+    ).json()
+
+    assert [item["discrepancy_id"] for item in body[group]] == [str(discrepancy_id)]
+    other = "needs_owner" if group == "being_booked" else "being_booked"
+    assert body[other] == []
 
 
 @pytest.mark.parametrize(

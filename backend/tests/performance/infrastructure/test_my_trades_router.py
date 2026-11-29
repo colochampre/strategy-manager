@@ -166,6 +166,7 @@ async def test_a_row_carries_every_field_of_the_contract(
         "opened_at": (_days(1) - timedelta(hours=1)).isoformat().replace("+00:00", "Z"),
         "closed_at": _days(1).isoformat().replace("+00:00", "Z"),
         "rehearsal": False,
+        "estimated_price": False,
         "entry_price": "100.000000000000000000",
         "exit_price": "110.000000000000000000",
         "pnl": "10.000000000000000000",

@@ -27,6 +27,11 @@ _NEVER_BOOKABLE: frozenset[DiscrepancyKind] = frozenset(
     {DiscrepancyKind.AMBIGUOUS_PARTIAL_REDUCE, DiscrepancyKind.NO_MATCHING_ALLOCATION}
 )
 
+RECONCILED_CLOSE_ATTENTION_MARGIN = timedelta(minutes=15)
+"""Manual-trading MT.5a: how long after the reconciled-close grace the admin keeps waiting for
+the system's own path before a flat futures venue is NOT_BOOKED to them. The admin hears only
+if that path failed."""
+
 
 class AttentionGroup(StrEnum):
     NEEDS_OWNER = "NEEDS_OWNER"
@@ -61,6 +66,10 @@ class ConfirmedRow:
     """Whether the row's user has ever had an execution attempt or a live fill
     of this system on the row's pool and market (manual-trading MT.2). It is
     read only for a ``NO_MATCHING_ALLOCATION``; every other kind ignores it."""
+    reconciled_close_pending: bool = False
+    """Whether the system's own reconciled close (manual-trading MT.5a) is still the path
+    for this row: an ``ATTRIBUTABLE_FULL_CLOSE`` of a futures pool. Such a row is NOT_BOOKED
+    only after the reconciled-close grace plus ``RECONCILED_CLOSE_ATTENTION_MARGIN``."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,9 +92,19 @@ def is_user_only(row: ConfirmedRow) -> bool:
     )
 
 
-def sort_confirmed(row: ConfirmedRow, now: datetime, grace: timedelta) -> Attention | None:
+def sort_confirmed(
+    row: ConfirmedRow,
+    now: datetime,
+    grace: timedelta,
+    reconciled_close_grace: timedelta | None = None,
+) -> Attention | None:
     """The group (and, for NEEDS_OWNER, the reason) of ``row``, or ``None``
-    when it is OBSERVED or resolved. Design § D, first match wins."""
+    when it is OBSERVED or resolved. Design § D, first match wins.
+
+    ``reconciled_close_grace`` (manual-trading MT.5a): when given, a row whose
+    ``reconciled_close_pending`` is set waits that grace plus
+    ``RECONCILED_CLOSE_ATTENTION_MARGIN`` instead of ``grace`` before it is NOT_BOOKED, so the
+    admin hears only if the system's own close failed. ``None`` leaves every row on ``grace``."""
 
     if row.status != DiscrepancyStatus.CONFIRMED or row.resolved:
         return None
@@ -109,7 +128,10 @@ def sort_confirmed(row: ConfirmedRow, now: datetime, grace: timedelta) -> Attent
     # NOT_BOOKED below, named by the refusal the worker remembers.
     if row.confirmed_at is None:
         raise InvariantViolation("a CONFIRMED discrepancy carries no confirmed_at")
-    if now - row.confirmed_at > grace:
+    wait = grace
+    if row.reconciled_close_pending and reconciled_close_grace is not None:
+        wait = reconciled_close_grace + RECONCILED_CLOSE_ATTENTION_MARGIN
+    if now - row.confirmed_at > wait:
         return Attention(AttentionGroup.NEEDS_OWNER, NeedsOwnerReason.NOT_BOOKED)
 
     return Attention(AttentionGroup.BEING_BOOKED)

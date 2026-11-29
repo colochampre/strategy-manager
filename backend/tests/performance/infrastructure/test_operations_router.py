@@ -124,6 +124,7 @@ async def test_a_closed_real_operation_carries_every_new_field(
         "opened_at": _iso(_hours(0)),
         "closed_at": _iso(_hours(1)),
         "rehearsal": False,
+        "estimated_price": False,
         "rehearsal_fill_price": None,
         "base_currency": "STX",
         "entry_price": "0.448000000000000000",
@@ -267,6 +268,7 @@ async def test_a_fixed_price_row_is_served_with_entry_one_and_pnl_zero_and_fixed
         "opened_at": _iso(_hours(7)),
         "closed_at": _iso(_hours(7, 30)),
         "rehearsal": True,
+        "estimated_price": False,
         "rehearsal_fill_price": "FIXED_ONE",
         "base_currency": "STX",
         "entry_price": one,
@@ -490,6 +492,7 @@ def _fill_row(
         "fee": fee,
         "fee_currency": "USDT",
         "rehearsal": rehearsal,
+        "estimated_price": False,
     }
 
 
@@ -706,8 +709,9 @@ async def test_the_body_carries_exactly_the_documented_keys(
     assert len(body["fills"]) == 2
     for fill in body["fills"]:
         assert set(fill) == {
-            "filled_at", "side", "price", "quantity", "fee", "fee_currency", "rehearsal"
-        }
+            "filled_at", "side", "price", "quantity", "fee", "fee_currency", "rehearsal",
+            "estimated_price",
+        }  # fmt: skip
 
 
 async def test_the_404s_log_one_warning_naming_strategy_and_allocation(

@@ -26,6 +26,7 @@ from strategy_manager.reconciliation.application.expire_booking_proposals import
     ExpireBookingProposalsResult,
 )
 from strategy_manager.reconciliation.application.prepare_booking import PrepareBookingResult
+from strategy_manager.reconciliation.application.reconciled_close import ReconciledCloseResult
 from strategy_manager.reconciliation.application.reconciliation_scan_handler import (
     dry_run_skip_announcement as scan_dry_run_skip_announcement,
 )
@@ -125,6 +126,29 @@ class StubAutoBook:
         return self._result
 
 
+class StubReconciledClose:
+    """The system's own close of a flat futures venue (manual-trading MT.5a): records its
+    place in the call order and answers a configured result."""
+
+    def __init__(
+        self,
+        result: ReconciledCloseResult | None = None,
+        raises: Exception | None = None,
+        events: list[str] | None = None,
+    ) -> None:
+        self._result = result or ReconciledCloseResult()
+        self._raises = raises
+        self._events = events if events is not None else []
+        self.calls = 0
+
+    async def run(self) -> ReconciledCloseResult:
+        self.calls += 1
+        self._events.append("reconciled_close")
+        if self._raises is not None:
+            raise self._raises
+        return self._result
+
+
 class StubAnnounce:
     def __init__(self, events: list[str] | None = None) -> None:
         self._events = events if events is not None else []
@@ -143,12 +167,14 @@ def _build(
     expire: StubExpireBookingProposals | None = None,
     auto_book: StubAutoBook | None = None,
     announce: StubAnnounce | None = None,
+    reconciled_close: StubReconciledClose | None = None,
 ) -> tuple[BookingPrepareHandler, SpyQueue]:
     queue = SpyQueue()
     handler = BookingPrepareHandler(
         prepare_booking=prepare,  # type: ignore[arg-type]
         expire_booking_proposals=expire or StubExpireBookingProposals(),  # type: ignore[arg-type]
         auto_book=auto_book or StubAutoBook(),
+        reconciled_close=reconciled_close or StubReconciledClose(),
         announce_needs_owner=announce or StubAnnounce(),
         queue=queue,
         clock=FrozenClock(),
@@ -421,6 +447,8 @@ def _wired(
     auto_result: AutoBookResult | None = None,
     auto_raises: Exception | None = None,
     dry_run: bool = False,
+    close_result: ReconciledCloseResult | None = None,
+    close_raises: Exception | None = None,
 ) -> tuple[BookingPrepareHandler, SpyQueue, StubAnnounce, StubAutoBook]:
     announce = StubAnnounce(events=events)
     auto_book = StubAutoBook(result=auto_result, raises=auto_raises, events=events)
@@ -430,21 +458,27 @@ def _wired(
         expire=StubExpireBookingProposals(events=events),
         auto_book=auto_book,
         announce=announce,
+        reconciled_close=StubReconciledClose(
+            result=close_result, raises=close_raises, events=events
+        ),
     )
     return handler, queue, announce, auto_book
 
 
-async def test_the_order_is_expire_sweep_auto_book_announce_then_the_successor() -> None:
+async def test_the_reconciled_close_runs_after_auto_book_and_before_the_announcement() -> None:
+    """Manual-trading MT.5a: real venue fills book first; the system's own close of what they
+    could not book comes after the automatic step, and before the announcement, so the admin is
+    told of what is still unbooked after it."""
     events: list[str] = []
     handler, queue, _, _ = _wired(events)
 
     await handler.handle(_claimed_job())
 
-    assert events == ["expire", "sweep", "auto_book", "announce"]
+    assert events == ["expire", "sweep", "auto_book", "reconciled_close", "announce"]
     assert len(queue.enqueued) == 1
 
 
-async def test_under_dry_run_none_of_the_four_runs_and_the_successor_is_enqueued() -> None:
+async def test_under_dry_run_none_of_the_five_runs_and_the_successor_is_enqueued() -> None:
     events: list[str] = []
     handler, queue, announce, auto_book = _wired(events, dry_run=True)
 
@@ -454,6 +488,35 @@ async def test_under_dry_run_none_of_the_four_runs_and_the_successor_is_enqueued
     assert auto_book.calls == 0
     assert announce.calls == 0
     assert len(queue.enqueued) == 1
+
+
+async def test_a_fault_in_the_reconciled_close_propagates_and_enqueues_no_successor() -> None:
+    events: list[str] = []
+    handler, queue, announce, _ = _wired(events, close_raises=RuntimeError("ledger writer fault"))
+
+    with pytest.raises(RuntimeError, match="ledger writer fault"):
+        await handler.handle(_claimed_job())
+
+    assert queue.enqueued == []
+    assert announce.calls == 0, "nothing is announced past a faulted close"
+
+
+async def test_a_close_made_is_logged_at_info_and_an_idle_run_is_silent(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    busy, _, _, _ = _wired(
+        [], close_result=ReconciledCloseResult(considered=2, closed=1, skipped=1)
+    )
+    with caplog.at_level("INFO"):
+        await busy.handle(_claimed_job())
+    lines = [r.getMessage() for r in caplog.records if "reconciled close" in r.getMessage()]
+    assert lines == ["reconciled close: considered=2 closed=1 skipped=1"]
+
+    caplog.clear()
+    idle, _, _, _ = _wired([])
+    with caplog.at_level("INFO"):
+        await idle.handle(_claimed_job())
+    assert not [r for r in caplog.records if "reconciled close" in r.getMessage()]
 
 
 async def test_an_exception_from_the_automatic_step_propagates_and_enqueues_no_successor() -> None:

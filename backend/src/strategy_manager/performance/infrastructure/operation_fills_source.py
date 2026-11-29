@@ -32,7 +32,10 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from strategy_manager.execution.domain.fill import REHEARSAL_FILL_ID_PREFIX
+from strategy_manager.execution.domain.fill import (
+    RECONCILED_FILL_ID_PREFIX,
+    REHEARSAL_FILL_ID_PREFIX,
+)
 from strategy_manager.ledger.infrastructure.models import LedgerEntryRow
 from strategy_manager.performance.domain.operation import OperationFill
 
@@ -61,6 +64,9 @@ class SqlAlchemyOperationFillsSource:
                 LedgerEntryRow.exchange,
                 LedgerEntryRow.venue,
                 LedgerEntryRow.settlement_currency,
+                LedgerEntryRow.exchange_fill_id.startswith(
+                    RECONCILED_FILL_ID_PREFIX, autoescape=True
+                ).label("is_estimated"),
             )
             .where(
                 LedgerEntryRow.user_id == user_id,
@@ -82,6 +88,7 @@ class SqlAlchemyOperationFillsSource:
                 exchange=exchange,
                 venue=venue,
                 settlement_currency=settlement_currency,
+                estimated_price=bool(estimated),
             )
             for (
                 filled_at,
@@ -94,5 +101,6 @@ class SqlAlchemyOperationFillsSource:
                 exchange,
                 venue,
                 settlement_currency,
+                estimated,
             ) in rows.all()
         ]

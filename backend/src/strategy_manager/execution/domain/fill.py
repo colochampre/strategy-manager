@@ -18,6 +18,15 @@ from strategy_manager.shared.domain.errors import InvariantViolation
 # The value is a data contract, too: ledger rows already written carry it.
 REHEARSAL_FILL_ID_PREFIX = "fake-fill-"
 
+# The ``exchange_fill_id`` (and ``exchange_order_id``) of a ledger row the system booked
+# ITSELF for a position the venue closed outside it, at an estimated price (manual-trading
+# MT.5a). The rest of the id says where the price came from (``reconciled-candle-<id>`` or
+# ``reconciled-mark-<id>``). Unlike a rehearsal fill it is a LIVE one: it counts for "touched",
+# for the opposite-position read and for PnL, and the read models tell it apart by this
+# prefix (``estimated_price``). Safe as a marker for the reason above: no venue id starts
+# with it. A data contract too: ledger rows already written carry it.
+RECONCILED_FILL_ID_PREFIX = "reconciled-"
+
 # The same contract for an ORDER: the fake exchange mints every
 # ``exchange_order_id`` with this prefix. It is what tells a rehearsal order
 # still waiting for ``execution.settle`` from a live one BEFORE any fill exists

@@ -187,6 +187,9 @@ class OperationFill:
     exchange: str
     venue: str
     settlement_currency: str
+    estimated_price: bool = False
+    """True for a fill the system booked itself at an estimated price (manual-trading MT.5a);
+    told by the reconciled prefix on the fill id. It is a LIVE fill, never a rehearsal one."""
 
 
 def _opening_side(direction: Direction) -> str:

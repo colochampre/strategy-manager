@@ -353,3 +353,10 @@ prepared.
 
 - GIVEN an unchanged rejected observation, WHEN prepare runs, THEN no new proposal appears.
 - GIVEN the observation moved since rejection, WHEN prepare runs, THEN a fresh proposal is created.
+
+### Requirement: A Flat Futures Venue Is Not The Admin's Until The System's Own Close Has Failed (manual-trading MT.5a, 2026-11-29)
+While the system's own reconciled close (see `venue-close-booking`) is still the path for a CONFIRMED `ATTRIBUTABLE_FULL_CLOSE` of a futures pool, the row MUST NOT reach the admin as `NOT_BOOKED` after the ordinary 300 seconds: its threshold is `RECONCILIATION_RECONCILED_CLOSE_GRACE_SECONDS` plus 15 minutes after confirmation, in the panel's confirmed read, the Notifications feed and the worker's announcement alike. Every other kind, and a full close on a spot pool, keeps the ordinary grace.
+
+- GIVEN a futures `ATTRIBUTABLE_FULL_CLOSE` confirmed 45 minutes ago and unbooked, WHEN the confirmed read or the announcement runs, THEN it is BEING_BOOKED and the admin is not told.
+- GIVEN the same row unbooked one second past the grace plus 15 minutes, THEN it is `NOT_BOOKED` and the admin is told.
+- GIVEN an `ATTRIBUTABLE_SINGLE_ALLOCATION` row, or a spot `ATTRIBUTABLE_FULL_CLOSE`, unbooked past 300 seconds, THEN it is `NOT_BOOKED` as before.

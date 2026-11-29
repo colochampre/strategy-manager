@@ -50,13 +50,16 @@ class ExecutionCause(StrEnum):
     the system closed a position by itself, SS.5's confirm job when a stop cannot be shown
     to rest. ``MANUAL``: a trade a person did, either by hand at the venue and booked through
     reconciliation, or a close the user asked for from the panel (SS.9), which the worker sends
-    through ``ClosePosition``.
+    through ``ClosePosition``. ``RECONCILED`` (migration ``0050``): the venue was found flat
+    while the ledger held the position and no real fill could book it, so the system closed
+    its own side at an estimated price; no order was sent (manual-trading MT.5a).
     """
 
     SIGNAL = "SIGNAL"
     STOP = "STOP"
     SAFETY_CLOSE = "SAFETY_CLOSE"
     MANUAL = "MANUAL"
+    RECONCILED = "RECONCILED"
 
 
 ALREADY_FLAT = "ALREADY_FLAT"

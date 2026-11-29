@@ -122,12 +122,20 @@ class AnnounceNeedsOwner:
         grace_seconds: int,
         reminder_seconds: int,
         touched: TouchedMarketsPort,
+        reconciled_close_grace_seconds: int | None = None,
     ) -> None:
+        """``reconciled_close_grace_seconds`` (manual-trading MT.5a): as on ``ReadConfirmed``,
+        the admin hears of a flat futures venue only after that grace plus 15 minutes."""
         self._touched = touched
         self._discrepancies = discrepancies
         self._approved = approved
         self._clock = clock
         self._grace = timedelta(seconds=grace_seconds)
+        self._reconciled_close_grace = (
+            None
+            if reconciled_close_grace_seconds is None
+            else timedelta(seconds=reconciled_close_grace_seconds)
+        )
         self._reminder = timedelta(seconds=reminder_seconds)
 
     async def run(self, last_reason_by_discrepancy: MutableMapping[UUID, BookingRefusal]) -> None:
@@ -153,6 +161,7 @@ class AnnounceNeedsOwner:
                 to_confirmed_row(row, approved.get(row.id, ()), row.id in touched),
                 now,
                 self._grace,
+                self._reconciled_close_grace,
             )
             if attention is not None and attention.group is AttentionGroup.USER_ONLY:
                 user_only.append(row.id)

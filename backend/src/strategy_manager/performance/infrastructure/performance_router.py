@@ -323,6 +323,10 @@ class TradeBody(BaseModel):
     opened_at: Instant
     closed_at: Instant
     rehearsal: bool
+    estimated_price: bool
+    """True when the system booked a fill of this trade itself, at an estimated price, because
+    the venue closed the position outside it (manual-trading MT.5a); its ``pnl`` may be
+    inexact. A LIVE trade, never a rehearsal one."""
     rehearsal_fill_price: Literal["FIXED_ONE", "ALERT", "UNDETERMINED"] | None
     base_currency: str | None
     entry_price: Price | None
@@ -346,6 +350,7 @@ class TradeBody(BaseModel):
             opened_at=trade.opened_at,
             closed_at=trade.closed_at,
             rehearsal=item.rehearsal,
+            estimated_price=trade.estimated_price,
             rehearsal_fill_price=None if item.pricing is None else item.pricing.value,
             base_currency=None if figures is None else figures.base_currency,
             entry_price=None if figures is None else figures.entry_price,
@@ -410,6 +415,8 @@ class MyTradeBody(BaseModel):
     opened_at: Instant
     closed_at: Instant
     rehearsal: bool
+    estimated_price: bool
+    """As on ``TradeBody``: the system booked a fill of this operation itself, at an estimate."""
     entry_price: Price | None
     exit_price: Price | None
     pnl: Money
@@ -436,6 +443,7 @@ class MyTradeBody(BaseModel):
             opened_at=trade.opened_at,
             closed_at=trade.closed_at,
             rehearsal=item.rehearsal,
+            estimated_price=trade.estimated_price,
             entry_price=None if figures is None else figures.entry_price,
             exit_price=None if figures is None else figures.exit_price,
             pnl=trade.pnl,
@@ -484,6 +492,8 @@ class FillBody(BaseModel):
     fee: Money
     fee_currency: str
     rehearsal: bool
+    estimated_price: bool
+    """True for a fill the system booked itself at an estimated price (manual-trading MT.5a)."""
 
 
 class OperationFillsBody(BaseModel):
@@ -657,6 +667,7 @@ async def operation_fills(
                 fee=fill.fee,
                 fee_currency=fill.fee_currency,
                 rehearsal=fill.rehearsal,
+                estimated_price=fill.estimated_price,
             )
             for fill in result.fills
         ],

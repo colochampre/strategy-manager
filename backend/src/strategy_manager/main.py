@@ -184,6 +184,7 @@ from strategy_manager.reconciliation.application.ports import (
 )
 from strategy_manager.reconciliation.application.prepare_booking import PrepareBooking
 from strategy_manager.reconciliation.application.read_allocation_nets import ReadAllocationNets
+from strategy_manager.reconciliation.application.reconciled_close import ReconciledClose
 from strategy_manager.reconciliation.application.reconciliation_scan_handler import (
     ReconciliationScanHandler,
     ScanPoolsPort,
@@ -218,6 +219,12 @@ from strategy_manager.reconciliation.infrastructure.in_flight_close_adapter impo
 from strategy_manager.reconciliation.infrastructure.lazy_venue_position_reader import (
     LazyVenuePositionReader,
 )
+from strategy_manager.reconciliation.infrastructure.proposal_coverage import (
+    SqlAlchemyProposalCoverage,
+)
+from strategy_manager.reconciliation.infrastructure.reconciled_close_prices import (
+    PublicReconciledClosePrices,
+)
 from strategy_manager.reconciliation.infrastructure.reconciled_users import (
     SqlAlchemyReconciledUsers,
 )
@@ -238,6 +245,9 @@ from strategy_manager.reconciliation.infrastructure.touched_markets import (
 )
 from strategy_manager.reconciliation.infrastructure.user_venue_fill_readers import (
     UserVenueFillReaders,
+)
+from strategy_manager.reconciliation.infrastructure.user_venue_position_readers import (
+    UserVenuePositionReaders,
 )
 from strategy_manager.reconciliation.infrastructure.venue_fill_reader_registry import (
     VenueFillReaderRegistry,
@@ -2322,6 +2332,9 @@ def build_worker_runner(
 
             async with AsyncExitStack() as clients:
                 fill_registries: dict[UUID, VenueFillReaderRegistryPort] = {}
+                # Manual-trading MT.5a: the venue is read again inside the pool lock before
+                # the system closes a flat futures venue itself, with the user's own key.
+                position_registries: dict[UUID, VenuePositionReaderRegistryPort] = {}
                 for user_id, markets in markets_by_user.items():
                     fill_registries[user_id] = VenueFillReaderRegistry(
                         await _user_fill_readers(
@@ -2330,6 +2343,15 @@ def build_worker_runner(
                             settings=settings,
                             user_id=user_id,
                             keyed=sorted({market[0] for market in markets}),
+                        )
+                    )
+                    position_registries[user_id] = VenuePositionReaderRegistry(
+                        await _user_position_readers(
+                            vault=vault,
+                            clients=clients,
+                            settings=settings,
+                            user_id=user_id,
+                            exchanges=sorted({market[0] for market in markets}),
                         )
                     )
 
@@ -2399,6 +2421,27 @@ def build_worker_runner(
                             ),
                         ),
                     ),
+                    # Manual-trading MT.5a (L12): what real fills could not book, the system
+                    # closes itself, one hour after confirmation, under the user's pool
+                    # lock, at the mark price of the minute the flat venue was first seen.
+                    reconciled_close=ReconciledClose(
+                        discrepancies=SqlAlchemyDiscrepancyRepository(session),
+                        coverage=SqlAlchemyProposalCoverage(session),
+                        resting_stops=RestingStopsAdapter(session),
+                        locks=PoolLockAdapter(session),
+                        venue_positions=UserVenuePositionReaders(position_registries),
+                        allocation_nets=ReadAllocationNets(
+                            ReadSymbolPositions(SqlAlchemyLedgerRepository(session))
+                        ),
+                        allocation_owner=AllocationOwnerAdapter(session),
+                        prices=PublicReconciledClosePrices.from_settings(settings),
+                        usd_rates=FixedUsdRateProvider({Currency.USDT: Decimal("1")}),
+                        writer=SqlAlchemyBookingWriter(session),
+                        clock=SystemClock(),
+                        commit=session,
+                        grace_seconds=settings.reconciliation_reconciled_close_grace_seconds,
+                        dry_run=settings.dry_run,
+                    ),
                     # Owner decision 66 Q3 and Q4: reads, logs, writes nothing.
                     announce_needs_owner=AnnounceNeedsOwner(
                         discrepancies=SqlAlchemyDiscrepancyRepository(session),
@@ -2407,6 +2450,11 @@ def build_worker_runner(
                         grace_seconds=settings.reconciliation_auto_booking_grace_seconds,
                         reminder_seconds=settings.reconciliation_needs_owner_reminder_seconds,
                         touched=SqlAlchemyTouchedMarkets(session),
+                        # MT.5a: the admin hears of a flat futures venue only if the
+                        # system's own close has not booked it by then.
+                        reconciled_close_grace_seconds=(
+                            settings.reconciliation_reconciled_close_grace_seconds
+                        ),
                     ),
                     queue=_job_queue(session, settings),
                     clock=SystemClock(),

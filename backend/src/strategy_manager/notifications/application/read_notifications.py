@@ -25,6 +25,10 @@ RD.5 (``openspec/changes/panel-redesign/tasks.md``):
   user alone, ``MANUAL_POSITION``, from its open discrepancy; it leaves the feed when
   the position closes, and none is made while the reconciliation reads ``dry_run``.
   The same row is no ``DISCREPANCY`` item for the admin;
+* a position the venue closed outside the system, which the system then closed in its own
+  books at an estimated price (manual-trading MT.5a, cause ``RECONCILED``), is a ``NOTICE``
+  item of the allocation's user alone, ``RECONCILED_CLOSE``, one per closing attempt, with
+  ``detail`` ``price_source`` (``candle`` or ``mark``). The admin gets nothing from it;
 * a discrepancy that needs the owner is a ``DISCREPANCY`` item for the admin, and
   none while the reconciliation reads ``dry_run``.
 """
@@ -46,6 +50,8 @@ from strategy_manager.notifications.application.ports import (
     NoticeSourcePort,
     OperationFacts,
     OperationSourcePort,
+    ReconciledCloseFacts,
+    ReconciledCloseSourcePort,
     RefusalFacts,
     RefusalSourcePort,
 )
@@ -96,8 +102,10 @@ class ReadNotifications:
         discrepancies: DiscrepancySourcePort,
         lowered_seats: LoweredSeatSourcePort,
         manual_positions: ManualPositionSourcePort,
+        reconciled_closes: ReconciledCloseSourcePort,
     ) -> None:
         self._manual_positions = manual_positions
+        self._reconciled_closes = reconciled_closes
         self._operations = operations
         self._refusals = refusals
         self._notices = notices
@@ -138,6 +146,10 @@ class ReadNotifications:
             items += [_lowered_item(s) for s in await self._lowered_seats.lowered(user_id)]
             items += [
                 _manual_item(m) for m in await self._manual_positions.manual_positions(user_id)
+            ]
+            items += [
+                _reconciled_close_item(c)
+                for c in await self._reconciled_closes.reconciled_closes(user_id)
             ]
         if NotificationKind.DISCREPANCY in wanted and is_admin:
             reading = await self._discrepancies.needs_owner()
@@ -242,6 +254,31 @@ def _manual_item(position: ManualPositionFacts) -> NotificationItem:
         venue=position.venue,
         pair=market_key(position.symbol),
         currency=position.currency,
+    )
+
+
+#: The one reason a reconciled close gives (manual-trading MT.5a).
+RECONCILED_CLOSE_REASON = "RECONCILED_CLOSE"
+
+
+def _reconciled_close_item(close: ReconciledCloseFacts) -> NotificationItem:
+    """The position on the pair was closed at the exchange outside the system, and the system
+    recorded its close at an estimated price. No ``pnl``: an estimate is not a result."""
+    return NotificationItem(
+        id=f"reconciled:{close.attempt_id}",
+        kind=NotificationKind.NOTICE,
+        event=NotificationEvent.RECONCILED_CLOSE,
+        occurred_at=close.occurred_at,
+        reason=RECONCILED_CLOSE_REASON,
+        strategy_id=str(close.strategy_id),
+        strategy_name=close.strategy_name,
+        exchange=close.exchange,
+        venue=close.venue,
+        pair=market_key(close.symbol),
+        side=close.side,
+        currency=close.currency,
+        exit_price=close.price,
+        detail={"price_source": close.price_source},
     )
 
 
