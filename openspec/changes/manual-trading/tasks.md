@@ -258,6 +258,13 @@ The owner's words are quoted as written.
       - A fault whose attempt is older than 7 days, or not `SUBMITTED` or `FAILED`, goes to the user alone. That is the contract's definition, and the residual risk of item 2.
       - `VENUE_MISMATCH` says a fault "may" be the cause on every NEEDS_OWNER row, a plain NOT_BOOKED included. That is by contract.
       - A manual reduction leaves the ledger above the venue, and only the INFO line tells an operator. That is the consequence the owner accepted.
+  - *Delivered 2026-11-29 as PR #166* (merge `61c8c9c28b04`), four commits: L13 with the mapping and the contract, the panel, the backend and the record of the verification.
+    - **Deploy, run by the owner**, by `deploy_61c8c9c28b04.sh`, at 21:52 UTC (112 minutes into the 4h candle). No migration: 0 files under `backend/migrations` changed since `1fb7d0bc82ba`, and production read `0050`.
+      - Before the restart, read-only: no open CONFIRMED orphan or ambiguous reduction, so none changed its route; 0 open CONFIRMED discrepancies of any kind.
+      - Both services restarted, `strategy-api` and `strategy-worker` `active`.
+      - The bundle (pps.6), built from a clean worktree of `origin/main` at `61c8c9c28b04`: 29 entries, SHA-256 `b8586b8f0e38d7b8fe962a2a58e5866a0940730dc4bcee095b6358bb60a0d831`. The VPS answered the checksum `OK`, `readable`, `bundle 61c8c9c28b04`, `panel: 200 text/html`.
+      - `401` without identity on `/api/notifications` and on `/api/reconciliation/discrepancies`, and 0 ERROR, CRITICAL or Traceback lines since the restart.
+  - **Next, not in MT.5b:** the Guide's ex17 update (L10: several strategies on one pair, same side and opposite sides), then MT.1.
 
 ## Log
 
