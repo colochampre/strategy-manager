@@ -155,7 +155,7 @@ The owner's words are quoted as written.
       - Both services restarted, `strategy-api` and `strategy-worker` `active`; `401` without identity on `/api/notifications`, and 0 ERROR, CRITICAL or Traceback lines since the restart.
       - Panel bundle (pps.6) built from a clean worktree of `origin/main` and checked by its SHA-256; `build.txt` reads `8277bea449af`, and the page answers 200 `text/html`.
   - **Next, not in MT.4:** the discrepancies the system corrects by itself (L9), as MT.5 with its own mapping and contract; and the Guide's explanation of both cases (L10), carried into ex17 before MT.1 builds it.
-- [ ] MT.5a (S6) A flat venue that real fills cannot book is closed by the system as a reconciled close. Contract first.
+- [x] MT.5a (S6) A flat venue that real fills cannot book is closed by the system as a reconciled close. Contract first.
   - Mapped 2026-11-29 by a read-only Sonnet explorer; one fact spot-checked by the parent (`attention.py:26,94`). What it found:
     - The scan runs every 30 s over the whole pool; a row is CONFIRMED after 2 identical scans (`shared/config.py:319,334`). `classify()` (`reconciliation/domain/classify.py`) yields `NO_MATCHING_ALLOCATION`, `ATTRIBUTABLE_FULL_CLOSE`, `ATTRIBUTABLE_SINGLE_ALLOCATION`, `AMBIGUOUS_PARTIAL_REDUCE`. While a stop RESTS, a flat venue is neither counted nor resolved (`scan_pools.py:223-250`, SS.7).
     - A flat venue is booked without a human only when unrecorded venue fills in the window sum exactly to the delta (`PrepareBooking.sweep`, `AutoBookPending`, actor `system:auto-booking`). Every refusal (`SUM_MISMATCH`, `ZERO_UNRECORDED`, `WINDOW_TOO_LONG` over 7 days, `VENUE_READ_FAILED`, `OPPOSITE_SIDES`, `BASE_FEE_SHARED`, `SPLIT_REFUSED`, `SYSTEM_ORDER_FILL`, ...) becomes NOT_BOOKED to the admin after 300 s. Nothing closes a ledger allocation without matching fills.
@@ -195,6 +195,17 @@ The owner's words are quoted as written.
     - A slow venue holds the user's pool lock for one read, bounded by the client timeouts.
     - `price_source` reads `unknown` for a fill id without either marker.
     - Not in MT.5a: a reconciled close shows in the trades with the cause "signal", as MT.3's venue bookings already do; its "Estimated price" tag is what tells it apart.
+  - *Delivered 2026-11-29 as PR #162* (merge `e892bbb6ee54`), four commits: L12 with the mapping and the contract, the backend, the panel and the record of the verification.
+    - **Rehearsal, run by the owner**, by `rehearse_0050.sh`, on a copy restored from a fresh backup (`pre-0050-rehearsal-20261129T145710Z.dump`, 4.0M). Production at `0049`, execution attempts `SIGNAL=71 STOP=2`.
+      - Before the upgrade the cause `RECONCILED` was refused; after it, accepted, and an unknown cause refused.
+      - The downgrade was refused while a `RECONCILED` attempt existed, leaving the schema at `0050`.
+      - Downgrade to `0049` and upgrade again both reached their shape; existing rows were the same after every step. `REHEARSAL OK`.
+    - **Deploy, run by the owner**, by `deploy_e892bbb6ee54.sh`, at 14:57 UTC (177 minutes into the 4h candle).
+      - Before the migration, read-only: 0 CONFIRMED `usdt-m` full closes of any age, so the first run had nothing to book; 0 pending booking proposals; grace 3600 s.
+      - Backup `pre-0050-20261129T145747Z.dump` (4.0M). Production at `0050`; `ck_execution_attempts_cause` admits `RECONCILED`; 0 `RECONCILED` attempts.
+      - Both services restarted, `strategy-api` and `strategy-worker` `active`; `401` without identity on `/api/notifications`, and 0 ERROR, CRITICAL or Traceback lines since the restart.
+      - Panel bundle (pps.6) built from a clean worktree of `origin/main` and checked by its SHA-256; `build.txt` reads `e892bbb6ee54`, and the page answers 200 `text/html`.
+  - **Next, not in MT.5a:** MT.5b, telling the system's own faults from manual trades and routing each (L9), with its own mapping and contract; then the Guide's ex17 update (L10) before MT.1.
 
 ## Log
 
