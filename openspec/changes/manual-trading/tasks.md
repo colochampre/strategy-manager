@@ -98,7 +98,7 @@ The owner's words are quoted as written.
       - Backup `pre-0049-20261128T221055Z.dump` (4.2M); 0 pending booking proposals before the migration.
       - Production at `0049`: `booking_proposal_shares` present and empty, CHECKs single/observed 0/1, `ux_ledger_exchange_fill` on (user_id, exchange, venue, exchange_fill_id, allocation_id).
       - Both services restarted, `strategy-api` and `strategy-worker` `active`; `401` without identity on `/api/reconciliation/discrepancies`, and 0 ERROR, CRITICAL or Traceback lines since the restart.
-- [ ] MT.4 (S5) Refuse an opening opposite to another strategy's open position on the same pair. Contract first.
+- [x] MT.4 (S5) Refuse an opening opposite to another strategy's open position on the same pair. Contract first.
   - Mapped 2026-11-28 by a read-only Sonnet explorer. What it found:
     - No guard exists. `HoldingGuard` (`signals/application/holding_guard.py`) looks at one strategy only; `LEVERAGE_CONFLICT` is raised at the venue, after the lock, and only for another leverage.
     - Both `ProcessDelivery.handle` and `open_now` (the second half of a REVERSE) reach `AllocateCapital.allocate`. The pool lock (`allocate_capital.py:212`) is keyed by user and pool, with no symbol, so two signals of one user on one pool already wait for each other.
@@ -147,6 +147,11 @@ The owner's words are quoted as written.
     - A reservation that goes stale while PENDING or SUBMITTED, or a ledger net still non-zero while a close is in flight, refuses an opposite opening until it settles: the contract's "holds", on the safe side.
     - The race test writes A's reservation directly, not through a second `AllocateCapital`; it proves B reads what A committed after waiting.
     - A symbol `base_currency_of` cannot read in the pool's currency raises inside the lock and the job retries. Not new: `HoldingGuard` reads `symbol_holdings`, which calls it, before the lock (`holding_guard.py:136`).
+  - *Delivered 2026-11-29 as PR #160* (merge `8277bea449af`), eight commits: L7 to L11, the mapping and the contract, MT.4 and the record of the verification.
+    - **Deploy, run by the owner**, by `deploy_8277bea449af.sh`, at 02:34 UTC (154 minutes into the 4h candle). No migration; production stays at `0049`.
+      - Before the restart, read-only: 0 markets and 0 users hold LIVE USDT-M positions of two strategies on opposite sides; 1 open LIVE USDT-M allocation in all.
+      - Both services restarted, `strategy-api` and `strategy-worker` `active`; `401` without identity on `/api/notifications`, and 0 ERROR, CRITICAL or Traceback lines since the restart.
+      - Panel bundle (pps.6) built from a clean worktree of `origin/main` and checked by its SHA-256; `build.txt` reads `8277bea449af`, and the page answers 200 `text/html`.
   - **Next, not in MT.4:** the discrepancies the system corrects by itself (L9), as MT.5 with its own mapping and contract; and the Guide's explanation of both cases (L10), carried into ex17 before MT.1 builds it.
 
 ## Log
