@@ -143,6 +143,10 @@ The owner's words are quoted as written.
     - **Deviations from the contract:**
       - The log line is a WARNING, as for the lock's other refusals, not INFO.
       - A REVERSE refused here ends flat, but its recorded detail does not say "flat rather than flipped". That phrase is added only by the refusals before the lock; the in-lock key re-check records its own detail the same way. The detail never leaves the database, so the user sees no difference.
+  - **Independent verifier** (Sonnet): S5 and every contract bullet PASS, no blockers; both deviations judged acceptable. It ran the focused suites (`tests/allocation`, the notifications router, the page) and wrote no probe of its own; the parent re-ran the new unit and integration files (exit 0). Advisories, left as they are:
+    - A reservation that goes stale while PENDING or SUBMITTED, or a ledger net still non-zero while a close is in flight, refuses an opposite opening until it settles: the contract's "holds", on the safe side.
+    - The race test writes A's reservation directly, not through a second `AllocateCapital`; it proves B reads what A committed after waiting.
+    - A symbol `base_currency_of` cannot read in the pool's currency raises inside the lock and the job retries. Not new: `HoldingGuard` reads `symbol_holdings`, which calls it, before the lock (`holding_guard.py:136`).
   - **Next, not in MT.4:** the discrepancies the system corrects by itself (L9), as MT.5 with its own mapping and contract; and the Guide's explanation of both cases (L10), carried into ex17 before MT.1 builds it.
 
 ## Log
