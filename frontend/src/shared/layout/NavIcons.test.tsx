@@ -48,7 +48,10 @@ describe("the navigation icons", () => {
     await renderShell();
 
     const item = within(sidebar()).getByRole(role, { name });
-    const svgs = Array.from(item.querySelectorAll("svg")).filter((svg) => !svg.classList.contains("lucide-chevron-down"));
+    // A group's chevron is not its icon: down on Strategies, up on the foot's Administration (RD.10).
+    const svgs = Array.from(item.querySelectorAll("svg")).filter(
+      (svg) => !svg.classList.contains("lucide-chevron-down") && !svg.classList.contains("lucide-chevron-up"),
+    );
     expect(svgs).toHaveLength(1);
     expect(svgs[0]).toHaveAttribute("aria-hidden", "true");
     expect(svgs[0]).toHaveClass(iconClass, "size-4");

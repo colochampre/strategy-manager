@@ -320,7 +320,28 @@
       "manual": "Pida una conciliación manual. Nada en este panel puede registrarla.",
       "byHand": "Ciérrela a mano en el exchange. La próxima comparación la resuelve."
     },
+    "short": {
+      "NO_MATCHING_ALLOCATION": "Posición sin estrategia",
+      "ATTRIBUTABLE_FULL_CLOSE": "Cierre sin registrar",
+      "ATTRIBUTABLE_SINGLE_ALLOCATION": "Reducción de una estrategia",
+      "AMBIGUOUS_PARTIAL_REDUCE": "Reducción compartida"
+    },
+    "tip": {
+      "byHand": "Qué puede hacer: ciérrela a mano en el exchange. La próxima comparación la resuelve.",
+      "manual": "Qué puede hacer: pida una conciliación manual. Nada en este panel puede registrarla.",
+      "lastCompared": "Última comparación: {{time}}"
+    },
+    "strategyCount_one": "{{count}} estrategia",
+    "strategyCount_other": "{{count}} estrategias",
+    "count": {
+      "discrepancies_one": "{{count}} discrepancia",
+      "discrepancies_other": "{{count}} discrepancias",
+      "bookings_one": "{{count}} registro",
+      "bookings_other": "{{count}} registros"
+    },
     "table": {
+      "confirmed": "Confirmada (UTC)",
+      "what": "Qué pasa",
       "booked": "Registrada (UTC)",
       "pair": "Par",
       "side": "Lado",

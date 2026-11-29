@@ -320,7 +320,28 @@
       "manual": "Ask for a manual reconciliation. Nothing in this panel can book it.",
       "byHand": "Close it on the exchange by hand. The next comparison resolves it."
     },
+    "short": {
+      "NO_MATCHING_ALLOCATION": "Position with no strategy",
+      "ATTRIBUTABLE_FULL_CLOSE": "Close not booked",
+      "ATTRIBUTABLE_SINGLE_ALLOCATION": "Reduce of one strategy",
+      "AMBIGUOUS_PARTIAL_REDUCE": "Shared reduce"
+    },
+    "tip": {
+      "byHand": "What you can do: close it on the exchange by hand. The next comparison resolves it.",
+      "manual": "What you can do: ask for a manual reconciliation. Nothing in this panel can book it.",
+      "lastCompared": "Last compared: {{time}}"
+    },
+    "strategyCount_one": "{{count}} strategy",
+    "strategyCount_other": "{{count}} strategies",
+    "count": {
+      "discrepancies_one": "{{count}} discrepancy",
+      "discrepancies_other": "{{count}} discrepancies",
+      "bookings_one": "{{count}} booking",
+      "bookings_other": "{{count}} bookings"
+    },
     "table": {
+      "confirmed": "Confirmed (UTC)",
+      "what": "What happened",
       "booked": "Booked (UTC)",
       "pair": "Pair",
       "side": "Side",
