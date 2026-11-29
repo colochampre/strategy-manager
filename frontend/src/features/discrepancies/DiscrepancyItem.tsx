@@ -32,7 +32,7 @@ interface Sentences {
  * (`NOT_BOOKABLE`, `REASON_UNKNOWN`, none) has no sentence of its own, so the kind is the headline: an item is
  * never left without words. An item being booked ignores its reason, and says it is being booked.
  */
-function sentencesOf(item: ConfirmedDiscrepancy, variant: DiscrepancyVariant, t: Translate): Sentences {
+export function sentencesOf(item: ConfirmedDiscrepancy, variant: DiscrepancyVariant, t: Translate): Sentences {
   const kind = t(`discrepancies.kind.${item.kind}`);
   if (variant === "beingBooked") return { headline: t("discrepancies.beingBooked"), kind };
   if (item.reason === "NOT_BOOKED") return { headline: t("discrepancies.reason.NOT_BOOKED"), kind };

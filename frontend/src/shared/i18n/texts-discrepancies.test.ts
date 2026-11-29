@@ -161,6 +161,30 @@ const TEXTS: ReadonlyArray<readonly [string, string, string]> = [
     "a la espera de la próxima comparación",
   ],
   ["discrepancies.now.agrees", "the venue agrees again", "el exchange vuelve a coincidir"],
+  // RD.10 (ex18, approved L72): the two tables of the open items, their short kinds, tips and counts.
+  ["discrepancies.table.confirmed", "Confirmed (UTC)", "Confirmada (UTC)"],
+  ["discrepancies.table.what", "What happened", "Qué pasa"],
+  ["discrepancies.short.NO_MATCHING_ALLOCATION", "Position with no strategy", "Posición sin estrategia"],
+  ["discrepancies.short.ATTRIBUTABLE_FULL_CLOSE", "Close not booked", "Cierre sin registrar"],
+  ["discrepancies.short.ATTRIBUTABLE_SINGLE_ALLOCATION", "Reduce of one strategy", "Reducción de una estrategia"],
+  ["discrepancies.short.AMBIGUOUS_PARTIAL_REDUCE", "Shared reduce", "Reducción compartida"],
+  [
+    "discrepancies.tip.byHand",
+    "What you can do: close it on the exchange by hand. The next comparison resolves it.",
+    "Qué puede hacer: ciérrela a mano en el exchange. La próxima comparación la resuelve.",
+  ],
+  [
+    "discrepancies.tip.manual",
+    "What you can do: ask for a manual reconciliation. Nothing in this panel can book it.",
+    "Qué puede hacer: pida una conciliación manual. Nada en este panel puede registrarla.",
+  ],
+  ["discrepancies.tip.lastCompared", "Last compared: {{time}}", "Última comparación: {{time}}"],
+  ["discrepancies.strategyCount_one", "{{count}} strategy", "{{count}} estrategia"],
+  ["discrepancies.strategyCount_other", "{{count}} strategies", "{{count}} estrategias"],
+  ["discrepancies.count.discrepancies_one", "{{count}} discrepancy", "{{count}} discrepancia"],
+  ["discrepancies.count.discrepancies_other", "{{count}} discrepancies", "{{count}} discrepancias"],
+  ["discrepancies.count.bookings_one", "{{count}} booking", "{{count}} registro"],
+  ["discrepancies.count.bookings_other", "{{count}} bookings", "{{count}} registros"],
   // The venue mark of an open position (examples 14 to 16): the words of its state, copied from the prototype.
   [
     "positions.venue.line.beingBooked",

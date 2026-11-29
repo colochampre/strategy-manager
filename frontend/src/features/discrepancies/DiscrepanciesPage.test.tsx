@@ -2,8 +2,19 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DiscrepanciesPage } from "@/features/discrepancies/DiscrepanciesPage";
+import i18n from "@/shared/i18n";
 import { useExchangeStore } from "@/shared/scope/exchange-store";
-import { booking, confirmedBody, discrepancy, lock, renderAt, resetExchangeScope, stubApi, unlock } from "@/test/harness";
+import {
+  booking,
+  confirmedBody,
+  discrepancy,
+  lock,
+  renderAt,
+  resetExchangeScope,
+  setViewport,
+  stubApi,
+  unlock,
+} from "@/test/harness";
 import type { ConfirmedStub } from "@/test/harness";
 
 /**
@@ -31,9 +42,10 @@ function sectionNames(): string[] {
 beforeEach(() => {
   unlock();
 });
-afterEach(() => {
+afterEach(async () => {
   vi.unstubAllGlobals();
   lock();
+  await i18n.changeLanguage("en");
 });
 
 describe("the read states", () => {
@@ -193,7 +205,7 @@ describe("the read states", () => {
     }
   });
 
-  it("frames Booked automatically only, and leaves Needs you and Being booked unframed (owner decision 67 Q4)", async () => {
+  it("draws each of the three sections as a card holding a table named by its title, with its note under the title (RD.10)", async () => {
     mountPage({
       kind: "ok",
       body: confirmedBody({
@@ -203,13 +215,51 @@ describe("the read states", () => {
       }),
     });
 
-    const framed = (name: string) =>
-      screen.getByRole("heading", { level: 2, name }).closest('[data-testid="report-section"]');
     await screen.findByRole("heading", { level: 2, name: "Booked automatically" });
-    expect(framed("Booked automatically")).not.toBeNull();
-    expect(framed("Needs you")).toBeNull();
-    expect(framed("Being booked")).toBeNull();
-    expect(screen.getAllByTestId("report-section")).toHaveLength(1);
+    for (const name of ["Needs you", "Being booked", "Booked automatically"]) {
+      const section = screen.getByRole("heading", { level: 2, name }).closest("section") as HTMLElement;
+      expect(section).toHaveClass("border", "border-rule", "bg-panel");
+      expect(within(section).getByRole("table", { name })).toBeInTheDocument();
+    }
+    const note = screen.getByText("Nothing here needs you. If it cannot be booked, it moves to Needs you.");
+    const being = screen.getByRole("heading", { level: 2, name: "Being booked" });
+    const table = screen.getByRole("table", { name: "Being booked" });
+    expect(being.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(note.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByTestId("report-section")).not.toBeInTheDocument();
+  });
+
+  it("counts each section in a chip beside its title, in the singular and the plural", async () => {
+    mountPage({
+      kind: "ok",
+      body: confirmedBody({
+        needs_owner: [discrepancy(), discrepancy()],
+        being_booked: [discrepancy({ reason: null })],
+        booked: [booking(), booking(), booking()],
+      }),
+    });
+
+    await screen.findByRole("heading", { level: 2, name: "Booked automatically" });
+    const chipOf = (name: string) => {
+      const heading = screen.getByRole("heading", { level: 2, name });
+      return heading.nextElementSibling?.textContent;
+    };
+    expect(chipOf("Needs you")).toBe("2 discrepancies");
+    expect(chipOf("Being booked")).toBe("1 discrepancy");
+    expect(chipOf("Booked automatically")).toBe("3 bookings");
+  });
+
+  it("counts in Spanish, and draws no chip on a section that says it is empty", async () => {
+    await i18n.changeLanguage("es");
+    mountPage({
+      kind: "ok",
+      body: confirmedBody({ needs_owner: [discrepancy()], booked: [] }),
+    });
+
+    const needs = await screen.findByRole("heading", { level: 2, name: "Requiere su atención" });
+    expect(needs.nextElementSibling?.textContent).toBe("1 discrepancia");
+    const booked = screen.getByRole("heading", { level: 2, name: "Registradas automáticamente" });
+    expect(booked.nextElementSibling).toBeNull();
   });
 
   it("makes one request to the route (the badge and the page share it)", async () => {
@@ -242,19 +292,14 @@ describe("the lists, grouped by exchange whatever tab was selected (owner decisi
     allocations: [],
   });
 
-  function groupsOf(sectionName: string): Array<{ exchange: string; pairs: string[] }> {
+  /** The row groups of a section's table and the ids of the rows under each. */
+  function groupsOf(sectionName: string): Array<{ exchange: string; ids: string[]; pairs: string[] }> {
     const section = screen.getByRole("heading", { level: 2, name: sectionName }).closest("section") as HTMLElement;
-    return within(section)
-      .getAllByRole("heading", { level: 3 })
-      .map((heading) => {
-        const group = heading.closest("section") as HTMLElement;
-        return {
-          exchange: heading.textContent ?? "",
-          pairs: within(group)
-            .queryAllByRole("heading", { level: 4 })
-            .map((pair) => pair.textContent ?? ""),
-        };
-      });
+    return [...within(section).getByRole("table").querySelectorAll("tbody")].map((body) => ({
+      exchange: (body.querySelector("th[scope='rowgroup']")?.textContent ?? "").trim(),
+      ids: [...body.querySelectorAll("tr[id]")].map((row) => row.id),
+      pairs: [...body.querySelectorAll("tr[id]")].map((row) => row.querySelectorAll("td")[1]?.textContent ?? ""),
+    }));
   }
 
   it("draws the items of bybit and binance under their exchange with the bybit tab selected, and no tabs", async () => {
@@ -262,22 +307,22 @@ describe("the lists, grouped by exchange whatever tab was selected (owner decisi
     mountPage({ kind: "ok", body: confirmedBody({ needs_owner: [BYBIT_ONE, BINANCE, BYBIT_TWO] }) });
 
     await screen.findByRole("heading", { level: 2, name: "Needs you" });
-    expect(groupsOf("Needs you")).toEqual([
-      { exchange: "bybit", pairs: ["SOLUSDT", "STXUSDT"] },
-      { exchange: "binance", pairs: ["LINKUSDT"] },
+    expect(groupsOf("Needs you").map(({ exchange, pairs }) => ({ exchange, pairs }))).toEqual([
+      { exchange: "BYBIT", pairs: ["SOLUSDT", "STXUSDT"] },
+      { exchange: "BINANCE", pairs: ["LINKUSDT"] },
     ]);
-    expect(screen.getAllByRole("article")).toHaveLength(3);
+    expect(screen.queryByRole("article")).not.toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Exchanges" })).not.toBeInTheDocument();
   });
 
-  it("gives every item the id the hash names", async () => {
+  it("gives every row the id the hash names", async () => {
     mountPage({ kind: "ok", body: confirmedBody({ needs_owner: [BYBIT_ONE, BINANCE] }) });
 
     await screen.findByRole("heading", { level: 2, name: "Needs you" });
-    expect(screen.getAllByRole("article").map((article) => article.id)).toEqual(["discrepancy-41", "discrepancy-44"]);
+    expect(groupsOf("Needs you").flatMap((group) => group.ids)).toEqual(["discrepancy-41", "discrepancy-44"]);
   });
 
-  it("draws the items being booked neutral, grouped the same way, and the needs-you ones red", async () => {
+  it("draws the rows being booked with a grey dot, grouped the same way, and the needs-you ones with the loss triangle", async () => {
     mountPage({
       kind: "ok",
       body: confirmedBody({
@@ -287,12 +332,27 @@ describe("the lists, grouped by exchange whatever tab was selected (owner decisi
     });
 
     await screen.findByRole("heading", { level: 2, name: "Being booked" });
-    expect(groupsOf("Being booked")).toEqual([{ exchange: "bybit", pairs: ["SOLUSDT"] }]);
-    const [needs, being] = screen.getAllByRole("article") as [HTMLElement, HTMLElement];
-    expect(needs).toHaveClass("border-loss");
-    expect(being).not.toHaveClass("border-loss");
-    expect(within(being).getByText("Being booked automatically.")).toBeInTheDocument();
-    expect(within(being).queryByText("What you can do")).not.toBeInTheDocument();
+    expect(groupsOf("Being booked")).toEqual([{ exchange: "BYBIT", ids: ["discrepancy-47"], pairs: ["SOLUSDT"] }]);
+    const being = document.getElementById("discrepancy-47") as HTMLElement;
+    const needs = document.getElementById("discrepancy-44") as HTMLElement;
+    expect(within(being).getByRole("img", { name: "Being booked automatically." })).toBeInTheDocument();
+    expect(within(being).queryByRole("img", { name: /What you can do/ })).not.toBeInTheDocument();
+    expect(within(needs).getByRole("img", { name: /What you can do/ })).toBeInTheDocument();
+    expect(within(needs).queryByRole("img", { name: "Being booked automatically." })).not.toBeInTheDocument();
+  });
+
+  it("draws one card per item, under their exchange, where the table does not fit, and no table", async () => {
+    setViewport("narrow");
+    mountPage({ kind: "ok", body: confirmedBody({ needs_owner: [BYBIT_ONE, BYBIT_TWO, BINANCE] }) });
+
+    await screen.findByRole("heading", { level: 2, name: "Needs you" });
+    expect(screen.getAllByRole("article").map((article) => article.id)).toEqual([
+      "discrepancy-41",
+      "discrepancy-38",
+      "discrepancy-44",
+    ]);
+    expect(screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual(["bybit", "binance"]);
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
   describe("reaching an item by its hash", () => {
@@ -338,10 +398,10 @@ describe("the lists, grouped by exchange whatever tab was selected (owner decisi
     expect(sectionNames()).toEqual(["Needs you", "Booked automatically"]);
   });
 
-  it("draws one article per item in the Needs-you list, as many as the badge counts", async () => {
+  it("draws one row per item in the Needs-you list, as many as the badge counts", async () => {
     mountPage({ kind: "ok", body: confirmedBody({ needs_owner: [BYBIT_ONE, BYBIT_TWO, BINANCE] }) });
 
     await screen.findByRole("heading", { level: 2, name: "Needs you" });
-    expect(screen.getAllByRole("article")).toHaveLength(3);
+    expect(groupsOf("Needs you").flatMap((group) => group.ids)).toHaveLength(3);
   });
 });

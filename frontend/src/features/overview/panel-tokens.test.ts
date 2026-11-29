@@ -104,10 +104,12 @@ const LOSS_UTILITY = /\b(?:bg|text|border|ring|outline|fill|stroke|divide)-loss\
 /**
  * Owner decision 66 Q7 (decision 65's rule): in the discrepancies unit red appears on a "Needs you" item, on the
  * navigation badge and on the venue mark, each always with its words. `ReadLine.tsx` is the page's read state,
- * which turns red only to say a read failed. A booking, a result, is never red.
+ * which turns red only to say a read failed. A booking, a result, is never red. `DiscrepancyTable.tsx` draws the same
+ * Needs-you item as a table row, its red the triangle beside its words (RD.10, ex18).
  */
 const RED_IN_THE_UNIT = [
   "features/discrepancies/DiscrepancyItem.tsx",
+  "features/discrepancies/DiscrepancyTable.tsx",
   "features/discrepancies/ReadLine.tsx",
   "features/positions/MarkLine.tsx",
   "shared/layout/NavBadge.tsx",

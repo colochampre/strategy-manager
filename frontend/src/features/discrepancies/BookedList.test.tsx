@@ -152,6 +152,16 @@ describe("on a wide screen the bookings are a table", () => {
     ]);
   });
 
+  it("writes the date and the time of a row on one line, in the strategy lists' 12.5 px", () => {
+    setViewport("wide");
+    mount([SOL]);
+
+    const cell = screen.getByText("10/16/2026 21:33");
+    expect(cell.tagName).toBe("TD");
+    expect(cell.querySelector("span")).toBeNull();
+    expect(cell).toHaveClass("whitespace-nowrap", "text-[12.5px]");
+  });
+
   it("links the strategy's name to its page, and reads a null name as unknown", () => {
     setViewport("wide");
     mount([SOL, booking({ strategy_id: "s-9", strategy_name: null })]);

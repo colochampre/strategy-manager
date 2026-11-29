@@ -4,10 +4,10 @@ import { useTranslation } from "react-i18next";
 import { StrategyLink } from "@/features/discrepancies/StrategyLink";
 import { baseCurrencyOf, quantityText } from "@/features/discrepancies/figures";
 import { groupByExchange } from "@/features/discrepancies/groupByExchange";
+import { CELL, FIGURE, FittedView, GroupRow, HEAD, TableBox } from "@/features/discrepancies/tableStyle";
 import type { BookedItem } from "@/shared/api/discrepancies";
 import { cn } from "@/shared/lib/cn";
 import { clockText, compactDateText } from "@/shared/lib/figure-text";
-import { useIsWide } from "@/shared/layout/useIsWide";
 
 interface BookedListProps {
   items: readonly BookedItem[];
@@ -15,10 +15,7 @@ interface BookedListProps {
   labelledBy: string;
 }
 
-/** Tailwind's `md`: the width at which the cards become a table, as for the open positions. */
-const MD_QUERY = "(min-width: 768px)";
-const CELL = "border-b border-rule-soft py-2.5 pr-3 align-top";
-const HEADER = "border-b border-rule py-2 pr-3 align-bottom font-medium";
+const COLUMNS = 8;
 const LABEL = "text-[10px] uppercase tracking-[0.09em] text-ink-3";
 
 type Translate = ReturnType<typeof useTranslation>["t"];
@@ -28,6 +25,7 @@ interface Written {
   date: string;
   time: string | null;
   quantity: string;
+  unit: string | null;
   by: string;
   now: string;
 }
@@ -39,6 +37,7 @@ function writtenOf(item: BookedItem, locale: string, t: Translate): Written {
     date: compactDateText(item.decided_at, locale),
     time: clockText(item.decided_at),
     quantity: unit === null ? quantity : `${quantity} ${unit}`,
+    unit,
     by: t(item.decided_by === "owner" ? "discrepancies.by.owner" : "discrepancies.by.automatic"),
     now: t(item.discrepancy_open ? "discrepancies.now.waiting" : "discrepancies.now.agrees"),
   };
@@ -52,21 +51,29 @@ interface RowProps {
 function BookingRow({ item, locale }: RowProps) {
   const { t } = useTranslation();
   const written = writtenOf(item, locale, t);
+  const quantity = quantityText(item.quantity, locale);
   return (
     <tr>
-      <td className={cn(CELL, "text-left")}>
-        <span className="block">{written.date}</span>{" "}
-        {written.time !== null && <span className="block text-ink-3">{written.time}</span>}
+      <td className={cn(CELL, "font-mono tabular-nums text-ink-2")}>
+        {written.time === null ? written.date : `${written.date} ${written.time}`}
       </td>
-      <td className={cn(CELL, "text-left text-ink")}>{item.symbol}</td>
-      <td className={cn(CELL, "text-left")}>{item.side}</td>
-      <td className={cn(CELL, "text-right")}>{written.quantity}</td>
-      <td className={cn(CELL, "text-left font-sans")}>
+      <td className={cn(CELL, "text-ink")}>{item.symbol}</td>
+      <td className={cn(CELL, "text-ink-2")}>{item.side}</td>
+      <td className={cn(CELL, FIGURE, "text-ink-2")}>
+        {quantity}
+        {written.unit !== null && (
+          <>
+            {" "}
+            <span className="text-ink-3">{written.unit}</span>
+          </>
+        )}
+      </td>
+      <td className={cn(CELL, "text-ink")}>
         <StrategyLink id={item.strategy_id} name={item.strategy_name} />
       </td>
-      <td className={cn(CELL, "text-right")}>{item.fill_count}</td>
-      <td className={cn(CELL, "text-left font-sans")}>{written.by}</td>
-      <td className={cn(CELL, "text-left font-sans", item.discrepancy_open && "text-ink-3")}>{written.now}</td>
+      <td className={cn(CELL, FIGURE, "text-ink-2")}>{item.fill_count}</td>
+      <td className={cn(CELL, "text-ink-2")}>{written.by}</td>
+      <td className={cn(CELL, item.discrepancy_open ? "text-ink-3" : "text-ink-2")}>{written.now}</td>
     </tr>
   );
 }
@@ -75,56 +82,48 @@ function BookingRow({ item, locale }: RowProps) {
 function BookedTable({ items, labelledBy }: BookedListProps) {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage ?? "en";
+  const heads: Array<[string, boolean]> = [
+    [t("discrepancies.table.booked"), false],
+    [t("discrepancies.table.pair"), false],
+    [t("discrepancies.table.side"), false],
+    [t("discrepancies.table.quantity"), true],
+    [t("discrepancies.table.strategy"), false],
+    [t("discrepancies.table.fills"), true],
+    [t("discrepancies.table.by"), false],
+    [t("discrepancies.table.now"), false],
+  ];
 
   return (
-    <div className="overflow-x-auto">
-      <table aria-labelledby={labelledBy} className="w-full border-collapse font-mono text-[13px] tabular-nums text-ink-2">
+    <TableBox>
+      <table aria-labelledby={labelledBy} className="w-full border-collapse font-sans">
         <thead>
-          <tr className="text-[10px] uppercase tracking-[0.09em] text-ink-3">
-            <th scope="col" className={cn(HEADER, "text-left")}>
-              {t("discrepancies.table.booked")}
-            </th>
-            <th scope="col" className={cn(HEADER, "text-left")}>
-              {t("discrepancies.table.pair")}
-            </th>
-            <th scope="col" className={cn(HEADER, "text-left")}>
-              {t("discrepancies.table.side")}
-            </th>
-            <th scope="col" className={cn(HEADER, "text-right")}>
-              {t("discrepancies.table.quantity")}
-            </th>
-            <th scope="col" className={cn(HEADER, "text-left")}>
-              {t("discrepancies.table.strategy")}
-            </th>
-            <th scope="col" className={cn(HEADER, "text-right")}>
-              {t("discrepancies.table.fills")}
-            </th>
-            <th scope="col" className={cn(HEADER, "text-left")}>
-              {t("discrepancies.table.by")}
-            </th>
-            <th scope="col" className={cn(HEADER, "pr-0 text-left")}>
-              {t("discrepancies.table.now")}
-            </th>
+          <tr>
+            {heads.map(([label, end], index) => (
+              <th
+                key={label}
+                scope="col"
+                className={cn(
+                  HEAD,
+                  end ? "text-right" : "text-left",
+                  index === 0 && "rounded-tl-[7px]",
+                  index === COLUMNS - 1 && "rounded-tr-[7px]",
+                )}
+              >
+                {label}
+              </th>
+            ))}
           </tr>
         </thead>
-        {groupByExchange(items).map((group) => (
-          <tbody key={group.exchange}>
-            <tr>
-              <th
-                colSpan={8}
-                scope="rowgroup"
-                className="pb-1 pt-4 text-left font-mono text-[11px] font-medium uppercase tracking-[0.09em] text-ink-3"
-              >
-                {group.exchange.toUpperCase()}
-              </th>
-            </tr>
+        {groupByExchange(items).map((group, index) => (
+          <tbody key={group.exchange} className="text-left [&>tr:last-child>td]:border-b-0">
+            <GroupRow exchange={group.exchange} columns={COLUMNS} separated={index > 0} />
             {group.items.map((item) => (
               <BookingRow key={item.proposal_id} item={item} locale={locale} />
             ))}
           </tbody>
         ))}
       </table>
-    </div>
+    </TableBox>
   );
 }
 
@@ -180,26 +179,24 @@ function BookingCard({ item, locale }: RowProps) {
 }
 
 /**
- * The bookings of the last 30 days (owner decision 66, Q5): a table with one row group per exchange from `md`
- * upward and one card per booking below it. It renders ONE of the two, never both hidden by CSS, so the links
- * and the accessible names exist once. A booking is a result, never red.
+ * The bookings of the last 30 days (owner decision 66, Q5): a table with one row group per exchange where it
+ * fits and one card per booking where it does not. It renders ONE of the two, never both hidden by CSS, so the
+ * links and the accessible names exist once. A booking is a result, never red.
  */
 export function BookedList({ items, labelledBy }: BookedListProps) {
   const { i18n } = useTranslation();
-  const table = useIsWide(MD_QUERY);
   const locale = i18n.resolvedLanguage ?? "en";
-  if (table) return <BookedTable items={items} labelledBy={labelledBy} />;
-
   return (
-    <>
-      {groupByExchange(items).map((group) => (
+    <FittedView
+      table={<BookedTable items={items} labelledBy={labelledBy} />}
+      cards={groupByExchange(items).map((group) => (
         <ExchangeCards key={group.exchange} exchange={group.exchange}>
           {group.items.map((item) => (
             <BookingCard key={item.proposal_id} item={item} locale={locale} />
           ))}
         </ExchangeCards>
       ))}
-    </>
+    />
   );
 }
 
