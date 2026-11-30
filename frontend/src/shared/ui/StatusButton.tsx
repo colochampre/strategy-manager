@@ -32,6 +32,8 @@ interface StatusButtonProps {
   busy?: boolean;
   /** The look of an icon-only button. */
   look?: IconButtonTone;
+  /** Where an icon-only button's tip opens (see `IconButton`). */
+  tip?: "above" | "above-end";
 }
 
 /**
@@ -53,6 +55,7 @@ export function StatusButton({
   iconOnly = false,
   busy = false,
   look = "neutral",
+  tip = "above",
 }: StatusButtonProps) {
   if (iconOnly && Icon !== undefined) {
     const done = !busy && shown !== texts[0];
@@ -66,6 +69,7 @@ export function StatusButton({
           submit={submit}
           disabled={disabled}
           tone={look}
+          tip={tip}
         />
         <InlineStatus message={message} tone={tone} />
       </>

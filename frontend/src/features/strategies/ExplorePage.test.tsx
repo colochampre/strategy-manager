@@ -94,6 +94,9 @@ describe("Explore as a table (S15)", () => {
     const row = await screen.findByTestId("public-strategy-row");
     expect(within(row).getAllByRole("link")).toHaveLength(1);
     expect(within(row).getByRole("link", { name: "Alpha" })).toHaveAttribute("href", `/strategies/explore/${ID}`);
+    // Only My strategies caps the name and drops AuM (L20): here the name is whole and AuM stays.
+    expect(within(row).getByRole("link", { name: "Alpha" })).not.toHaveClass("truncate");
+    expect(within(row).getByTestId("public-capital")).toBeInTheDocument();
     expect(within(row).getByTestId("public-origin").textContent).toBe("Ana");
     const exchange = within(row).getByTestId("public-exchange");
     expect(exchange.textContent).toBe("Bybit");

@@ -26,6 +26,9 @@ interface IconButtonProps {
    * instead of a floating tip, which a table that scrolls sideways would clip.
    */
   size?: "md" | "sm";
+  /** Where the `md` tip opens: from the button's left edge, or leftwards from its right edge for a button at the
+   * right edge of its box, so the tip stays inside it. */
+  tip?: "above" | "above-end";
   ref?: Ref<HTMLButtonElement>;
 }
 
@@ -52,6 +55,7 @@ export function IconButton({
   name,
   describedBy,
   size = "md",
+  tip = "above",
   ref,
 }: IconButtonProps) {
   const small = size === "sm";
@@ -75,7 +79,7 @@ export function IconButton({
   );
   if (small) return button;
   return (
-    <Tooltip text={label} describes={false} tabbable={false}>
+    <Tooltip text={label} describes={false} tabbable={false} placement={tip}>
       {button}
     </Tooltip>
   );

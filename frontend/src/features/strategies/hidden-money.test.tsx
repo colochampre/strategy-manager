@@ -206,15 +206,16 @@ describe("the strategy lists' tables while the balances are hidden (S1, S15)", (
   }
 
   it.each([
-    ["My strategies", "/strategies/authored", "strategy"],
-    ["My subscriptions", "/strategies", "subscription"],
-  ])("masks the PnL in money and the capital on %s, and keeps the percentages, the win rate and the counts", async (_list, path, prefix) => {
+    // My strategies draws no AuM (L20): its only money figure is the PnL.
+    ["My strategies", "/strategies/authored", "strategy", ["pnl"]],
+    ["My subscriptions", "/strategies", "subscription", ["pnl", "capital"]],
+  ])("masks the PnL in money and the capital on %s, and keeps the percentages, the win rate and the counts", async (_list, path, prefix, money) => {
     serveLists();
     renderAt(<AppRoutes />, path);
 
     const row = await screen.findByTestId(`${prefix}-row`);
     await waitFor(() => expect(within(row).getByTestId(`${prefix}-return`)).toHaveTextContent("+10.9%"));
-    for (const key of ["pnl", "capital"]) {
+    for (const key of money) {
       const cell = within(row).getByTestId(`${prefix}-${key}`);
       expect(cell.textContent, key).toBe("******");
       expect(within(cell).getByRole("img", { name: "Hidden" })).toBeInTheDocument();
