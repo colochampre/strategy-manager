@@ -25,7 +25,7 @@ The owner's words are quoted as written.
 
 - [x] MT.0 (S1) The guide's prototype: ex17 in `openspec/changes/panel-redesign/visual/project/Redesign.html`, beside the panel's other screens. Route: inline, by the parent. Rendered with headless Edge before the owner sees it.
   - Drafted 2026-11-28: a Guide entry in the sidebar; a Reminders card (the TradingView alert expiry dates an author enters, with a notice 7 days before and on the day); the recommendations by topic, foldable, each naming the exchanges it applies to. Rendered with headless Edge at 1400 and 1600 px. Approved with the Reminders (L4).
-- [ ] MT.1 (S1) The guide in the panel, as the approved ex17. Waits on MT.0's approval.
+- [x] MT.1 (S1) The guide in the panel, as the approved ex17. Waits on MT.0's approval.
   - Mapped 2026-11-30 by a read-only Sonnet explorer:
     - nav items are in `frontend/src/shared/layout/navItems.ts` (lucide icons, a closed `labelKey` union), and routes in `frontend/src/app/router.tsx`;
     - there is no author role: an author is a user with rows in `strategies.author_id`, and `GET /api/strategies` lists only the caller's own;
@@ -59,6 +59,21 @@ The owner's words are quoted as written.
       - The panel ends with a "Vencimiento de la alerta" section: a title the size of the panel's own; the date; ✓ save and × clear icon buttons; and the state line.
     - **The Guide (ex17):** it loses the Reminders card and keeps only recommendations. "Sus estrategias" still shows to authors only. "Las alertas de TradingView vencen" says where to set the date.
     - **The notices:** they link to the strategy page, and their sentences say to update the date there, not in the Guide.
+  - *Delivered 2026-11-30 as PR #171* (merge `710a9dc2fe2b`), five commits: the approved contract (`d53e0574`), its L18 revision (`b1ccc66a`), the backend (`266d9fcf`), the panel (`a4667aef`), and the Guide's subtitle (L19, `f3b4ba27`).
+    - **Gate.** Backend: `ruff`, `mypy src` (439 files) and the full `pytest`, all exit 0. Frontend: `npm run lint` 0; the last full `vitest` run had 4534 tests, 4534 passed; the subtitle commit was then checked on its own areas: 376 passed.
+    - **Independent verification** of the migration commit, run by a Sonnet verifier: 0051's shape, its round trip on a throwaway database, the PATCH contract, author-only visibility, the notices and the privacy bump. No blockers.
+    - **Found while building.** `StrategyTable` keyed its cells by their place in the row. A row whose figures failed folds them into one spanning cell, so every cell after it remounted, closing an open expiry panel and dropping what had been typed. Cells are now keyed by the column they start in, and a test pins it; before the fix that test failed about one run in four.
+    - **Rehearsal, run by the owner**, by `rehearse_0051.sh`, on a copy restored from a fresh backup (`pre-0051-rehearsal-20261130T181123Z.dump`, 4.1M). Production was at `0050`, with 7 strategies (4 not archived).
+      - The upgrade added `date`, nullable, with no default, and gave no strategy a date.
+      - A date was stored and read back.
+      - Downgrade to `0050` removed the column, and a second upgrade restored it.
+      - Existing rows were the same after every step. `REHEARSAL OK`.
+    - **Deploy, run by the owner**, by `deploy_710a9dc2fe2b.sh`, at 18:12 UTC (132 minutes into the 4h candle).
+      - Backup `pre-0051-20261130T181201Z.dump` (4.1M).
+      - Production at `0051`: `tv_alert_expires_on` is `date`, nullable, and 0 strategies have a date.
+      - Both services restarted: `strategy-api` and `strategy-worker` are `active`. `/api/notifications` answers `401` without identity, and the logs show 0 ERROR, CRITICAL or Traceback lines since the restart.
+      - The panel bundle (pps.6) was built from a clean worktree of `origin/main`: 29 entries, SHA-256 `babbe3d187b5e16047076fab57a40b630954f4f9038390ec64706e80811b8df7`, checked on the VPS. `build.txt` reads `710a9dc2fe2b`, and the page answers 200 `text/html`.
+      - The privacy version is now `2026-11-30-draft-8`, so every user accepts the policy again.
 - [x] MT.2 (S2, S3) The alert routing. Contract first, from a mapping of `reconciliation/` and `notifications/`.
   - Mapped 2026-11-28 by a read-only Sonnet explorer. What it found:
     - `attention.py:sort_confirmed` has two callers: `AnnounceNeedsOwner` (the Telegram ERROR and the daily reminder) and `ReadConfirmed` (`GET /reconciliation/confirmed`, which feeds the nav badge, the Discrepancies page and the admin's Notifications feed).
