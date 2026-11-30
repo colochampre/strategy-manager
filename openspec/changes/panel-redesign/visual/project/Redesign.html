@@ -1854,7 +1854,7 @@ tr:last-child td{border-bottom:0}
 
 <!-- ============ ex17 ============ -->
 <section class="screen" id="ex17">
-<p class="cap">ex17 — PROPUESTA (manual-trading MT.0, L2, L3): la Guía, una sección de recomendaciones y recordatorios, no un aviso suelto. Entrada propia en la barra lateral, después de Vincular exchange, con un libro. Arriba, Recordatorios: lo que vence y es de este usuario. Hoy, el vencimiento de las alertas de TradingView de las estrategias propias. TradingView no avisa antes de que una alerta venza, y la app no puede leer esa fecha, así que el autor la carga a mano (Cargar fecha). La app le avisa en Notificaciones 7 días antes y el mismo día, como un Aviso. La tarjeta aparece solo para quien publica estrategias. Debajo, las recomendaciones por tema, cada una plegable, con el exchange al que aplica a la derecha (Binance, Bybit, o Todos). La primera abierta: la subcuenta, Recomendada, nunca obligatoria. Cada recomendación de un exchange lo nombra (L2). Atajos que llevan aquí, sin repetir el texto: una línea en Vincular exchange ("Recomendado: una subcuenta para la app. Por qué, en la Guía") y el aviso de vencimiento en Notificaciones. Ninguna recomendación se descarta ni se marca como leída: es una guía, no una bandeja.</p>
+<p class="cap">ex17 — PROPUESTA (manual-trading MT.0, L2, L3): la Guía, una sección de recomendaciones y recordatorios, no un aviso suelto. Entrada propia en la barra lateral, después de Vincular exchange, con un libro. Arriba, Recordatorios: lo que vence y es de este usuario. Hoy, el vencimiento de las alertas de TradingView de las estrategias propias. TradingView no avisa antes de que una alerta venza, y la app no puede leer esa fecha, así que el autor la carga a mano (Cargar fecha). La app le avisa en Notificaciones 7 días antes y el mismo día, como un Aviso. La tarjeta aparece solo para quien publica estrategias. Debajo, las recomendaciones por tema, cada una plegable, con el exchange al que aplica a la derecha (Binance, Bybit, o Todos). La primera abierta: la subcuenta, Recomendada, nunca obligatoria. Cada recomendación de un exchange lo nombra (L2). Atajos que llevan aquí, sin repetir el texto: una línea en Vincular exchange ("Recomendado: una subcuenta para la app. Por qué, en la Guía") y el aviso de vencimiento en Notificaciones. Ninguna recomendación se descarta ni se marca como leída: es una guía, no una bandeja. Agregado por L10 (manual-trading MT.4 y MT.6): "Dos estrategias en el mismo par no operan a la vez", abierta aquí para la revisión; explica los dos rechazos, en sentido opuesto y en el mismo sentido, y por qué.</p>
 <div class="frame">
   <aside class="side">
     <div class="side-top">
@@ -1916,6 +1916,17 @@ tr:last-child td{border-bottom:0}
         </div>
         <div class="gi">
           <div class="gi-h"><i class="ic i-tri"></i><b>Sin subcuenta: no opere a mano los pares de sus estrategias abiertas</b><span class="vts"><span class="vt binance">Binance</span><span class="vt bybit">Bybit</span></span><i class="ic i-down chev"></i></div>
+        </div>
+        <div class="gi open">
+          <div class="gi-h"><i class="ic i-trend"></i><b>Dos estrategias en el mismo par no operan a la vez</b><span class="vts"><span class="vt binance">Binance</span><span class="vt bybit">Bybit</span></span><i class="ic i-up chev"></i></div>
+          <div class="gi-b">
+            <p>Puede suscribirse a varias estrategias que operen el mismo par. Pero el exchange junta en una sola posición todo lo de un par, así que mientras una de ellas tenga una posición abierta, la app rechaza que otra abra en ese par:</p>
+            <ul>
+              <li><b>en el sentido opuesto</b>, porque el exchange compensaría las dos posiciones en lugar de abrir una nueva;</li>
+              <li><b>en el mismo sentido</b>, porque el stop de cada estrategia cubre la posición entera: al dispararse el de una, cerraría también la parte de la otra.</li>
+            </ul>
+            <p>Recibirá un aviso en Notificaciones y no se reserva capital. La estrategia rechazada no abre más tarde: espera su próxima señal. Si dos de sus estrategias suelen estar abiertas a la vez en el mismo par, una le quitará operaciones a la otra; téngalo en cuenta al elegirlas.</p>
+          </div>
         </div>
         <div class="gi">
           <div class="gi-h"><i class="ic i-sliders"></i><b>Mantenga la cuenta en modo unidireccional</b><span class="vts"><span class="vt binance">Binance</span><span class="vt bybit">Bybit</span></span><i class="ic i-down chev"></i></div>
