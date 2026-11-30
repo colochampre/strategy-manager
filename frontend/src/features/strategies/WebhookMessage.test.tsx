@@ -606,6 +606,21 @@ describe("the panel's icon buttons (MT.1, ex19, L18)", () => {
     expect(button).toHaveAccessibleName("Copy message");
   });
 
+  it.each([
+    ["Regenerate secret", () => regenerateButton()],
+    ["Copy message", () => copyMessage()],
+  ])("opens the %s tip leftwards from the button's right edge: the button sits at the panel's edge", async (name, button) => {
+    setup();
+    await settle();
+
+    // Opened rightwards, the tip spilled past main and gave the page a sideways scroll (seen in production).
+    fireEvent.mouseEnter(button().parentElement as HTMLElement);
+    const tip = screen.getByRole("tooltip");
+    expect(tip).toHaveTextContent(name);
+    expect(tip).toHaveClass("bottom-full", "right-0");
+    expect(tip).not.toHaveClass("left-0");
+  });
+
   it("gives the URL and the message the same width: a field that grows beside a button of the same size", async () => {
     setup();
     await settle();

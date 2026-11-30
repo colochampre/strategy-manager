@@ -13,9 +13,10 @@ interface TooltipProps {
   tabbable?: boolean;
   /** How the wrapper lays out in its row; it is an inline flex box unless told otherwise (for example `flex w-full`). */
   className?: string;
-  /** Where the tip opens: above its trigger, or below it (lined up with its right edge, or with its left edge for
+  /** Where the tip opens: above its trigger (from its left edge, or leftwards from its right edge for `above-end`,
+   * for a trigger at the right edge of its box), or below it (lined up with its right edge, or with its left edge for
    * `below-start`), for a trigger at the top of the page or of a table that scrolls sideways. */
-  placement?: "above" | "below" | "below-start";
+  placement?: "above" | "above-end" | "below" | "below-start";
   /** Shown also while this is true: the pointer is on what the tip is about, outside the trigger (a figure's value). */
   open?: boolean;
 }
@@ -113,6 +114,8 @@ export function Tooltip({
           className={`absolute z-10 cursor-default before:absolute before:inset-x-0 before:h-1 w-max max-w-64 whitespace-normal break-words rounded-md border border-rule bg-panel-2 px-2 py-1 text-left font-sans text-xs font-normal normal-case tracking-normal text-ink motion-safe:animate-tip-in ${
             placement === "above"
               ? "bottom-full left-0 mb-1 before:-bottom-1"
+              : placement === "above-end"
+                ? "bottom-full right-0 mb-1 before:-bottom-1"
               : placement === "below"
                 ? "right-0 top-full mt-1 before:-top-1"
                 : "left-0 top-full mt-1 before:-top-1"

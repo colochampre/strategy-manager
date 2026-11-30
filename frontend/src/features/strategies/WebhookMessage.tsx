@@ -135,6 +135,8 @@ function WebhookMessageView({ strategyId, secretLast4, archived, alertExpiresOn,
               icon={RefreshCw}
               disabled={archived}
               onClick={() => setAsking(true)}
+              // At the panel's right edge: a tip opened rightwards would spill past main.
+              tip="above-end"
             />
           </div>
           {hostNote !== null && <p className="text-xs text-ink-3">{t(`strategies.webhook.${hostNote}`)}</p>}
@@ -157,6 +159,7 @@ function WebhookMessageView({ strategyId, secretLast4, archived, alertExpiresOn,
             label={t("strategies.webhook.copyMessage")}
             result={copyResult(copied, "message", origin)}
             onCopy={() => void copyMessage()}
+            tip="above-end"
           />
         </div>
       </div>

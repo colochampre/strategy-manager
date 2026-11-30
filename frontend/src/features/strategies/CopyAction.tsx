@@ -36,11 +36,14 @@ export function CopyAction({
   result,
   disabled = false,
   onCopy,
+  tip = "above",
 }: {
   label: string;
   result: CopyResult;
   disabled?: boolean;
   onCopy: () => void;
+  /** Where the tip opens: leftwards from the button's right edge (`above-end`) at the right edge of a panel. */
+  tip?: "above" | "above-end";
 }) {
   const { t } = useTranslation();
   const copiedText = t("strategies.webhook.copied");
@@ -54,6 +57,7 @@ export function CopyAction({
       disabled={disabled}
       icon={Copy}
       iconOnly
+      tip={tip}
     />
   );
 }

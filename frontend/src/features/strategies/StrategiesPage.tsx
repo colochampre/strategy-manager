@@ -78,8 +78,9 @@ function StrategyList({ strategies, sort, footer }: StrategyListProps) {
       end: true,
       figure: true,
     },
-    // The TradingView alert's date (MT.1, ex13, L18): the header explains it, as a dotted head does.
-    { label: <HintedHead label={t("strategies.expiry.head")} hint={t("strategies.expiry.headHint")} align="start" /> },
+    // The TradingView alert's date (MT.1, ex13, L18): the header explains it, as a dotted head does. Its note opens
+    // leftwards, as the others do: near the table's right end, one opened rightwards widened what the table scrolls.
+    { label: <HintedHead label={t("strategies.expiry.head")} hint={t("strategies.expiry.headHint")} /> },
     { label: <span className="sr-only">{t("strategies.table.head.actions")}</span>, end: true },
   ];
   const rows: StrategyTableRow[] = ordered.map(({ strategy, card }, index) => {

@@ -150,6 +150,10 @@ describe("the Expiry column of My strategies (MT.1, ex13, L18)", () => {
     expect(screen.getByRole("tooltip")).toHaveTextContent(
       "Expiry of the TradingView alert. We will tell you in Notifications 7 days before and on the same day.",
     );
+    // Near the table's right end, a note opened rightwards widened what the table scrolls (seen in production):
+    // it opens leftwards from the head's right edge, as the other noted heads do.
+    expect(screen.getByRole("tooltip")).toHaveClass("right-0");
+    expect(screen.getByRole("tooltip")).not.toHaveClass("left-0");
   });
 
   it("writes a date more than a week out in ink-2, with its calendar icon", async () => {
