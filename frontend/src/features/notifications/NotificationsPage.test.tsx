@@ -328,6 +328,14 @@ describe("NotificationsPage", () => {
       "NOTICE",
     ],
     [
+      "another strategy on the same side",
+      item({ kind: "NOTICE", event: "OPENING_REFUSED", reason: "SAME_SIDE_POSITION_HELD" }),
+      "Opening refused in Alpha",
+      "Another of your strategies already holds SOLUSDT on Bybit on the same side. The exchange would keep one position and one stop for both, so this opening was refused. No capital was reserved.",
+      "Notice",
+      "NOTICE",
+    ],
+    [
       "a leverage the exchange did not apply",
       item({ kind: "NOTICE", event: "OPENING_REFUSED", reason: "LEVERAGE_NOT_APPLIED" }),
       "Opening refused in Alpha",
@@ -414,6 +422,20 @@ describe("NotificationsPage", () => {
     expect(within(row).getByText("Posición cerrada por fuera del sistema en STXUSDT")).toBeInTheDocument();
     expect(row).toHaveTextContent(
       "Su posición larga en STXUSDT se cerró en el exchange por fuera del sistema. El cierre se registró a un precio estimado de 0.4631, por lo que su resultado puede diferir levemente.",
+    );
+    expect(row).not.toHaveTextContent(/null|undefined/);
+    expect(within(row).queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("tells an opening refused beside another strategy on the same side in Spanish, in usted, with no link (MT.6)", async () => {
+    await i18n.changeLanguage("es");
+    serve([item({ kind: "NOTICE", event: "OPENING_REFUSED", reason: "SAME_SIDE_POSITION_HELD" })]);
+    open();
+
+    const row = (await screen.findAllByTestId("notification"))[0] as HTMLElement;
+    expect(within(row).getByText("Apertura rechazada en Alpha")).toBeInTheDocument();
+    expect(row).toHaveTextContent(
+      "Otra de sus estrategias ya tiene SOLUSDT en Bybit en el mismo sentido. El exchange mantendría una sola posición y un solo stop para ambas, por eso se rechazó esta apertura. No se reservó capital.",
     );
     expect(row).not.toHaveTextContent(/null|undefined/);
     expect(within(row).queryByRole("link")).not.toBeInTheDocument();

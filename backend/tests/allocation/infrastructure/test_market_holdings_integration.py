@@ -331,15 +331,15 @@ class _Allocation:
 
 
 async def _race(
-    factory: async_sessionmaker[AsyncSession], first_size: str
+    factory: async_sessionmaker[AsyncSession], first_size: str, first_symbol: str = "STXUSDT.P"
 ) -> tuple[_Allocation, UUID]:
     """Actor A holds the pool lock and, inside it, writes a LIVE PENDING reservation
-    on ``STXUSDT.P`` (``first_size`` gives its side), as an opening that got the lock
+    on ``first_symbol`` (``first_size`` gives its side), as an opening that got the lock
     first. B, another strategy's long on ``STXUSDT``, must queue on the lock, then
     decide once A commits."""
     await _store_key(factory)
     first, second = await _strategy(factory, enabled=True), await _strategy(factory, enabled=True)
-    first_signal = await _signal(factory, first, "STXUSDT.P", first_size)
+    first_signal = await _signal(factory, first, first_symbol, first_size)
     second_signal = await _signal(factory, second, "STXUSDT", "1")
 
     async with factory() as held:
@@ -376,12 +376,27 @@ async def test_an_opening_that_waited_for_an_opposite_one_is_refused_and_reserve
     assert [call[1] for call in allocation.recorder.calls] == ["OPPOSITE_POSITION_HELD"]
 
 
-async def test_the_same_race_on_the_same_side_reserves(
+async def test_an_opening_that_waited_for_one_on_the_same_side_is_refused_and_reserves_nothing(
     factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    """Control: identical harness, A on the same side. B queues the same way and then
-    reserves, so the refusal above is caused by the opposite side alone."""
+    """MT.6 (S8): the same race, A on the same side."""
     allocation, second = await _race(factory, first_size="1")
+
+    result = allocation.result
+    assert result is not None
+    assert result.outcome.value == "SKIP"
+    assert result.skip_reason == "SAME_SIDE_POSITION_HELD"
+    assert result.reservation_id is None
+    assert await _reservation_count(factory, second) == 0
+    assert [call[1] for call in allocation.recorder.calls] == ["SAME_SIDE_POSITION_HELD"]
+
+
+async def test_the_same_race_on_another_market_reserves(
+    factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """Control: identical harness, A on another market. B queues the same way and then
+    reserves, so the refusals above are caused by the market alone."""
+    allocation, second = await _race(factory, first_size="1", first_symbol="SOLUSDT.P")
 
     assert allocation.result is not None
     assert allocation.result.skip_reason is None

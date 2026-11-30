@@ -1,9 +1,11 @@
-"""Manual-trading MT.4 (S5): an opening opposite to another strategy's open position on
-the same pair is refused inside the pool lock.
+"""Manual-trading MT.4 (S5) and MT.6 (S8): an opening beside another strategy's open
+position on the same pair is refused inside the pool lock.
 
-On a one-way futures account the venue holds one position per market, so such an
-opening would reduce or flip the other strategy's position while the ledger kept both
-open. It is refused before any capital is reserved, with ``OPPOSITE_POSITION_HELD``.
+On a one-way futures account the venue holds one position per market. An opening on the
+opposite side would reduce or flip the other strategy's position while the ledger kept
+both open (``OPPOSITE_POSITION_HELD``). One on the same side would share that position,
+and both venues' stops cover the whole of it (``SAME_SIDE_POSITION_HELD``). Either is
+refused before any capital is reserved.
 
 The real-PostgreSQL proofs (every spelling, the in-flight reservation, the lock) live
 in ``tests/allocation/infrastructure/test_market_holdings_integration.py``.
@@ -167,13 +169,73 @@ async def test_the_holdings_are_read_after_the_lock_and_the_refusal_staged_befor
     assert rig.events == ["lock", "market_holdings", "commit"]
 
 
-async def test_another_strategy_on_the_same_side_changes_nothing() -> None:
+async def test_a_long_opening_beside_another_strategys_long_is_refused_and_reserves_nothing(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """MT.6 (S8): both venues' stops cover the whole position, so two strategies on one
+    side would share one stop at the exchange."""
     rig = _rig(opens_long=True, holdings=(HeldSide(OTHER_STRATEGY, long=True),))
+    signal_id, delivery_id = uuid4(), uuid4()
+
+    with caplog.at_level("WARNING"):
+        result = await rig.use_case.allocate(rig.command(signal_id, delivery_id))
+
+    assert result.outcome is DecisionOutcome.SKIP
+    assert result.skip_reason == "SAME_SIDE_POSITION_HELD"
+    assert result.granted == Decimal("0")
+    assert result.reservation_id is None
+    assert rig.reservations.inserted == []
+
+    warnings = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+    assert len(warnings) == 1
+    for part in (
+        str(delivery_id),
+        str(signal_id),
+        str(rig.strategy_id),
+        str(OTHER_STRATEGY),
+        "STXUSDT.P",
+        "pionex/spot/USDT",
+        "same side",
+        "no capital reserved",
+        "SAME_SIDE_POSITION_HELD",
+    ):
+        assert part in warnings[0], part
+    assert rig.recorder.calls == [(delivery_id, "SAME_SIDE_POSITION_HELD", warnings[0])]
+    assert rig.events == ["lock", "market_holdings", "commit"]
+
+
+async def test_a_short_opening_beside_another_strategys_short_is_refused() -> None:
+    rig = _rig(opens_long=False, holdings=(HeldSide(OTHER_STRATEGY, long=False),))
+
+    result = await rig.use_case.allocate(rig.command(uuid4(), uuid4()))
+
+    assert result.skip_reason == "SAME_SIDE_POSITION_HELD"
+    assert rig.reservations.inserted == []
+
+
+async def test_other_strategies_on_both_sides_refuse_with_the_opposite_code() -> None:
+    rig = _rig(
+        opens_long=True,
+        holdings=(
+            HeldSide(UUID("00000000-0000-0000-0000-000000000001"), long=True),
+            HeldSide(OTHER_STRATEGY, long=False),
+        ),
+    )
+
+    result = await rig.use_case.allocate(rig.command(uuid4(), uuid4()))
+
+    assert result.skip_reason == "OPPOSITE_POSITION_HELD"
+    assert [call[1] for call in rig.recorder.calls] == ["OPPOSITE_POSITION_HELD"]
+
+
+async def test_the_strategys_own_allocation_on_the_same_side_does_not_refuse_it() -> None:
+    """The strategy's own position is ``HoldingGuard``'s concern, not this rule's."""
+    rig = _rig(opens_long=True, holdings=())
+    rig.holdings.holdings = (HeldSide(rig.strategy_id, long=True),)
 
     result = await rig.use_case.allocate(rig.command(uuid4(), uuid4()))
 
     assert result.skip_reason is None
-    assert result.reservation_id is not None
     assert len(rig.reservations.inserted) == 1
     assert rig.recorder.calls == []
 
@@ -190,7 +252,9 @@ async def test_the_strategys_own_opposite_allocation_does_not_refuse_its_reverse
 
 async def test_a_simulated_opening_is_never_refused_and_never_asks() -> None:
     rig = _rig(
-        opens_long=True, holdings=(HeldSide(OTHER_STRATEGY, long=False),), mode=Mode.SIMULATION
+        opens_long=True,
+        holdings=(HeldSide(OTHER_STRATEGY, long=False), HeldSide(uuid4(), long=True)),
+        mode=Mode.SIMULATION,
     )
 
     result = await rig.use_case.allocate(rig.command(uuid4(), uuid4(), mode=Mode.SIMULATION))

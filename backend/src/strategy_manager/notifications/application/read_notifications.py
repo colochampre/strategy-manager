@@ -80,7 +80,7 @@ MAX_PAGE_SIZE = 100
 
 #: The only rejection reasons that become a notice: each is something the user can
 #: put right (link a key that can trade, isolate the margin, set the leverage, not run
-#: two strategies on opposite sides of one pair: manual-trading MT.4).
+#: two strategies on one pair at once: manual-trading MT.4 and MT.6).
 NOTICE_REASONS: tuple[str, ...] = (
     "EXCHANGE_HAS_NO_KEY",
     "EXCHANGE_KEY_READ_ONLY",
@@ -88,6 +88,7 @@ NOTICE_REASONS: tuple[str, ...] = (
     "LEVERAGE_CONFLICT",
     "LEVERAGE_NOT_APPLIED",
     "OPPOSITE_POSITION_HELD",
+    "SAME_SIDE_POSITION_HELD",
 )
 
 #: The safety events that refuse an opening. The close kinds are not read from the

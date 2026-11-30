@@ -44,6 +44,7 @@ const REFUSAL_REASONS: readonly string[] = [
   "LEVERAGE_CONFLICT",
   "LEVERAGE_NOT_APPLIED",
   "OPPOSITE_POSITION_HELD",
+  "SAME_SIDE_POSITION_HELD",
 ];
 
 /** The reasons whose fix is a key: they link to where the keys are managed. */

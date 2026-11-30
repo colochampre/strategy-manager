@@ -108,6 +108,7 @@
       "LEVERAGE_CONFLICT": "You already hold <num>{{pair}}</num> at another leverage, and the leverage of a position is never changed. No capital was reserved.",
       "LEVERAGE_NOT_APPLIED": "The exchange did not apply the leverage you chose. No capital was reserved.",
       "OPPOSITE_POSITION_HELD": "Another of your strategies holds <num>{{pair}}</num> on the opposite side. On a one-way account the exchange would net the two positions, so this opening was refused. No capital was reserved.",
+      "SAME_SIDE_POSITION_HELD": "Another of your strategies already holds <num>{{pair}}</num> on {{exchange}} on the same side. The exchange would keep one position and one stop for both, so this opening was refused. No capital was reserved.",
       "LEVERAGE_LOWERED": "The stop of {{strategy}} changed, so your leverage went from <num>{{from}}x</num> to <num>{{to}}x</num>. A position already open keeps its own.",
       "MANUAL_POSITION": "Your {{exchange}} account holds a <num>{{pair}}</num> position that no strategy opened. If you opened it yourself, there is nothing to do: no strategy counts it. It leaves this list when the position closes.",
       "RECONCILED_CLOSE": "Your {{side}} position on <num>{{pair}}</num> was closed at the exchange outside the system. The close was recorded at an estimated price of <num>{{price}}</num>, so its result may differ slightly.",
