@@ -130,6 +130,7 @@ describe("the strategies table", () => {
       "Win rate",
       "Subs.",
       "AuM (USDT)",
+      "Expiry",
       "Actions",
     ]);
     expect(screen.getAllByTestId("strategy-row")).toHaveLength(2);
@@ -587,9 +588,9 @@ describe("the author's figures in the table", () => {
     expect(alert.closest("td")).toHaveAttribute("colspan", "4");
     expect(within(row).getByRole("link", { name: "Alpha" })).toBeInTheDocument();
     expect(within(row).queryByTestId("strategy-pnl")).toBeNull();
-    // The columns after the figures are still there: subscribers, capital and the button.
+    // The columns after the figures are still there: subscribers, capital, the alert's expiry and the button.
     expect(within(row).getByTestId("strategy-subscribers")).toBeInTheDocument();
-    expect(within(row).getAllByRole("cell")).toHaveLength(7);
+    expect(within(row).getAllByRole("cell")).toHaveLength(8);
   });
 
   it("makes the row's figures unreadable for a report without the win fields, and says so", async () => {

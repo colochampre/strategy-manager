@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router";
 
 import { DiscrepanciesPage } from "@/features/discrepancies/DiscrepanciesPage";
 import { ExchangesPage } from "@/features/exchanges/ExchangesPage";
+import { GuidePage } from "@/features/guide/GuidePage";
 import { NotificationsPage } from "@/features/notifications/NotificationsPage";
 import { OverviewPage } from "@/features/overview/OverviewPage";
 import { PrivacyPage } from "@/features/privacy/PrivacyPage";
@@ -47,6 +48,7 @@ export function AppRoutes() {
         <Route path="safety-events" element={<Navigate to="/notifications" replace />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="exchanges" element={<ExchangesPage />} />
+        <Route path="guide" element={<GuidePage />} />
         <Route path="privacy" element={<PrivacyPage />} />
         <Route path="terms" element={<TermsPage />} />
         <Route path="way-out" element={<WayOutPage />} />

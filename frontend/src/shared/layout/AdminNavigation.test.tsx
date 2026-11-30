@@ -70,6 +70,7 @@ describe("what the navigation offers", () => {
       "/strategies",
       "/strategies/explore",
       "/exchanges",
+      "/guide",
       "/discrepancies",
       "/users",
       "/settings",
@@ -91,6 +92,7 @@ describe("what the navigation offers", () => {
       "/strategies",
       "/strategies/explore",
       "/exchanges",
+      "/guide",
       "/settings",
       "/cdn-cgi/access/logout",
     ]);

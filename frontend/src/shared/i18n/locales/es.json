@@ -17,6 +17,7 @@
     "admin": "Administración",
     "account": "Mi cuenta",
     "exchanges": "Vincular exchange",
+    "guide": "Guía",
     "signOut": "Cerrar sesión",
     "collapse": "Contraer la barra lateral",
     "expand": "Expandir la barra lateral",
@@ -35,6 +36,7 @@
     "authored": "Las estrategias que usted escribió en el exchange seleccionado.",
     "account": "Revise sus datos y elija el modo y el idioma del panel.",
     "exchanges": "Administre las claves de API de los exchanges vinculados a su cuenta.",
+    "guide": "Recomendaciones para operar con la app sin sorpresas.",
     "trades": "Todas sus operaciones, de todas sus estrategias, en un solo lugar.",
     "users": "Las cuentas del panel. Visible solo para administradores.",
     "notFound": "La página que busca no existe o ya no está disponible."
@@ -49,6 +51,7 @@
     "showMore": "Ver más",
     "moreError": "No se pudieron leer más notificaciones.",
     "review": "Revisar",
+    "openStrategy": "Abrir estrategia",
     "adminOnly": "Visible solo para administradores",
     "today": "Hoy, {{date}}",
     "yesterday": "Ayer, {{date}}",
@@ -82,6 +85,8 @@
       "CLOSED_STRATEGY_STOPPED_CLOSED": "Cierre en {{strategy}}, que se detuvo",
       "OPENING_REFUSED": "Apertura rechazada en {{strategy}}",
       "LEVERAGE_LOWERED": "Apalancamiento reducido en {{strategy}}",
+      "ALERT_EXPIRING_7": "Su alerta de TradingView vence pronto",
+      "ALERT_EXPIRING_0": "Su alerta de TradingView vence hoy",
       "MANUAL_POSITION": "Posición fuera del sistema en {{pair}}",
       "RECONCILED_CLOSE": "Posición cerrada por fuera del sistema en {{pair}}",
       "MANUAL_REDUCTION": "Posición reducida por fuera del sistema en {{pair}}",
@@ -110,6 +115,8 @@
       "OPPOSITE_POSITION_HELD": "Otra de sus estrategias tiene <num>{{pair}}</num> en el sentido opuesto. En una cuenta en modo unidireccional el exchange compensaría las dos posiciones, por eso se rechazó esta apertura. No se reservó capital.",
       "SAME_SIDE_POSITION_HELD": "Otra de sus estrategias ya tiene <num>{{pair}}</num> en {{exchange}} en el mismo sentido. El exchange mantendría una sola posición y un solo stop para ambas, por eso se rechazó esta apertura. No se reservó capital.",
       "LEVERAGE_LOWERED": "El stop de {{strategy}} cambió, así que su apalancamiento bajó de <num>{{from}}x</num> a <num>{{to}}x</num>. Una posición ya abierta conserva el suyo.",
+      "ALERT_EXPIRING_7": "La alerta de {{strategy}} vence el <num>{{date}}</num>, en 7 días. Renuévela en TradingView y actualice la fecha en la estrategia.",
+      "ALERT_EXPIRING_0": "La alerta de {{strategy}} vence el <num>{{date}}</num>. Si ya la renovó, actualice la fecha en la estrategia; si no, la estrategia dejará de recibir señales.",
       "MANUAL_POSITION": "Su cuenta de {{exchange}} tiene una posición en <num>{{pair}}</num> que no abrió ninguna estrategia. Si la abrió usted, no tiene que hacer nada: ninguna estrategia la cuenta. Sale de esta lista cuando la posición se cierra.",
       "RECONCILED_CLOSE": "Su posición {{side}} en <num>{{pair}}</num> se cerró en el exchange por fuera del sistema. El cierre se registró a un precio estimado de <num>{{price}}</num>, por lo que su resultado puede diferir levemente.",
       "MANUAL_REDUCTION": "Su posición de {{exchange}} en <num>{{pair}}</num> se redujo por fuera del sistema, así que lo que registran sus estrategias supera lo que tiene el exchange. Para igualarlos, ciérrela a mano en el exchange. Sale de esta lista cuando vuelvan a coincidir.",
@@ -951,6 +958,44 @@
         "nextFailed": "No se pudo cargar la página siguiente. Se sigue mostrando esta página."
       }
     },
+    "expiry": {
+      "head": "Vencimiento",
+      "headHint": "Vencimiento de la alerta de TradingView. Le avisaremos en Notificaciones 7 días antes y el mismo día.",
+      "load": "Cargar",
+      "expired": "Venció",
+      "tipNone": "Sin fecha cargada. Clic para cargarla.",
+      "tipToday": "Vence hoy. Clic para actualizar la fecha.",
+      "tipSoon_one": "Vence en {{count}} día. Clic para actualizar la fecha.",
+      "tipSoon_other": "Vence en {{count}} días. Clic para actualizar la fecha.",
+      "tipLater_one": "Vence el {{date}}, en {{count}} día. Clic para actualizar la fecha.",
+      "tipLater_other": "Vence el {{date}}, en {{count}} días. Clic para actualizar la fecha.",
+      "tipLate_one": "Venció el {{date}}, hace {{count}} día. Clic para actualizar la fecha.",
+      "tipLate_other": "Venció el {{date}}, hace {{count}} días. Clic para actualizar la fecha.",
+      "dialogLabel": "Vencimiento de la alerta de {{name}}",
+      "title": "Vencimiento de la alerta de TradingView",
+      "dateLabel": "Fecha de vencimiento de la alerta de {{name}}",
+      "stateNone": "Sin fecha cargada.",
+      "stateToday": "Vence hoy.",
+      "stateIn_one": "Vence en {{count}} día.",
+      "stateIn_other": "Vence en {{count}} días.",
+      "stateLate_one": "Venció hace {{count}} día: la estrategia no recibe señales.",
+      "stateLate_other": "Venció hace {{count}} días: la estrategia no recibe señales.",
+      "notice": "Renueve la alerta en TradingView y cargue aquí la nueva fecha. Le avisaremos en Notificaciones 7 días antes y el mismo día.",
+      "remove": "Quitar",
+      "cancel": "Cancelar",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "clear": "Quitar la fecha",
+      "failed": "No se pudo guardar la fecha. Vuelva a intentarlo.",
+      "buttonToday": "Alerta de TradingView: vence hoy",
+      "buttonSoon_one": "Alerta de TradingView: vence en {{count}} día",
+      "buttonSoon_other": "Alerta de TradingView: vence en {{count}} días",
+      "buttonLate": "Alerta de TradingView: venció",
+      "buttonTipSoon": "La alerta de TradingView vence el {{date}}. Ábralo para actualizar la fecha.",
+      "buttonTipLate": "La alerta de TradingView venció el {{date}}.",
+      "sectionTitle": "Vencimiento de la alerta",
+      "sectionInfo": "Sobre el vencimiento de la alerta"
+    },
     "webhook": {
       "open": "Conectar una alerta de TradingView",
       "title": "Conectar una alerta de TradingView",
@@ -1138,6 +1183,70 @@
     "binance": "Binance",
     "pionex": "Pionex"
   },
+  "guide": {
+    "cards": {
+      "exchange": "Su cuenta de exchange",
+      "strategies": "Sus estrategias"
+    },
+    "tags": {
+      "all": "Todos",
+      "tradingview": "TradingView"
+    },
+    "recommended": "Recomendado",
+    "items": {
+      "subaccount": {
+        "title": "Use una subcuenta para la app",
+        "p1": "En la cuenta que usa la app, el exchange junta en una sola posición todo lo que haya en un mismo par (modo unidireccional). Si usted opera a mano un par en el que una estrategia tiene una posición abierta:",
+        "l1": "el cierre de la estrategia puede cerrar también parte de su operación manual;",
+        "l2": "una apertura de la estrategia se rechaza si usted dejó ese par con otro apalancamiento.",
+        "p2": "Una subcuenta tiene su propio saldo y sus propias claves. Transfiera a ella el capital que quiera que usen las estrategias, cree la clave desde la subcuenta y vincúlela aquí. Opere a mano en la cuenta principal.",
+        "binance": "Un usuario común puede tener hasta 5 subcuentas. Habilite futuros en la subcuenta antes de crear su clave: el permiso de futuros de una clave se fija al crearla.",
+        "bybit": "Puede transferir entre la cuenta principal y la subcuenta en los dos sentidos."
+      },
+      "noSubaccount": {
+        "title": "Sin subcuenta: no opere a mano los pares de sus estrategias abiertas",
+        "p1": "Si prefiere no usar una subcuenta, no abra ni cierre a mano posiciones en un par mientras una de sus estrategias tenga allí una posición abierta. El exchange las juntaría en una sola: el cierre de la estrategia cerraría también lo suyo, y su cierre manual dejaría a la estrategia sin posición.",
+        "p2": "Antes de operar a mano, revise en Mis operaciones qué pares tienen posiciones abiertas. Si la app encuentra en el exchange una posición que no es de sus estrategias, le avisa en Notificaciones."
+      },
+      "samePair": {
+        "title": "Dos estrategias en el mismo par no operan a la vez",
+        "p1": "Puede suscribirse a varias estrategias que operen el mismo par. Pero el exchange junta en una sola posición todo lo de un par, así que mientras una de ellas tenga una posición abierta, la app rechaza que otra abra en ese par:",
+        "l1": "<b>en el sentido opuesto</b>, porque el exchange compensaría las dos posiciones en lugar de abrir una nueva;",
+        "l2": "<b>en el mismo sentido</b>, porque el stop de cada estrategia cubre la posición entera: al dispararse el de una, cerraría también la parte de la otra.",
+        "p2": "Recibirá un aviso en Notificaciones y no se reserva capital. La estrategia rechazada no abre más tarde: espera su próxima señal. Si dos de sus estrategias suelen estar abiertas a la vez en el mismo par, una le quitará operaciones a la otra; téngalo en cuenta al elegirlas."
+      },
+      "oneWay": {
+        "title": "Mantenga la cuenta en modo unidireccional",
+        "p1": "La app opera en modo unidireccional: una sola posición por par, que se cierra con órdenes que solo pueden reducirla. En modo cobertura (Hedge) un cierre podría abrir una posición nueva del otro lado, así que las órdenes de la app no se ejecutan y sus estrategias no abren posiciones.",
+        "p2": "El modo se cambia en la configuración de futuros del exchange, sin posiciones ni órdenes abiertas."
+      },
+      "isolated": {
+        "title": "Use margen aislado en toda la cuenta",
+        "p1": "En Bybit el modo de margen es de toda la cuenta, no de cada par. La app necesita <b>margen aislado</b>: así, si una posición se liquida, pierde solo su propio margen y no el resto del saldo. Con margen cruzado o de cartera, la app rechaza toda apertura y le avisa en Notificaciones. Nunca cambia el modo por usted."
+      },
+      "unified": {
+        "title": "Pase a la Cuenta Unificada lo que deposite",
+        "p1": "En Bybit un depósito llega a la Cuenta de Fondos, y la app solo ve el saldo de la Cuenta Unificada de Trading. Lo que quede en Fondos no cuenta como capital disponible para sus estrategias. Después de depositar, transfiéralo de Fondos a la Cuenta Unificada."
+      },
+      "key": {
+        "title": "Una clave que opere y que no retire",
+        "p1": "La clave que vincule necesita permiso para operar futuros. Una clave con permiso de retiro se rechaza: la app nunca retira fondos y no guarda una clave que podría hacerlo. Una clave de solo lectura se acepta con un aviso, pero con ella no se abre ninguna operación real.",
+        "p2": "Tiene una sola clave por exchange: vincular otra reemplaza la anterior, y no puede hacerlo mientras tenga posiciones reales abiertas en ese exchange.",
+        "binance": "La app no puede leer los permisos de la clave desde su servidor: los confirma usted al vincularla.",
+        "bybit": "La app lee los permisos de la clave al vincularla."
+      },
+      "alertsExpire": {
+        "title": "Las alertas de TradingView vencen",
+        "p1": "Con los planes Essential y Plus una alerta dura como máximo <b>2 meses</b>. Al vencer deja de enviar señales, y TradingView no avisa antes. Una posición abierta conserva su stop en el exchange, pero no recibe la señal de cierre.",
+        "p2": "Con Premium o Ultimate puede elegir \"Sin vencimiento\". Si no, cargue la fecha de cada alerta en la columna Vencimiento de Mis estrategias, o en Conectar una alerta de TradingView, en la página de la estrategia."
+      },
+      "stopLeverage": {
+        "title": "Ampliar el stop baja el apalancamiento de sus suscriptores",
+        "p1": "El stop de una estrategia limita el apalancamiento de quienes la siguen, para que el stop llegue antes que la liquidación: con un stop de X %, el máximo es el menor entre 20 y 100 ÷ (X + 1), redondeado hacia abajo. Un stop del <num>4 %</num> permite hasta <num>20x</num>; uno del <num>9 %</num>, hasta <num>10x</num>.",
+        "p2": "Si amplía el stop, la app baja a ese máximo a los suscriptores que estaban por encima, y cada uno recibe un aviso en Notificaciones. Las posiciones abiertas conservan el apalancamiento con que abrieron; el nuevo vale desde la próxima apertura. Acortar el stop no sube el de nadie."
+      }
+    }
+  },
   "exchangesPage": {
     "filter": "Filtrar exchanges",
     "filterPlaceholder": "Filtrar exchanges…",
@@ -1146,6 +1255,7 @@
     "count_other": "{{count}} registros",
     "listTitle": "Vinculadas",
     "help": "Se conserva una sola clave por exchange. Al guardar una nueva, reemplaza a la anterior.",
+    "guideHint": "Recomendado: una subcuenta para la app. Por qué, <guide>en la Guía</guide>",
     "none": "Sin dato",
     "columns": {
       "exchange": "Exchange",
@@ -1443,6 +1553,7 @@
         "keys": "Las API keys que cargue de sus exchanges. Se cifran antes de guardarse, solo se abren para firmar sus órdenes y nunca se vuelven a mostrar, salvo sus últimos cuatro caracteres. Una key que permite retiros se rechaza.",
         "balances": "Los saldos que la app lee de su cuenta en el exchange, para dimensionar sus órdenes.",
         "strategies": "Las estrategias que crea y a las que se suscribe, y su configuración: la parte de su capital, el apalancamiento y si opera en simulación o en real.",
+        "alertExpiry": "La fecha en que vence la alerta de TradingView de una estrategia que usted crea, si la carga. Sirve solo para recordársela, solo usted la ve y se conserva con la configuración de esa estrategia, como el resto de sus datos.",
         "trades": "Cada orden hecha a su nombre y su resultado: precio, cantidad, comisiones y ganancia o pérdida.",
         "acceptances": "Cada aceptación de los términos y de esta política: qué versión aceptó y cuándo.",
         "suspension": "Si el administrador suspende su cuenta, la fecha de la suspensión.",

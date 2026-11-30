@@ -38,7 +38,7 @@ def test_the_versions_in_force_are_named() -> None:
     assert CURRENT_VERSIONS.privacy
 
 
-def test_the_privacy_version_names_the_suspension() -> None:
-    """Public-site PS.13 S7: the policy now names the suspension and its date, so every
-    user accepts it again."""
-    assert CURRENT_VERSIONS.privacy == "2026-11-21-draft-7"
+def test_the_privacy_version_names_the_alert_expiry_date() -> None:
+    """Manual-trading MT.1 (L17): the policy now says the author's TradingView alert expiry
+    date is kept and shown to them alone, so every user accepts it again."""
+    assert CURRENT_VERSIONS.privacy == "2026-11-30-draft-8"

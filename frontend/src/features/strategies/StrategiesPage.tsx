@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { ExpiryCell } from "@/features/strategies/AlertExpiryCell";
 import { ArchivedNote } from "@/features/strategies/ArchivedToggle";
 import { ageOrder, authoredFigures, sortFigure } from "@/features/strategies/card-figures";
 import { DEFAULT_SORT, nextSort, sortCards } from "@/features/strategies/card-sort";
@@ -28,6 +29,7 @@ import { useStrategies } from "@/shared/api/strategies";
 import type { Strategy } from "@/shared/api/types";
 import { useExchangeScope } from "@/shared/scope/exchange-store";
 import { GAIN_OUTLINE } from "@/shared/ui/button-styles";
+import { HintedHead } from "@/shared/ui/HintedHead";
 
 interface StrategyListProps {
   strategies: readonly Strategy[];
@@ -76,6 +78,8 @@ function StrategyList({ strategies, sort, footer }: StrategyListProps) {
       end: true,
       figure: true,
     },
+    // The TradingView alert's date (MT.1, ex13, L18): the header explains it, as a dotted head does.
+    { label: <HintedHead label={t("strategies.expiry.head")} hint={t("strategies.expiry.headHint")} align="start" /> },
     { label: <span className="sr-only">{t("strategies.table.head.actions")}</span>, end: true },
   ];
   const rows: StrategyTableRow[] = ordered.map(({ strategy, card }, index) => {
@@ -114,6 +118,7 @@ function StrategyList({ strategies, sort, footer }: StrategyListProps) {
           error: card.failed ? t("strategies.row.performanceError") : null,
         }),
         ...aumCells({ prefix: "strategy", figures: card.figures, locale, unit: currency === null }),
+        { content: <ExpiryCell strategy={strategy} testId="strategy-expiry" /> },
         { content: <EnableButton strategy={strategy} /> },
       ],
     };

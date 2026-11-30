@@ -1,7 +1,8 @@
-import { ArrowLeftRight, Gauge, Info, KeyRound, Shield, ShieldAlert, TriangleAlert, User } from "lucide-react";
+import { ArrowLeftRight, CalendarClock, Gauge, Info, KeyRound, Shield, ShieldAlert, TriangleAlert, User } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { TFunction, i18n as I18nInstance } from "i18next";
 
+import { dayText } from "@/features/guide/dates";
 import type { NotificationItem, NotificationKind } from "@/shared/api/notifications";
 import { exchangeName } from "@/shared/exchanges/exchange-name";
 import { amountText, parseDecimal, toneClass } from "@/shared/lib/amount-text";
@@ -152,6 +153,25 @@ export function describeItem(item: NotificationItem, t: TFunction, i18n: I18nIns
       titleKey: "LEVERAGE_LOWERED",
       titleValues: { strategy },
       sentence: [{ key: "LEVERAGE_LOWERED", values: { strategy, from: leverage("from"), to: leverage("to") } }],
+    };
+  }
+
+  // The author's TradingView alert is about to stop sending signals (MT.1): a week before, and on the day. The date
+  // is renewed on the strategy's own page (L18: the Expiry column and the webhook panel), so the link goes there.
+  if (item.event === "ALERT_EXPIRING") {
+    const key = item.detail.days_before === "0" ? "ALERT_EXPIRING_0" : "ALERT_EXPIRING_7";
+    const expires = item.detail.expires_on;
+    const date = (expires === undefined ? null : dayText(expires, locale)) ?? dash;
+    return {
+      ...base,
+      icon: CalendarClock,
+      titleKey: key,
+      titleValues: {},
+      sentence: [{ key, values: { strategy, date } }],
+      link:
+        item.strategy_id === null
+          ? null
+          : { to: `/strategies/${encodeURIComponent(item.strategy_id)}`, labelKey: "notifications.openStrategy" },
     };
   }
 

@@ -54,6 +54,7 @@ class SqlAlchemyStrategyRepository:
                 allowed_pairs=strategy.allowed_pairs.sorted(),
                 description=strategy.description,
                 stop_loss_pct=strategy.stop_loss_pct.value,
+                tv_alert_expires_on=strategy.tv_alert_expires_on,
             )
         )
         await self._session.flush()
@@ -135,6 +136,7 @@ class SqlAlchemyStrategyRepository:
         row.allowed_pairs = strategy.allowed_pairs.sorted()
         row.description = strategy.description
         row.stop_loss_pct = strategy.stop_loss_pct.value
+        row.tv_alert_expires_on = strategy.tv_alert_expires_on
         # Archive is terminal (design.md § 8): every OTHER caller of
         # ``update()`` (``UpdateStrategy``, ``ReplaceAllowedPairs``) reads
         # ``strategy`` from this same row first and only replaces unrelated
@@ -258,6 +260,7 @@ def _to_domain(row: StrategyRow) -> Strategy:
         allowed_pairs=AllowedPairs(frozenset(row.allowed_pairs)),
         description=row.description,
         stop_loss_pct=StopLossPct(row.stop_loss_pct),
+        tv_alert_expires_on=row.tv_alert_expires_on,
         archived_at=row.archived_at,
         created_at=row.created_at,
         updated_at=row.updated_at,

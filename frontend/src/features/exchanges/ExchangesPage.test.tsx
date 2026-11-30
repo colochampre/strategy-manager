@@ -1403,3 +1403,26 @@ describe("`New key` in Spanish (p24.6)", () => {
     expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
   });
 });
+
+describe("the shortcut to the Guide (MT.1)", () => {
+  it("recommends a sub-account and links its reason to the Guide, in English", async () => {
+    stub(ok(storedKey("bybit")));
+    mountPage();
+    await cardsDrawn();
+
+    const line = screen.getByText(/Recommended: a sub-account for the app/);
+    expect(line).toHaveTextContent("Recommended: a sub-account for the app. Why, in the Guide");
+    expect(within(line).getByRole("link", { name: "in the Guide" })).toHaveAttribute("href", "/guide");
+  });
+
+  it("says it in Spanish, in usted, with the same link", async () => {
+    await i18n.changeLanguage("es");
+    stub(ok(storedKey("bybit")));
+    mountPage();
+    await cardsDrawn();
+
+    const line = screen.getByText(/Recomendado: una subcuenta para la app/);
+    expect(line).toHaveTextContent("Recomendado: una subcuenta para la app. Por qué, en la Guía");
+    expect(within(line).getByRole("link", { name: "en la Guía" })).toHaveAttribute("href", "/guide");
+  });
+});

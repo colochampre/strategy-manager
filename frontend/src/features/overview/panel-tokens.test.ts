@@ -63,12 +63,17 @@ function sourceFiles(dir: string): string[] {
  * Decision 65 adds the origin "Dry run" of an open position, written in the words and the amber
  * of the mode badge, in `features/positions/origin.ts`, the one positions file that names the class.
  * The closed trades' dry-run tag became that origin's dot (L31), so `TradesTable.tsx` names it no more.
+ * The TradingView alert's expiry (manual-trading MT.1, L18; the approved ex12, ex13 and ex19: `.xp.soon`,
+ * `.btn.xb.soon`) is written in amber from 7 days before the date, in the one file
+ * `features/strategies/alert-expiry.ts` that holds the tones; the column, the webhook button and the webhook
+ * panel take them from there. The author has to renew the alert.
  */
 const AMBER_ALLOWED = [
   "features/positions/origin.ts",
   "features/settings/ExchangeKeyCard.tsx",
   "features/strategies/OperationFillsTable.tsx",
   "features/strategies/TradeDetailDialog.tsx",
+  "features/strategies/alert-expiry.ts",
   "shared/credentials/KeyMark.tsx",
   "shared/layout/ModeBadge.tsx",
 ];
@@ -85,13 +90,14 @@ describe("the amber decision colour", () => {
   });
 
   it("lost the decision rail and gained nothing (spec 'The Amber Allow-List Gains Nothing')", () => {
-    // Exactly the six files below: the rail's file is not among them, and no new one is. The closed trades
-    // table left the list when its dry-run tag became the origin's dot (L31).
+    // Exactly the files below: the rail's file is not among them. The closed trades table left the list
+    // when its dry-run tag became the origin's dot (L31). The alert's expiry joined it with MT.1 (ex12, ex13, ex19, L18).
     expect(AMBER_ALLOWED).toEqual([
       "features/positions/origin.ts",
       "features/settings/ExchangeKeyCard.tsx",
       "features/strategies/OperationFillsTable.tsx",
       "features/strategies/TradeDetailDialog.tsx",
+      "features/strategies/alert-expiry.ts",
       "shared/credentials/KeyMark.tsx",
       "shared/layout/ModeBadge.tsx",
     ]);

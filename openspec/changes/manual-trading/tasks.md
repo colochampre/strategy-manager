@@ -26,6 +26,39 @@ The owner's words are quoted as written.
 - [x] MT.0 (S1) The guide's prototype: ex17 in `openspec/changes/panel-redesign/visual/project/Redesign.html`, beside the panel's other screens. Route: inline, by the parent. Rendered with headless Edge before the owner sees it.
   - Drafted 2026-11-28: a Guide entry in the sidebar; a Reminders card (the TradingView alert expiry dates an author enters, with a notice 7 days before and on the day); the recommendations by topic, foldable, each naming the exchanges it applies to. Rendered with headless Edge at 1400 and 1600 px. Approved with the Reminders (L4).
 - [ ] MT.1 (S1) The guide in the panel, as the approved ex17. Waits on MT.0's approval.
+  - Mapped 2026-11-30 by a read-only Sonnet explorer:
+    - nav items are in `frontend/src/shared/layout/navItems.ts` (lucide icons, a closed `labelKey` union), and routes in `frontend/src/app/router.tsx`;
+    - there is no author role: an author is a user with rows in `strategies.author_id`, and `GET /api/strategies` lists only the caller's own;
+    - a nullable strategy field follows `description` (the `UNCHANGED` sentinel on `PATCH /api/strategies/{id}`);
+    - read-time notices come from one source port per kind in `ReadNotifications._items`;
+    - there is no accordion and no date input in the frontend yet;
+    - the latest migration is 0050, and the privacy version is `2026-11-21-draft-7`.
+  - ex17's six folded recommendations got their text, each checked against the code: a hedged account's orders do not execute (Binance refuses it, Bybit pins `positionIdx` 0); Bybit's margin mode is read account-wide and never switched; a key with withdraw permission is refused; a wider stop lowers the seats above the new cap and tells each one (RD.9a). Rendered with headless Edge before the owner saw them.
+  - **Contract, approved by the owner (L17).** Route: two Sonnet writers in parallel (backend; frontend), disjoint surfaces, then the parent's full gates, then an independent verifier (Risk item 1, a migration).
+    - The panel: a "Guía" entry with a book icon after Vincular exchange, at `/guide`. The page follows ex17: Reminders, then "Su cuenta de exchange", then "Sus estrategias". Each recommendation folds, and only the first of each card starts open. Vincular exchange gains the line "Recomendado: una subcuenta para la app. Por qué, en la Guía".
+    - The Reminders: migration 0051 adds a nullable `strategies.tv_alert_expires_on` (a date). Only the author reads and edits it, through `PATCH /api/strategies/{id}` as `description` is edited. The Reminders card and the "Sus estrategias" card show only to a user with at least one strategy of their own that is not archived.
+    - The notices: two quiet NOTICE items, event `ALERT_EXPIRING`, in the author's feed. One appears 7 days before the date and one on the day; both link to the Guide and send no push. They are computed at read time, as the manual-position notice is, and they stay until the author changes or clears the date or archives the strategy.
+    - Privacy: the date is new data a user stores, so the policy says so and its version becomes `2026-11-30-draft-8`; every user accepts it again.
+    - The migration is rehearsed on a throwaway database restored from a fresh backup before production migrates.
+  - Built 2026-11-30 by two Sonnet writers in parallel, as the contract above. The backend (migration 0051, the PATCH field, the `ALERT_EXPIRING` source, privacy `2026-11-30-draft-8`) stands. The parent ran the gates, all green: ruff, `mypy src` (439 files), pytest, `npm run lint`. The frontend suite gave 4495 passed and 1 failed. The failure was the amber allow-list, which gained `features/guide/GuidePage.tsx` for the approved `.rm .left.soon`. A past date reads "Venció el" (owner, 2026-11-30).
+  - **Where the date lives, revised by the owner (L18).** The owner did not want the date set from the Guide. The prototype went through an aside in Mis estrategias, which squeezed the table, before settling on this:
+    - **Mis estrategias (ex13):** the table gains a column, Vencimiento, before Activar/Desactivar. Each cell is a button:
+      - the date, in ink-2;
+      - in amber at 7 days or fewer;
+      - "Venció" in red once it has passed, because the strategy receives no signals (decision 65: red says something is wrong, always with words);
+      - "Cargar" in gain with no date.
+      - A click opens a panel with the date, Quitar, Cancelar and Guardar.
+    - **The strategy page (ex12):** the webhook button tells the alert's state:
+      - unchanged with no date or more than 7 days left;
+      - "Alerta de TradingView: vence en N días" (or "vence hoy") in amber;
+      - "Alerta de TradingView: venció" in red.
+      - Ajustes de la estrategia does not change.
+    - **The webhook panel (ex19):**
+      - It opens under the header across main, as the page builds it, with a ~200 ms height-and-fade animation under `motion-safe:` only.
+      - "Regenerar el secreto" and "Copiar mensaje" become icon buttons with tooltips, each to the right of its field, and both fields share one width.
+      - The panel ends with a "Vencimiento de la alerta" section: a title the size of the panel's own; the date; ✓ save and × clear icon buttons; and the state line.
+    - **The Guide (ex17):** it loses the Reminders card and keeps only recommendations. "Sus estrategias" still shows to authors only. "Las alertas de TradingView vencen" says where to set the date.
+    - **The notices:** they link to the strategy page, and their sentences say to update the date there, not in the Guide.
 - [x] MT.2 (S2, S3) The alert routing. Contract first, from a mapping of `reconciliation/` and `notifications/`.
   - Mapped 2026-11-28 by a read-only Sonnet explorer. What it found:
     - `attention.py:sort_confirmed` has two callers: `AnnounceNeedsOwner` (the Telegram ERROR and the daily reminder) and `ReadConfirmed` (`GET /reconciliation/confirmed`, which feeds the nav badge, the Discrepancies page and the admin's Notifications feed).
@@ -326,3 +359,6 @@ The owner's words are quoted as written.
 - L14 (2026-11-29, owner, after the assistant's analysis of two strategies on one side of one pair, and on refusing at the opening rather than at the subscription): "Si, me parece bien. Rechaza al abrir. Además me quedé pensando que al usuario le podría servir tener una estadística de la cantidad y % de operaciones omitidas o perdidas, ya sea por falta de capital disponible, o este tipo de superposiciones" Decided: same-side openings are refused at the opening (MT.6); the statistic is a separate change.
 - L15 (2026-11-29, owner, on the MT.6 contract: a LIVE opening refused, inside the pool lock, when another strategy of the same user holds the same pair on the same side, code `SAME_SIDE_POSITION_HELD`, a notice to the user; no migration): "Apruebo"
 - L16 (2026-11-30, owner, on ex17's new item "Dos estrategias en el mismo par no operan a la vez", rendered and shown): "Apruebo"
+- L17 (2026-11-30, owner, on the MT.1 contract and the texts of ex17's six folded recommendations: the Guide at `/guide`, migration 0051 for a per-strategy TradingView alert expiry date, notices 7 days before and on the day, the "Sus estrategias" card for authors only, a privacy bump to draft-8): "Apruebo"
+- L18 (2026-11-30, owner, after the Guide was built): first, "no me cierra del todo que el vencimiento se consulte o se configure desde la guía". Then, on the prototype revised with them: the Vencimiento column in Mis estrategias (ex13), the webhook button telling the alert's state (ex12), the webhook panel with the date, icon buttons and a soft opening (ex19), and the Guide without Reminders: "Apruebo"
+- L19 (2026-11-30, owner, on the Guide's subtitle, which still promised reminders: "Recomendaciones para operar con la app sin sorpresas." / "Recommendations for using the app without surprises."): "Si, cambialo como propusiste"

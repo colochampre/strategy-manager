@@ -1,7 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Info, Search } from "lucide-react";
+import { BookOpen, Info, Search } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
+import { Link } from "react-router";
 
 import { DeleteKeyControl } from "@/features/settings/DeleteKeyControl";
 import { ExchangeKeyRow } from "@/features/settings/ExchangeKeyCard";
@@ -277,6 +278,16 @@ export function ExchangesPage() {
           <p className="mt-3 flex items-center gap-2 text-[13px] text-ink-2">
             <Info aria-hidden="true" className="size-4 shrink-0 text-ink-3" />
             {t("exchangesPage.help")}
+          </p>
+          {/* The shortcut to the Guide's reason for a sub-account (ex17): one line, without repeating the text. */}
+          <p className="mt-2 flex items-center gap-2 text-[13px] text-ink-2">
+            <BookOpen aria-hidden="true" className="size-4 shrink-0 text-ink-3" />
+            <span>
+              <Trans
+                i18nKey="exchangesPage.guideHint"
+                components={{ guide: <Link to="/guide" className="text-gain hover:text-gain-bright" /> }}
+              />
+            </span>
           </p>
         </div>
       )}

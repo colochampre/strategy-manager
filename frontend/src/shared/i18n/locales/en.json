@@ -17,6 +17,7 @@
     "admin": "Administration",
     "account": "My account",
     "exchanges": "Link exchange",
+    "guide": "Guide",
     "signOut": "Sign out",
     "collapse": "Collapse the sidebar",
     "expand": "Expand the sidebar",
@@ -35,6 +36,7 @@
     "authored": "The strategies you wrote on the selected exchange.",
     "account": "Review your details and choose the panel's mode and language.",
     "exchanges": "Manage the API keys of the exchanges linked to your account.",
+    "guide": "Recommendations for using the app without surprises.",
     "trades": "All your trades, from all your strategies, in one place.",
     "users": "The panel's accounts. Visible to administrators only.",
     "notFound": "The page you are looking for does not exist or is no longer available."
@@ -49,6 +51,7 @@
     "showMore": "Show more",
     "moreError": "More notifications could not be read.",
     "review": "Review",
+    "openStrategy": "Open strategy",
     "adminOnly": "Visible to administrators only",
     "today": "Today, {{date}}",
     "yesterday": "Yesterday, {{date}}",
@@ -82,6 +85,8 @@
       "CLOSED_STRATEGY_STOPPED_CLOSED": "Close in {{strategy}}, which stopped",
       "OPENING_REFUSED": "Opening refused in {{strategy}}",
       "LEVERAGE_LOWERED": "Leverage lowered in {{strategy}}",
+      "ALERT_EXPIRING_7": "Your TradingView alert expires soon",
+      "ALERT_EXPIRING_0": "Your TradingView alert expires today",
       "MANUAL_POSITION": "Position outside the system on {{pair}}",
       "RECONCILED_CLOSE": "Position closed outside the system on {{pair}}",
       "MANUAL_REDUCTION": "Position reduced outside the system on {{pair}}",
@@ -110,6 +115,8 @@
       "OPPOSITE_POSITION_HELD": "Another of your strategies holds <num>{{pair}}</num> on the opposite side. On a one-way account the exchange would net the two positions, so this opening was refused. No capital was reserved.",
       "SAME_SIDE_POSITION_HELD": "Another of your strategies already holds <num>{{pair}}</num> on {{exchange}} on the same side. The exchange would keep one position and one stop for both, so this opening was refused. No capital was reserved.",
       "LEVERAGE_LOWERED": "The stop of {{strategy}} changed, so your leverage went from <num>{{from}}x</num> to <num>{{to}}x</num>. A position already open keeps its own.",
+      "ALERT_EXPIRING_7": "The alert of {{strategy}} expires on <num>{{date}}</num>, in 7 days. Renew it in TradingView and update the date in the strategy.",
+      "ALERT_EXPIRING_0": "The alert of {{strategy}} expires on <num>{{date}}</num>. If you already renewed it, update the date in the strategy; if not, the strategy will stop receiving signals.",
       "MANUAL_POSITION": "Your {{exchange}} account holds a <num>{{pair}}</num> position that no strategy opened. If you opened it yourself, there is nothing to do: no strategy counts it. It leaves this list when the position closes.",
       "RECONCILED_CLOSE": "Your {{side}} position on <num>{{pair}}</num> was closed at the exchange outside the system. The close was recorded at an estimated price of <num>{{price}}</num>, so its result may differ slightly.",
       "MANUAL_REDUCTION": "Your {{exchange}} position on <num>{{pair}}</num> was reduced outside the system, so what your strategies record is above what the exchange holds. To bring them level, close the position by hand at the exchange. It leaves this list when the two match again.",
@@ -951,6 +958,44 @@
         "nextFailed": "The next page could not be loaded. This page is still shown."
       }
     },
+    "expiry": {
+      "head": "Expiry",
+      "headHint": "Expiry of the TradingView alert. We will tell you in Notifications 7 days before and on the same day.",
+      "load": "Load",
+      "expired": "Expired",
+      "tipNone": "No date loaded. Click to load it.",
+      "tipToday": "Expires today. Click to update the date.",
+      "tipSoon_one": "Expires in {{count}} day. Click to update the date.",
+      "tipSoon_other": "Expires in {{count}} days. Click to update the date.",
+      "tipLater_one": "Expires on {{date}}, in {{count}} day. Click to update the date.",
+      "tipLater_other": "Expires on {{date}}, in {{count}} days. Click to update the date.",
+      "tipLate_one": "Expired on {{date}}, {{count}} day ago. Click to update the date.",
+      "tipLate_other": "Expired on {{date}}, {{count}} days ago. Click to update the date.",
+      "dialogLabel": "Alert expiry of {{name}}",
+      "title": "Expiry of the TradingView alert",
+      "dateLabel": "Alert expiry date of {{name}}",
+      "stateNone": "No date loaded.",
+      "stateToday": "Expires today.",
+      "stateIn_one": "Expires in {{count}} day.",
+      "stateIn_other": "Expires in {{count}} days.",
+      "stateLate_one": "Expired {{count}} day ago: the strategy receives no signals.",
+      "stateLate_other": "Expired {{count}} days ago: the strategy receives no signals.",
+      "notice": "Renew the alert in TradingView and enter the new date here. We will notify you in Notifications 7 days before and on the same day.",
+      "remove": "Remove",
+      "cancel": "Cancel",
+      "save": "Save",
+      "saving": "Saving…",
+      "clear": "Remove the date",
+      "failed": "The date could not be saved. Try again.",
+      "buttonToday": "TradingView alert: expires today",
+      "buttonSoon_one": "TradingView alert: expires in {{count}} day",
+      "buttonSoon_other": "TradingView alert: expires in {{count}} days",
+      "buttonLate": "TradingView alert: expired",
+      "buttonTipSoon": "The TradingView alert expires on {{date}}. Open it to update the date.",
+      "buttonTipLate": "The TradingView alert expired on {{date}}.",
+      "sectionTitle": "Alert expiry",
+      "sectionInfo": "About the alert's expiry"
+    },
     "webhook": {
       "open": "Connect a TradingView alert",
       "title": "Connect a TradingView alert",
@@ -1138,6 +1183,70 @@
     "binance": "Binance",
     "pionex": "Pionex"
   },
+  "guide": {
+    "cards": {
+      "exchange": "Your exchange account",
+      "strategies": "Your strategies"
+    },
+    "tags": {
+      "all": "All",
+      "tradingview": "TradingView"
+    },
+    "recommended": "Recommended",
+    "items": {
+      "subaccount": {
+        "title": "Use a sub-account for the app",
+        "p1": "In the account the app uses, the exchange merges everything on one pair into a single position (one-way mode). If you trade by hand a pair on which a strategy has an open position:",
+        "l1": "the strategy's close may also close part of your manual trade;",
+        "l2": "a strategy's opening is rejected if you left that pair at a different leverage.",
+        "p2": "A sub-account has its own balance and its own keys. Transfer to it the capital you want the strategies to use, create the key from the sub-account and link it here. Trade by hand in the main account.",
+        "binance": "An ordinary user can have up to 5 sub-accounts. Enable futures on the sub-account before creating its key: a key's futures permission is fixed when it is created.",
+        "bybit": "You can transfer between the main account and the sub-account in both directions."
+      },
+      "noSubaccount": {
+        "title": "No sub-account: do not trade by hand the pairs of your open strategies",
+        "p1": "If you prefer not to use a sub-account, do not open or close by hand positions on a pair while one of your strategies has an open position there. The exchange would merge them into one: the strategy's close would also close yours, and your manual close would leave the strategy with no position.",
+        "p2": "Before trading by hand, check in My trades which pairs have open positions. If the app finds on the exchange a position that is not one of your strategies', it tells you in Notifications."
+      },
+      "samePair": {
+        "title": "Two strategies on the same pair do not trade at once",
+        "p1": "You can subscribe to several strategies that trade the same pair. But the exchange merges everything on a pair into one position, so while one of them has an open position, the app rejects another one opening on that pair:",
+        "l1": "<b>in the opposite direction</b>, because the exchange would offset the two positions instead of opening a new one;",
+        "l2": "<b>in the same direction</b>, because each strategy's stop covers the whole position: when one fires, it would also close the other's part.",
+        "p2": "You will get a notice in Notifications and no capital is reserved. The rejected strategy does not open later: it waits for its next signal. If two of your strategies are often open at the same time on the same pair, one will take trades away from the other; keep that in mind when choosing them."
+      },
+      "oneWay": {
+        "title": "Keep the account in one-way mode",
+        "p1": "The app trades in one-way mode: a single position per pair, closed with orders that can only reduce it. In hedge mode a close could open a new position on the other side, so the app's orders are not executed and your strategies do not open positions.",
+        "p2": "The mode is changed in the exchange's futures settings, with no open positions or orders."
+      },
+      "isolated": {
+        "title": "Use isolated margin across the account",
+        "p1": "On Bybit the margin mode applies to the whole account, not to each pair. The app needs <b>isolated margin</b>: that way, if a position is liquidated, it loses only its own margin and not the rest of the balance. With cross or portfolio margin, the app rejects every opening and tells you in Notifications. It never changes the mode for you."
+      },
+      "unified": {
+        "title": "Move what you deposit to the Unified Account",
+        "p1": "On Bybit a deposit arrives in the Funding Account, and the app only sees the balance of the Unified Trading Account. What stays in Funding does not count as capital available to your strategies. After depositing, transfer it from Funding to the Unified Account."
+      },
+      "key": {
+        "title": "A key that trades and does not withdraw",
+        "p1": "The key you link needs permission to trade futures. A key with withdrawal permission is rejected: the app never withdraws funds and does not store a key that could. A read-only key is accepted with a warning, but no real trade is opened with it.",
+        "p2": "You have one key per exchange: linking another replaces the previous one, and you cannot do it while you have real open positions on that exchange.",
+        "binance": "The app cannot read the key's permissions from its server: you confirm them when you link it.",
+        "bybit": "The app reads the key's permissions when you link it."
+      },
+      "alertsExpire": {
+        "title": "TradingView alerts expire",
+        "p1": "With the Essential and Plus plans an alert lasts at most <b>2 months</b>. When it expires it stops sending signals, and TradingView does not warn beforehand. An open position keeps its stop on the exchange, but does not receive the close signal.",
+        "p2": "With Premium or Ultimate you can choose \"No expiration\". Otherwise, enter the date of each alert in the Expiry column of My strategies, or in Connect a TradingView alert, on the strategy's page."
+      },
+      "stopLeverage": {
+        "title": "Widening the stop lowers your subscribers' leverage",
+        "p1": "A strategy's stop limits the leverage of those who follow it, so the stop comes before liquidation: with a stop of X %, the maximum is the lesser of 20 and 100 ÷ (X + 1), rounded down. A stop of <num>4 %</num> allows up to <num>20x</num>; one of <num>9 %</num>, up to <num>10x</num>.",
+        "p2": "If you widen the stop, the app lowers to that maximum the subscribers who were above it, and each one gets a notice in Notifications. Open positions keep the leverage they were opened with; the new one applies from the next opening. Shortening the stop raises nobody's."
+      }
+    }
+  },
   "exchangesPage": {
     "filter": "Filter exchanges",
     "filterPlaceholder": "Filter exchanges…",
@@ -1146,6 +1255,7 @@
     "count_other": "{{count}} records",
     "listTitle": "Linked",
     "help": "One key is kept per exchange. Saving a new one replaces the previous one.",
+    "guideHint": "Recommended: a sub-account for the app. Why, <guide>in the Guide</guide>",
     "none": "No data",
     "columns": {
       "exchange": "Exchange",
@@ -1443,6 +1553,7 @@
         "keys": "The API keys you add for your exchanges. They are encrypted before they are stored, opened only to sign your orders, and never shown again except for their last four characters. A key that allows withdrawals is refused.",
         "balances": "The balances the app reads from your exchange account, to size your orders.",
         "strategies": "The strategies you create and subscribe to, and your settings: the share of your capital, the leverage, and whether you trade in simulation or live.",
+        "alertExpiry": "The day the TradingView alert of a strategy you create expires, if you enter one. It is used only to remind you, only you see it, and it is kept with that strategy's settings, like the rest of its data.",
         "trades": "Every order placed for you and its result: price, quantity, fees and profit or loss.",
         "acceptances": "Every acceptance of the terms and of this policy: which version you accepted and when.",
         "suspension": "If the administrator suspends your account, the date of the suspension.",

@@ -331,6 +331,7 @@ describe("the Discrepancies item and its badge", () => {
       "/strategies",
       "/strategies/explore",
       "/exchanges",
+      "/guide",
       "/discrepancies",
       "/users",
       "/settings",

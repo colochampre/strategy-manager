@@ -40,13 +40,15 @@ RD.5 (``openspec/changes/panel-redesign/tasks.md``):
 """
 
 from collections.abc import Collection
-from datetime import datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
 from strategy_manager.execution.domain.market_symbol import market_key
 from strategy_manager.notifications.application.ports import (
+    AlertExpiryFacts,
+    AlertExpirySourcePort,
     DiscrepancySourcePort,
     LoweredSeatFacts,
     LoweredSeatSourcePort,
@@ -73,6 +75,7 @@ from strategy_manager.notifications.domain.notification import (
     page_of,
     unseen_kinds,
 )
+from strategy_manager.shared.application.ports import ClockPort
 from strategy_manager.shared.domain.safety_event import SafetyEventKind
 
 DEFAULT_PAGE_SIZE = 30
@@ -113,7 +116,11 @@ class ReadNotifications:
         manual_positions: ManualPositionSourcePort,
         reconciled_closes: ReconciledCloseSourcePort,
         venue_mismatches: VenueMismatchSourcePort,
+        alert_expiries: AlertExpirySourcePort,
+        clock: ClockPort,
     ) -> None:
+        self._alert_expiries = alert_expiries
+        self._clock = clock
         self._venue_mismatches = venue_mismatches
         self._manual_positions = manual_positions
         self._reconciled_closes = reconciled_closes
@@ -162,6 +169,9 @@ class ReadNotifications:
                 _reconciled_close_item(c)
                 for c in await self._reconciled_closes.reconciled_closes(user_id)
             ]
+            today = self._clock.now().astimezone(UTC).date()
+            for expiry in await self._alert_expiries.alert_expiries(user_id):
+                items += _alert_items(expiry, today)
             # An admin already has the DISCREPANCY item for every such row, their own
             # included; the notice is for the user who cannot see the admin's page.
             if not is_admin:
@@ -319,6 +329,37 @@ def _reconciled_close_item(close: ReconciledCloseFacts) -> NotificationItem:
         exit_price=close.price,
         detail={"price_source": close.price_source},
     )
+
+
+#: How many days before its expiry day the first of an alert's two notices turns on.
+ALERT_WARNING_DAYS = 7
+
+
+def _alert_items(expiry: AlertExpiryFacts, today: date) -> list[NotificationItem]:
+    """The notices of one expiring TradingView alert whose day has come: one
+    ``ALERT_WARNING_DAYS`` days before and one on the day, each from its own day at 00:00 UTC.
+    Computed from the strategy's current date, so a changed or cleared date or an archived
+    strategy simply stops producing them. ``today`` is the clock's UTC calendar date."""
+    items: list[NotificationItem] = []
+    for days_before in (ALERT_WARNING_DAYS, 0):
+        starts_on = expiry.expires_on - timedelta(days=days_before)
+        if today < starts_on:
+            continue
+        items.append(
+            NotificationItem(
+                id=f"alert:{expiry.strategy_id}:{expiry.expires_on.isoformat()}:{days_before}",
+                kind=NotificationKind.NOTICE,
+                event=NotificationEvent.ALERT_EXPIRING,
+                occurred_at=datetime(starts_on.year, starts_on.month, starts_on.day, tzinfo=UTC),
+                strategy_id=str(expiry.strategy_id),
+                strategy_name=expiry.strategy_name,
+                detail={
+                    "expires_on": expiry.expires_on.isoformat(),
+                    "days_before": str(days_before),
+                },
+            )
+        )
+    return items
 
 
 #: The one reason a lowered seat gives: the author's stop moved the cap under it.

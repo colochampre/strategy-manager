@@ -32,6 +32,31 @@ const WARNING =
   "This URL contains the strategy's secret. It is shown only once: copy it now. It will not be shown again, and if you lose it you will have to regenerate the secret.";
 const CONSOLE_METHODS = ["log", "info", "warn", "error", "debug"] as const;
 
+/** What the API answers to a PATCH of the strategy: the row, before the body is merged into it. */
+const WEBHOOK_STRATEGY = {
+  id: ID,
+  name: "ETH Breakout",
+  exchange: "bybit",
+  venue: "usdt-m",
+  settlement_currency: "USDT",
+  fill_mode: "SKIP",
+  subscription: null,
+  enabled: false,
+  archived_at: null,
+  allowed_pairs: ["ETHUSDT"],
+  uptime: { seconds: 0, first_enabled_at: null, baseline: false },
+  visibility: "PRIVATE",
+  share_token: null,
+  secret_last4: "x4F2",
+  description: null,
+  subscribers: 0,
+  live_subscribers: 0,
+  created_at: null,
+  capital: null,
+  stop_loss_pct: "10.00",
+  tv_alert_expires_on: null,
+};
+
 type Answer = () => Promise<Response>;
 const originAnswers =
   (origin: unknown): Answer =>
@@ -52,6 +77,10 @@ interface Options {
   regenerate?: Answer;
   archived?: boolean;
   secretLast4?: string;
+  /** The author's TradingView alert date, or none; left out, the viewer is not the author and sees no expiry section. */
+  alertExpiresOn?: string | null;
+  /** What PATCH /strategies/{id} answers: a status, or the row with the body merged (the default). */
+  patchStatus?: number;
 }
 
 /** The block, with the webhook's host answered by `origin` and the regenerate route by `regenerate`. */
@@ -64,13 +93,22 @@ function setup(options: Options = {}) {
       calls.push({ url, init });
       if (url.endsWith(ORIGIN_PATH)) return (options.origin ?? originAnswers(HOST))();
       if (url.endsWith("/webhook-secret")) return (options.regenerate ?? regenerates(SECRET))();
+      if (init?.method === "PATCH" && url.endsWith(`/api/strategies/${ID}`)) {
+        if (options.patchStatus !== undefined) return Promise.resolve(jsonResponse({ detail: "no" }, options.patchStatus));
+        return Promise.resolve(jsonResponse({ ...WEBHOOK_STRATEGY, ...JSON.parse(String(init.body)) }));
+      }
       return Promise.reject(new Error(`unexpected fetch: ${url}`));
     }),
   );
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const tree = (strategyId: string) => (
     <QueryClientProvider client={queryClient}>
-      <WebhookMessage strategyId={strategyId} secretLast4={options.secretLast4 ?? LAST4} archived={options.archived ?? false} />
+      <WebhookMessage
+        strategyId={strategyId}
+        secretLast4={options.secretLast4 ?? LAST4}
+        archived={options.archived ?? false}
+        alertExpiresOn={options.alertExpiresOn}
+      />
     </QueryClientProvider>
   );
   const view = render(tree(ID));
@@ -527,5 +565,205 @@ describe("WebhookMessage", () => {
       expect(screen.getByRole("button", { name: T.done })).toBeInTheDocument();
       cleanup();
     });
+  });
+});
+
+describe("the panel's icon buttons (MT.1, ex19, L18)", () => {
+  it("draws the panel as a card, as ex19 does: the panel colour, a rule border and the card's padding", async () => {
+    setup();
+    await settle();
+
+    const panel = screen.getByRole("region", { name: "Connect a TradingView alert" });
+    expect(panel).toHaveClass("rounded-[10px]", "border", "border-rule", "bg-panel", "px-[22px]", "py-[18px]");
+  });
+
+  it("regenerates from an icon button to the right of the URL, named in its tooltip and its label", async () => {
+    setup();
+    await settle();
+
+    const button = regenerateButton();
+    expect(button).toHaveTextContent("");
+    expect(button.querySelector("svg")).toHaveClass("lucide-refresh-cw", "size-4");
+    expect(button.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    expect(button).toHaveAccessibleName("Regenerate secret");
+    fireEvent.mouseEnter(button.parentElement as HTMLElement);
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Regenerate secret");
+    const code = screen.getByLabelText("Webhook URL");
+    expect(code.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(button.closest("div")).toContainElement(code);
+  });
+
+  it("copies from an icon button to the right of the message, in the same row", async () => {
+    setup();
+    await settle();
+
+    const message = screen.getByRole("group", { name: "Alert message" });
+    const button = copyMessage();
+    expect(message.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(message.parentElement).toContainElement(button);
+    // The row holds the field and its button only: the label is above it, as the URL's is.
+    expect(message.parentElement).not.toContainElement(screen.getByText("Alert message"));
+    expect(button).toHaveAccessibleName("Copy message");
+  });
+
+  it("gives the URL and the message the same width: a field that grows beside a button of the same size", async () => {
+    setup();
+    await settle();
+
+    const url = screen.getByLabelText("Webhook URL");
+    const message = screen.getByRole("group", { name: "Alert message" });
+    for (const field of [url, message]) expect(field).toHaveClass("min-w-0", "grow");
+    expect(url.parentElement?.className).toBe(message.parentElement?.className);
+    expect(regenerateButton()).toHaveClass("size-11");
+    expect(copyMessage()).toHaveClass("size-11");
+  });
+
+  it("still opens the confirmation before it regenerates", async () => {
+    const { regenerateCalls } = setup();
+    await settle();
+
+    fireEvent.click(regenerateButton());
+
+    expect(confirmDialog()).toBeInTheDocument();
+    expect(regenerateCalls()).toHaveLength(0);
+  });
+
+  it("still copies, and says Copied once it has", async () => {
+    const writeText = stubClipboard();
+    setup();
+    await settle();
+
+    await press(copyMessage());
+
+    expect(writeText).toHaveBeenCalledWith(webhookMessage(ID));
+    expect(copyMessage()).toHaveAccessibleName("Copied");
+    expect(statusBeside(copyMessage())).toHaveTextContent("Copied");
+  });
+});
+
+describe("the alert's expiry in the panel (MT.1, ex19, L18)", () => {
+  const TODAY = new Date(2026, 10, 30, 15, 30);
+  const patches = (calls: Call[]) => calls.filter((call) => call.init?.method === "PATCH");
+  const section = () => screen.getByRole("heading", { level: 2, name: "Alert expiry" }).closest("form") as HTMLElement;
+  const dateInput = () => screen.getByLabelText("Alert expiry") as HTMLInputElement;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: TODAY });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("is shown to the author only: with no date prop there is no section", async () => {
+    setup();
+    await settle();
+
+    expect(screen.queryByRole("heading", { name: "Alert expiry" })).not.toBeInTheDocument();
+    expect(document.querySelector("input[type='date']")).toBeNull();
+  });
+
+  it("closes the panel with a dashed separator and a heading of the panel's own size, with its info button", async () => {
+    setup({ alertExpiresOn: "2026-12-20" });
+    await settle();
+
+    const heading = screen.getByRole("heading", { level: 2, name: "Alert expiry" });
+    expect(heading.className).toBe(screen.getByRole("heading", { level: 2, name: "Connect a TradingView alert" }).className);
+    expect(section()).toHaveClass("border-t", "border-dashed");
+    fireEvent.click(within(section()).getByRole("button", { name: "About the alert's expiry" }));
+    expect(
+      screen.getByText("Expiry of the TradingView alert. We will tell you in Notifications 7 days before and on the same day."),
+    ).toBeInTheDocument();
+    // It is the last thing in the panel.
+    expect(section().nextElementSibling).toBeNull();
+  });
+
+  it("shows the date in a 240 px date input with Save and Remove the date as icon buttons", async () => {
+    setup({ alertExpiresOn: "2026-12-20" });
+    await settle();
+
+    expect(dateInput()).toHaveAttribute("type", "date");
+    expect(dateInput().value).toBe("2026-12-20");
+    expect(dateInput()).toHaveClass("max-w-60");
+    const save = within(section()).getByRole("button", { name: "Save" });
+    const clear = within(section()).getByRole("button", { name: "Remove the date" });
+    expect(save).toHaveTextContent("");
+    expect(save.querySelector("svg")).toHaveClass("lucide-check");
+    expect(clear).toHaveTextContent("");
+    expect(clear.querySelector("svg")).toHaveClass("lucide-x");
+  });
+
+  it.each([
+    ["2026-12-20", "Expires in 20 days.", "text-ink-2"],
+    ["2026-12-07", "Expires in 7 days.", "text-decision"],
+    ["2026-11-30", "Expires today.", "text-decision"],
+    ["2026-11-28", "Expired 2 days ago: the strategy receives no signals.", "text-loss"],
+  ])("says %s as %s, in its tone, then the renewal and notice sentence", async (day, words, tone) => {
+    setup({ alertExpiresOn: day });
+    await settle();
+
+    expect(within(section()).getByText(words)).toHaveClass(tone);
+    expect(section()).toHaveTextContent(
+      "Renew the alert in TradingView and enter the new date here. We will notify you in Notifications 7 days before and on the same day.",
+    );
+  });
+
+  it("says there is no date when there is none, and offers no Remove", async () => {
+    setup({ alertExpiresOn: null });
+    await settle();
+
+    expect(dateInput().value).toBe("");
+    expect(within(section()).getByText("No date loaded.")).toBeInTheDocument();
+    expect(within(section()).queryByRole("button", { name: "Remove the date" })).not.toBeInTheDocument();
+    expect(within(section()).getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("saves the typed day with only that field", async () => {
+    const { calls } = setup({ alertExpiresOn: "2026-12-20" });
+    await settle();
+
+    fireEvent.change(dateInput(), { target: { value: "2027-02-01" } });
+    await press(within(section()).getByRole("button", { name: "Save" }));
+    await settle();
+
+    expect(patches(calls)).toHaveLength(1);
+    expect(patches(calls)[0]?.url).toMatch(new RegExp(`/api/strategies/${ID}$`));
+    expect(JSON.parse(String(patches(calls)[0]?.init?.body))).toEqual({ tv_alert_expires_on: "2027-02-01" });
+  });
+
+  it("removes the date by sending null", async () => {
+    const { calls } = setup({ alertExpiresOn: "2026-11-28" });
+    await settle();
+
+    await press(within(section()).getByRole("button", { name: "Remove the date" }));
+    await settle();
+
+    expect(patches(calls)).toHaveLength(1);
+    expect(JSON.parse(String(patches(calls)[0]?.init?.body))).toEqual({ tv_alert_expires_on: null });
+  });
+
+  it("says so when the server refuses, and keeps what was typed", async () => {
+    setup({ alertExpiresOn: null, patchStatus: 422 });
+    await settle();
+
+    fireEvent.change(dateInput(), { target: { value: "2026-12-20" } });
+    await press(within(section()).getByRole("button", { name: "Save" }));
+    await settle();
+
+    expect(screen.getByText("The date could not be saved. Try again.")).toBeInTheDocument();
+    expect(dateInput().value).toBe("2026-12-20");
+  });
+
+  it("tells it in Spanish, in usted", async () => {
+    await act(() => i18n.changeLanguage("es"));
+    setup({ alertExpiresOn: "2026-11-28" });
+    await settle();
+
+    const form = screen.getByRole("heading", { level: 2, name: "Vencimiento de la alerta" }).closest("form") as HTMLElement;
+    expect(within(form).getByText("Venció hace 2 días: la estrategia no recibe señales.")).toHaveClass("text-loss");
+    expect(form).toHaveTextContent(
+      "Renueve la alerta en TradingView y cargue aquí la nueva fecha. Le avisaremos en Notificaciones 7 días antes y el mismo día.",
+    );
+    expect(within(form).getByRole("button", { name: "Guardar" })).toBeInTheDocument();
+    expect(within(form).getByRole("button", { name: "Quitar la fecha" })).toBeInTheDocument();
   });
 });

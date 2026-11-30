@@ -7,7 +7,7 @@ FastAPI, SQLAlchemy or httpx.
 
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
 from uuid import UUID
@@ -138,6 +138,9 @@ class Strategy:
     # Where its positions are stopped, as a percentage of price from the entry (D5). A
     # change applies to openings made after it only.
     stop_loss_pct: StopLossPct = DEFAULT_STOP_LOSS_PCT
+    # The day the author's TradingView alert stops sending signals, as they typed it (MT.1):
+    # any calendar date, past included. A note for the author alone; no rule reads it.
+    tv_alert_expires_on: date | None = None
 
     def with_visibility(self, visibility: Visibility, new_token: Callable[[], str]) -> "Strategy":
         """This strategy at ``visibility``. Turning LINK makes a token with

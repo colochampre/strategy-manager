@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -165,7 +165,8 @@ describe("StrategyHeader webhook disclosure", () => {
     const controlled = () => document.getElementById(toggle().getAttribute("aria-controls") ?? "");
 
     expect(controlled()).not.toBeNull();
-    expect(controlled()).toBeEmptyDOMElement();
+    // Never opened, the block is not mounted: it reads no host and holds no secret.
+    expect(controlled()?.textContent).toBe("");
 
     fireEvent.click(toggle());
 
@@ -185,7 +186,7 @@ describe("StrategyHeader webhook disclosure", () => {
     }
   });
 
-  it("closes again on a second click and unmounts the block", () => {
+  it("closes again on a second click, and the closed block is out of the accessibility tree", () => {
     setup();
     fireEvent.click(toggle());
 
@@ -194,6 +195,9 @@ describe("StrategyHeader webhook disclosure", () => {
     expect(toggle()).toHaveAttribute("aria-expanded", "false");
     expect(webhookHeading()).toBeNull();
     expect(screen.queryByRole("group", { name: "Alert message" })).toBeNull();
+    const panel = document.getElementById(toggle().getAttribute("aria-controls") ?? "") as HTMLElement;
+    expect(panel).toHaveAttribute("inert");
+    expect(panel).toHaveAttribute("aria-hidden", "true");
   });
 
   it("test_collapsing_after_a_regeneration_leaves_nothing_in_the_cache_and_reopening_shows_the_placeholder_without_a_request", async () => {
@@ -230,5 +234,120 @@ describe("StrategyHeader webhook disclosure", () => {
 
     const button = screen.getByRole("button", { name: "Conectar una alerta de TradingView" });
     expect(button).toHaveAttribute("aria-expanded", "false");
+  });
+});
+
+describe("the webhook button tells the alert's state (MT.1, ex12, ex19, L18)", () => {
+  const TODAY = new Date(2026, 10, 30, 15, 30);
+  const button = () => screen.getByRole("button", { expanded: false });
+  const withDate = (day: string | null): Strategy => ({ ...STRATEGY, tv_alert_expires_on: day });
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: TODAY });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ["no date", null],
+    ["a date more than a week out", "2026-12-08"],
+  ])("keeps its text and its green outline with %s", (_name, day) => {
+    setup(withDate(day));
+
+    expect(button()).toHaveTextContent("Connect a TradingView alert");
+    expect(button()).toHaveClass("border-gain/45", "text-gain-bright");
+    expect(button()).not.toHaveAttribute("title");
+  });
+
+  it("says the alert expires in N days, in amber, with the date in its tooltip, from 7 days out", () => {
+    setup(withDate("2026-12-07"));
+
+    expect(button()).toHaveTextContent("TradingView alert: expires in 7 days");
+    expect(button()).toHaveClass("border-decision", "text-decision");
+    expect(button()).not.toHaveClass("border-gain/45");
+    expect(button()).toHaveAttribute("title", "The TradingView alert expires on Dec 7, 2026. Open it to update the date.");
+  });
+
+  it("says the alert expires today on the day, and in 1 day the day before", () => {
+    setup(withDate("2026-11-30"));
+    expect(button()).toHaveTextContent("TradingView alert: expires today");
+    expect(button()).toHaveClass("text-decision");
+    cleanup();
+
+    setup(withDate("2026-12-01"));
+    expect(button()).toHaveTextContent("TradingView alert: expires in 1 day");
+  });
+
+  it("says the alert expired, in red, once the date has passed", () => {
+    setup(withDate("2026-11-28"));
+
+    expect(button()).toHaveTextContent("TradingView alert: expired");
+    expect(button()).toHaveClass("border-loss", "text-loss");
+    expect(button()).toHaveAttribute("title", "The TradingView alert expired on Nov 28, 2026.");
+  });
+
+  it("is still the toggle of the panel in every state", () => {
+    setup(withDate("2026-11-28"));
+
+    fireEvent.click(button());
+
+    expect(screen.getByRole("button", { name: "TradingView alert: expired" })).toHaveAttribute("aria-expanded", "true");
+    expect(webhookHeading()).toBeInTheDocument();
+  });
+
+  it("says it in Spanish", async () => {
+    await i18n.changeLanguage("es");
+    setup(withDate("2026-12-07"));
+    expect(button()).toHaveTextContent("Alerta de TradingView: vence en 7 días");
+    expect(button()).toHaveAttribute("title", "La alerta de TradingView vence el 7 dic 2026. Ábralo para actualizar la fecha.");
+    cleanup();
+
+    setup(withDate("2026-11-30"));
+    expect(button()).toHaveTextContent("Alerta de TradingView: vence hoy");
+    cleanup();
+
+    setup(withDate("2026-11-28"));
+    expect(button()).toHaveTextContent("Alerta de TradingView: venció");
+    expect(button()).toHaveAttribute("title", "La alerta de TradingView venció el 28 nov 2026.");
+  });
+});
+
+describe("the webhook panel opens softly (MT.1, ex19, L18)", () => {
+  const panel = () => document.getElementById(toggle().getAttribute("aria-controls") ?? "") as HTMLElement;
+  const classesOf = (element: HTMLElement) => element.className.split(/\s+/);
+
+  it("animates its height and opacity for about 200 ms under motion-safe only", () => {
+    setup();
+
+    const tokens = classesOf(panel());
+    expect(tokens).toContain("motion-safe:transition-[grid-template-rows,opacity,visibility]");
+    expect(tokens).toContain("motion-safe:duration-200");
+    // Under prefers-reduced-motion nothing moves: no transition or duration is written without motion-safe.
+    for (const token of tokens.filter((candidate) => /(^|:)(transition|duration|animate)/.test(candidate))) {
+      expect(token.startsWith("motion-safe:"), token).toBe(true);
+    }
+  });
+
+  it("is collapsed and out of the accessibility tree while closed, and expanded once open", () => {
+    setup();
+
+    expect(classesOf(panel())).toContain("grid-rows-[0fr]");
+    expect(panel()).toHaveAttribute("inert");
+    expect(panel()).toHaveAttribute("aria-hidden", "true");
+
+    fireEvent.click(toggle());
+
+    expect(classesOf(panel())).toContain("grid-rows-[1fr]");
+    expect(panel()).not.toHaveAttribute("inert");
+    expect(panel()).not.toHaveAttribute("aria-hidden");
+  });
+
+  it("shows the expiry section to the author, whose own page this is", () => {
+    setup({ ...STRATEGY, tv_alert_expires_on: "2026-12-20" });
+    fireEvent.click(toggle());
+
+    expect(screen.getByRole("heading", { level: 2, name: "Alert expiry" })).toBeInTheDocument();
+    expect((screen.getByLabelText("Alert expiry") as HTMLInputElement).value).toBe("2026-12-20");
   });
 });

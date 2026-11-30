@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/shared/api/client";
-import { fetchStrategies } from "@/shared/api/strategies";
+import { fetchStrategies, setStrategyAlertExpiry } from "@/shared/api/strategies";
 import { jsonResponse } from "@/test/harness";
 
 function strategy(overrides: Record<string, unknown> = {}) {
@@ -51,5 +51,41 @@ describe("the creation date of a strategy", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse([strategy(overrides)])));
 
     await expect(fetchStrategies(false)).rejects.toBeInstanceOf(ApiError);
+  });
+});
+
+describe("the TradingView alert expiry of a strategy (MT.1)", () => {
+  it.each([
+    ["a date", { tv_alert_expires_on: "2026-12-05" }, "2026-12-05"],
+    ["a null", { tv_alert_expires_on: null }, null],
+    ["a field that is missing, as an older API sends", {}, undefined],
+  ])("accepts %s", async (_name, overrides, expected) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse([strategy(overrides)])));
+
+    const [row] = await fetchStrategies(false);
+    expect(row?.tv_alert_expires_on).toBe(expected);
+  });
+
+  it.each([
+    ["a number", { tv_alert_expires_on: 20_261_205 }],
+    ["text that is not a day", { tv_alert_expires_on: "soon" }],
+  ])("refuses a row with %s", async (_name, overrides) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse([strategy(overrides)])));
+
+    await expect(fetchStrategies(false)).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it("sends only the date, or null to clear it, to PATCH /strategies/{id}", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(strategy({ tv_alert_expires_on: "2026-12-05" })));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await setStrategyAlertExpiry("abc", "2026-12-05");
+    await setStrategyAlertExpiry("abc", null);
+
+    const bodies = fetchMock.mock.calls.map(([url, init]) => [String(url), init.method, init.body]);
+    expect(bodies).toEqual([
+      [expect.stringMatching(/\/api\/strategies\/abc$/), "PATCH", '{"tv_alert_expires_on":"2026-12-05"}'],
+      [expect.stringMatching(/\/api\/strategies\/abc$/), "PATCH", '{"tv_alert_expires_on":null}'],
+    ]);
   });
 });
