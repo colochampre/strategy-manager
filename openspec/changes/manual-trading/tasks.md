@@ -74,6 +74,12 @@ The owner's words are quoted as written.
       - Both services restarted: `strategy-api` and `strategy-worker` are `active`. `/api/notifications` answers `401` without identity, and the logs show 0 ERROR, CRITICAL or Traceback lines since the restart.
       - The panel bundle (pps.6) was built from a clean worktree of `origin/main`: 29 entries, SHA-256 `babbe3d187b5e16047076fab57a40b630954f4f9038390ec64706e80811b8df7`, checked on the VPS. `build.txt` reads `710a9dc2fe2b`, and the page answers 200 `text/html`.
       - The privacy version is now `2026-11-30-draft-8`, so every user accepts the policy again.
+  - *Follow-up delivered 2026-11-30 as PR #173* (merge `3a63c1951d7a`), after the owner saw My strategies spill in production (L20). Two commits:
+    - `d17b1fd7`: the Expiry head's note and the Regenerate and Copy tips open leftwards (a new optional `above-end` tooltip placement).
+    - `469453e5`: My strategies drops AuM and caps a name at 12rem; ex13 updated.
+    - **Measured** in headless Edge with the production names and figures: before, 1078 px of table in a 1064 px box; after, 37 px of slack with a long name cut. A 15rem cap was measured first and still spilled 11 px.
+    - **Gate.** `npm run lint` 0; full `vitest` 4536 passed. Frontend only, no migration, no restart.
+    - **Deploy, run by the owner**, by `panel_3a63c1951d7a.sh` (pps.6). The bundle was built from a clean worktree of `origin/main`, SHA-256 `d284533db773abbcf36c0cac76795a82625e77615e01625275fef5ba421b22bd`, and checked on the VPS. `build.txt` and the checkout both name `3a63c1951d7a`; 0 backend files changed since `710a9dc2fe2b`; the panel answers `200 text/html`.
 - [x] MT.2 (S2, S3) The alert routing. Contract first, from a mapping of `reconciliation/` and `notifications/`.
   - Mapped 2026-11-28 by a read-only Sonnet explorer. What it found:
     - `attention.py:sort_confirmed` has two callers: `AnnounceNeedsOwner` (the Telegram ERROR and the daily reminder) and `ReadConfirmed` (`GET /reconciliation/confirmed`, which feeds the nav badge, the Discrepancies page and the admin's Notifications feed).
