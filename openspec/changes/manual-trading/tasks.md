@@ -19,6 +19,7 @@ The owner's words are quoted as written.
 
 - **S6 A venue found flat that real fills cannot book is closed by the system itself.** L9: "Siempre que se puedan corregir las discrepancias sin que intervenga el admin o el usuario, se debe hacer así." The close is a reconciled close at an estimated price, whose PnL may be inexact (the procedure the owner accepted in L9); its contract, MT.5a, was approved in L12.
 - **S7 A discrepancy the system cannot correct reaches whoever can act on it, told apart by its origin.** L9: "the system tells its own faults from manual trades, a manual trade reaches its user only and only when it affects one of their strategies", while the system's own faults keep L8's "Sí, que le llegue a los dos." Its contract, MT.5b, was approved in L13.
+- **S8 An opening on the same side as another strategy's open position on the same pair is refused, at the opening.** L14: "Si, me parece bien. Rechaza al abrir." Two subscriptions on one pair stay allowed; only an opening that would overlap another strategy's position is refused.
 
 ## Tasks
 
@@ -265,6 +266,34 @@ The owner's words are quoted as written.
       - The bundle (pps.6), built from a clean worktree of `origin/main` at `61c8c9c28b04`: 29 entries, SHA-256 `b8586b8f0e38d7b8fe962a2a58e5866a0940730dc4bcee095b6358bb60a0d831`. The VPS answered the checksum `OK`, `readable`, `bundle 61c8c9c28b04`, `panel: 200 text/html`.
       - `401` without identity on `/api/notifications` and on `/api/reconciliation/discrepancies`, and 0 ERROR, CRITICAL or Traceback lines since the restart.
   - **Next, not in MT.5b:** the Guide's ex17 update (L10: several strategies on one pair, same side and opposite sides), then MT.1.
+- [ ] MT.6 (S8) Refuse an opening on the same side as another strategy's open position on the same pair. Contract first.
+  - **Why.** Found 2026-11-29 while drafting the Guide's text for L10. On a one-way account the venue holds ONE position per market, and both venues' stops cover the WHOLE position: Bybit's with `tpslMode "Full"` (`bybit/trade_client.py:252-263`), Binance's with `closePosition "true"` (`binance/trade_client.py:422-457`). So with two strategies on one side:
+    - Bybit keeps one Full stop per position, so the second strategy's stop most likely replaces the first's, whose record then goes `GONE` with a WARNING (`watch_protective_stops.py:210-213`). The first strategy is then protected at the other's level: cut earlier, or allowed to lose more than its own stop. Near the leverage cap, the liquidation of the averaged position can come before the wider stop (e.g. two 4% stops at 20x, entries 100,000 and 97,000).
+    - Binance documents a refusal (-4130) for a second `closePosition` stop in one direction; if so, the second opening ends in a `SAFETY_CLOSE`. If both rest, the nearer one closes both.
+    - Whichever stop fires closes both allocations. The watcher finds more closed than the stop's allocation holds, books nothing, logs an ERROR and leaves the stop `RESTING` (`watch_protective_stops.py:250-271`), which also blocks MT.5a's reconciled close (`reconciled_close.py:225-233`). Both positions stay open in the ledger and their margin reserved until the admin acts.
+    - Not verified live: whether the second stop replaces, coexists with, or is refused by each venue.
+  - **Contract, approved by the owner (L15).** Route: inline by the parent; then the parent's full gates and an independent verifier.
+    - **When.** MT.4's rule widened: a LIVE opening is refused when the same user holds, on the same market (exchange, venue, settlement currency, the symbol in any spelling), a LIVE position of another strategy on EITHER side. "Holds" is MT.4's: a filled allocation with a non-zero net of live fills, or an active reservation (PENDING or SUBMITTED) whose signal is on that market.
+    - **Codes.** The opposite side keeps `OPPOSITE_POSITION_HELD`, unchanged. The same side is a new code, `SAME_SIDE_POSITION_HELD`. When other strategies hold both sides, the opposite code wins.
+    - **Not refused:** the strategy's own allocation (a REVERSE whose close is in flight, and `HoldingGuard`'s own cases), simulated openings and positions, positions opened by hand, and two subscriptions on one pair that never overlap.
+    - **Where.** The same place as MT.4: inside the pool lock, in `AllocateCapital.allocate`, after the key re-check, through the existing `MarketHoldingsPort`; no new read.
+    - **Outcome.** As MT.4: recorded as a lock refusal, no capital reserved, no order sent, no safety event; a refused REVERSE ends flat. When the other strategy closes, the refused one does not open late: it waits for its next opening signal.
+    - **The user is told.** `SAME_SIDE_POSITION_HELD` joins `NOTICE_REASONS`, listed as an opening refusal. The notice names the pair and the exchange and says that another of the user's strategies already holds it on the same side, that the exchange would keep one position and one stop for both, and that no capital was reserved. EN and ES copy; the Spanish uses "usted".
+    - **What fails without a log line:** each refusal logs a WARNING, as MT.4's, naming the delivery, both strategies, the market and the pool.
+    - **Already open in production:** the deploy script counts, read-only, the users and markets that hold LIVE positions of two strategies on the same side today. Nothing is changed for them.
+    - **Tests:** RED first on assertions; a unit test per case above; the rule's same-side and both-sides cases; an integration test on real PostgreSQL with a different spelling on each side; the lock-hold race for two same-side openings (MT.4's same-side control becomes a refusal); the notice end to end.
+    - **Spec:** `openspec/specs/capital-allocation/spec.md`, "Opposite-Position Refusal" widened to any side.
+    - Privacy: the notice tells a user about their own positions. No new sharing, so no privacy version bump.
+    - Risk: items 2 (a guard on openings) and 4 (decided inside the pool lock); an independent verifier after the gates.
+  - **Built** inline by the parent, RED first on assertions (5 backend tests, the router's new parameter, 2 page tests; the rule's new function was first a stub returning `None`, so its tests failed on assertions, not on an import):
+    - `allocation/domain/opposite_position.py`: `same_side_holder` and `SAME_SIDE_POSITION_HELD_SKIP_REASON`; both holders share `_lowest_other` (another strategy, the given side, the lowest id).
+    - `AllocateCapital`: after MT.4's check and through the same read, a same-side holder refuses through `_skip_in_lock`, with a WARNING naming the delivery, the signal, both strategies, the market and the pool.
+    - `SAME_SIDE_POSITION_HELD` in `NOTICE_REASONS` and in the page's opening refusals, with EN and ES copy naming the pair and the exchange.
+    - Tests: the rule (same side either way, never the opposite side or the own strategy, the lowest id); the use case (long and short refused, nothing reserved, the WARNING, the event order, both sides held give the opposite code, the own same-side allocation not refused, a simulated opening never asks); on real PostgreSQL the same-side race is now refused, and its control is a race on another market; the notice through the router and the page, in EN and ES.
+    - Proven by mutation: dropping the own-strategy exclusion turned 6 tests red; skipping the opposite check turned the both-sides test red.
+    - `openspec/specs/capital-allocation/spec.md`: "Opposite-Position Refusal" became "Shared-Position Refusal", with a same-side race scenario and another-market control.
+  - **Then:** the Guide's ex17 text for L10 says both cases are refused and why; then MT.1.
+  - **Not in MT.6 (L14):** a statistic for the user of the openings skipped or lost, in count and percentage, by cause (no capital available, an overlap). To be proposed as its own change.
 
 ## Log
 
@@ -281,3 +310,5 @@ The owner's words are quoted as written.
 - L11 (2026-11-28, owner, on the MT.4 contract: a LIVE opening refused, inside the pool lock, when another strategy of the same user holds a LIVE position on the opposite side of the same pair, code `OPPOSITE_POSITION_HELD`, a notice to the user): "Si, apruebo"
 - L12 (2026-11-29, owner, on the MT.5a contract: a flat venue still unbooked an hour after confirmation, never while a stop rests, closed by the system as a reconciled close at the mark price of the minute it was first seen flat, cause `RECONCILED`, migration 0050, a notice to the user, nothing to the admin): "Apruebo"
 - L13 (2026-11-29, owner, on the MT.5b contract: a sign of a system fault, a SUBMITTED or FAILED attempt on the market in the 7 days before the row was first seen, sends a row to both; a row with no sign that cannot be booked, a position or a reduction, goes to its user only; every row that reaches the admin also reaches its user; no migration): "Apruebo"
+- L14 (2026-11-29, owner, after the assistant's analysis of two strategies on one side of one pair, and on refusing at the opening rather than at the subscription): "Si, me parece bien. Rechaza al abrir. Además me quedé pensando que al usuario le podría servir tener una estadística de la cantidad y % de operaciones omitidas o perdidas, ya sea por falta de capital disponible, o este tipo de superposiciones" Decided: same-side openings are refused at the opening (MT.6); the statistic is a separate change.
+- L15 (2026-11-29, owner, on the MT.6 contract: a LIVE opening refused, inside the pool lock, when another strategy of the same user holds the same pair on the same side, code `SAME_SIDE_POSITION_HELD`, a notice to the user; no migration): "Apruebo"
