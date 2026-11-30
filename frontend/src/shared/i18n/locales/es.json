@@ -36,7 +36,7 @@
     "authored": "Las estrategias que usted escribió en el exchange seleccionado.",
     "account": "Revise sus datos y elija el modo y el idioma del panel.",
     "exchanges": "Administre las claves de API de los exchanges vinculados a su cuenta.",
-    "guide": "Recomendaciones para operar con la app sin sorpresas, y recordatorios de lo que vence.",
+    "guide": "Recomendaciones para operar con la app sin sorpresas.",
     "trades": "Todas sus operaciones, de todas sus estrategias, en un solo lugar.",
     "users": "Las cuentas del panel. Visible solo para administradores.",
     "notFound": "La página que busca no existe o ya no está disponible."

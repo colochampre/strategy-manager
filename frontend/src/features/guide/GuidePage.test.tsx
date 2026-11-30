@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GuidePage } from "@/features/guide/GuidePage";
 import i18n from "@/shared/i18n";
-import es from "@/shared/i18n/locales/es.json";
 import { jsonResponse, lock, renderAt, stubApi, unlock } from "@/test/harness";
 
 function strategy(overrides: Record<string, unknown> = {}) {
@@ -117,6 +116,8 @@ describe("who sees which card", () => {
 
     expect(await screen.findByRole("heading", { level: 1, name: "Guide" })).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toHaveTextContent("Guide");
+    // The Reminders card left the Guide (L18), so the subtitle no longer promises reminders (owner, L19).
+    expect(screen.queryByText("Recommendations for using the app without surprises.")).toBeInTheDocument();
   });
 });
 
@@ -206,7 +207,7 @@ describe("the recommendations", () => {
     expect(await screen.findByRole("heading", { level: 2, name: "Sus estrategias" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { level: 2, name: "Recordatorios" })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Guía" })).toBeInTheDocument();
-    expect(screen.getByText(es.pageHeader.guide)).toBeInTheDocument();
+    expect(screen.queryByText("Recomendaciones para operar con la app sin sorpresas.")).toBeInTheDocument();
     for (const title of [
       "Use una subcuenta para la app",
       "Sin subcuenta: no opere a mano los pares de sus estrategias abiertas",

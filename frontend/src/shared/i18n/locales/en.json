@@ -36,7 +36,7 @@
     "authored": "The strategies you wrote on the selected exchange.",
     "account": "Review your details and choose the panel's mode and language.",
     "exchanges": "Manage the API keys of the exchanges linked to your account.",
-    "guide": "Recommendations for working with the app without surprises, and reminders of what expires.",
+    "guide": "Recommendations for using the app without surprises.",
     "trades": "All your trades, from all your strategies, in one place.",
     "users": "The panel's accounts. Visible to administrators only.",
     "notFound": "The page you are looking for does not exist or is no longer available."
