@@ -346,6 +346,7 @@ tr:last-child td{border-bottom:0}
 
 /* strategy page (ex11, ex12): the real page's grid, the record beside a 25rem (400 px) aside, gap-9 (36 px) */
 .i-copy{--i:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect width='14' height='14' x='8' y='8' rx='2' ry='2'/><path d='M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2'/></svg>")}
+.i-refresh{--i:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8'/><path d='M21 3v5h-5'/><path d='M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16'/><path d='M8 16H3v5'/></svg>")}
 .i-globe{--i:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='10'/><path d='M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20'/><path d='M2 12h20'/></svg>")}
 .i-useradd{--i:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/><circle cx='9' cy='7' r='4'/><line x1='19' x2='19' y1='8' y2='14'/><line x1='22' x2='16' y1='11' y2='11'/></svg>")}
 .pg{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:36px;align-items:start}
@@ -449,6 +450,20 @@ tr:last-child td{border-bottom:0}
 .rm .left{font-size:12.5px;color:var(--ink-3);text-align:right}
 .rm .left.soon{color:var(--decision)}
 .rm-n{padding:12px 22px 16px;border-top:1px solid var(--rule-soft)}
+.xp{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 8px;margin-left:-8px;border:1px dashed transparent;border-radius:6px;background:none;color:var(--ink-2);font:inherit;cursor:pointer;white-space:nowrap}
+.xp:hover{border-color:var(--rule-strong)}
+.xp .ic{width:13px;height:13px;color:var(--ink-3)}
+.xp.soon,.xp.soon .ic{color:var(--decision)}
+.xp.late,.xp.late .ic{color:var(--loss)}
+.btn.xb.soon{border-color:var(--decision);color:var(--decision)}
+.btn.xb.late{border-color:var(--loss);color:var(--loss)}
+.xf{display:flex;flex-direction:column;gap:8px;padding-top:14px;border-top:1px dashed var(--rule-soft)}
+.xf .ar .sel{max-width:240px}
+.xp.mt{color:var(--gain)}
+.xp.mt .ic{color:var(--gain)}
+.xpop{position:absolute;z-index:2;right:0;top:calc(100% + 6px);width:260px;padding:14px;background:var(--panel-2);border:1px solid var(--rule-strong);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:10px;text-align:left;font-size:12.5px;color:var(--ink-2);white-space:normal}
+.xpop .ar .sel{height:34px}
+.xpop .acts{display:flex;justify-content:space-between;gap:8px}
 /* ex18, the discrepancies as tables; the foot's group opens upward */
 .side-foot .sub.up{margin:4px 0 2px 21px}
 .tbl-w tr.grp th{background:var(--panel);padding-top:12px;padding-bottom:6px;font:500 11px var(--font-mono);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3)}
@@ -1432,7 +1447,7 @@ tr:last-child td{border-bottom:0}
 
 <!-- ============ ex12 ============ -->
 <section class="screen" id="ex12">
-<p class="cap">ex12 — Estrategia propia, escritorio (StrategyDetailPage), llegando desde Mis estrategias. Con botones de exchange: la página real fija el exchange elegido al de la estrategia (Bybit), así que los botones la siguen. Estado dibujado: activada, visibilidad "Con enlace" (muestra el enlace; una pública no lleva bloque de compartir y una privada muestra códigos), con una posición abierta; el panel del webhook va cerrado, como en la página real. Misma rejilla que ex11: 400 px de aside, 36 px de separación. Las posiciones abiertas, las operaciones cerradas y Eliminar van a todo el ancho, bajo la rejilla. Ajustes propuestos solo en el prototipo: el botón del webhook baja a la fila de la autoría (en la fila del título no cabe en 664 px) y Desactivar ocupa más ancho que Archivar (a mitades, su texto se partía). CAMBIO RD.7a (S14): "Acerca de esta estrategia" (con su lápiz de edición) pasa a una tarjeta antes de Rendimiento, en el lugar que "Saldo disponible" ocupa en el Panel de control, y debajo, en la misma tarjeta, la fila de cifras (PnL total en USDT y %, Caída máxima, Tasa de acierto, AuM) que estaba en Rendimiento, con los estilos de la tarjeta de encabezado del Panel de control. Rendimiento conserva el selector y el gráfico; el aside y las demás secciones no cambian.</p>
+<p class="cap">ex12 — Estrategia propia, escritorio (StrategyDetailPage), llegando desde Mis estrategias. Con botones de exchange: la página real fija el exchange elegido al de la estrategia (Bybit), así que los botones la siguen. Estado dibujado: activada, visibilidad "Con enlace" (muestra el enlace; una pública no lleva bloque de compartir y una privada muestra códigos), con una posición abierta; el panel del webhook va cerrado, como en la página real. Misma rejilla que ex11: 400 px de aside, 36 px de separación. Las posiciones abiertas, las operaciones cerradas y Eliminar van a todo el ancho, bajo la rejilla. Ajustes propuestos solo en el prototipo: el botón del webhook baja a la fila de la autoría (en la fila del título no cabe en 664 px) y Desactivar ocupa más ancho que Archivar (a mitades, su texto se partía). CAMBIO RD.7a (S14): "Acerca de esta estrategia" (con su lápiz de edición) pasa a una tarjeta antes de Rendimiento, en el lugar que "Saldo disponible" ocupa en el Panel de control, y debajo, en la misma tarjeta, la fila de cifras (PnL total en USDT y %, Caída máxima, Tasa de acierto, AuM) que estaba en Rendimiento, con los estilos de la tarjeta de encabezado del Panel de control. Rendimiento conserva el selector y el gráfico; el aside y las demás secciones no cambian. PROPUESTA (manual-trading MT.1): el botón del webhook dice el estado de la alerta y lleva a su fecha, que está dentro de su panel (ex19). Sin fecha, o con más de 7 días, sigue igual: "Conectar una alerta de TradingView". Con 7 días o menos, en ámbar: "Alerta de TradingView: vence en N días" (o "vence hoy"), dibujado aquí. Ya vencida, en rojo: "Alerta de TradingView: venció". El tooltip da la fecha. Ajustes de la estrategia no cambia.</p>
 <div class="frame">
   <aside class="side">
     <div class="side-top">
@@ -1475,7 +1490,7 @@ tr:last-child td{border-bottom:0}
           <div class="hd-row"><div class="hd">
             <p class="sub-t sc-by">de María Gómez</p>
             <div class="sc-mk"><span>Bybit · USDT-M · USDT</span><span>·</span><span class="dt"><i class="ic i-calendar"></i>21 oct 2026 – 24 nov 2026</span></div></div>
-            <button class="btn"><i class="ic i-zap"></i>Conectar una alerta de TradingView</button></div>
+            <button class="btn xb soon" title="La alerta de TradingView vence el 1 dic 2026. Ábralo para actualizar la fecha."><i class="ic i-zap"></i>Alerta de TradingView: vence en 7 días</button></div>
         </div>
 
         <div class="card hc">
@@ -1610,7 +1625,7 @@ tr:last-child td{border-bottom:0}
 
 <!-- ============ ex13 ============ -->
 <section class="screen" id="ex13">
-<p class="cap">ex13 — PROPUESTA (S15), para comparar con ex10: Mis estrategias como tabla, al estilo de las Posiciones abiertas del Panel de control. Mismas tres estrategias y mismos controles encima (búsqueda, orden, "Nueva estrategia", botones de exchange). Dónde fue cada cosa de la tarjeta: el punto junto al nombre es el interruptor Activada/Desactivada (gain = activada, gris = desactivada; el texto va en el tooltip); el interruptor pasa a un botón de texto al final de la fila, "Desactivar" en loss y "Activar" en gain, los dos del mismo ancho; "USDT-M" va en el encabezado de Pares (todas las filas lo son); el período "21 oct 2026 – 24 nov 2026" muestra su inicio y el rango completo está en el tooltip; PnL en USDT y % son dos columnas; suscriptores y AuM son dos columnas; Tasa de acierto junta el % y la razón. Ajustes del dueño (L21): PnL (%) y Caída máx. llevan "%"; sin la columna Abierta (la posición se ve al entrar a la estrategia); Acierto alineado a la izquierda; "Mostrar archivadas" sale de la tarjeta de búsqueda y es el enlace de la nota al pie de la tabla. L22: con más de un par, Pares dice cuántos ("2 pares") y el detalle va en el tooltip; con uno solo, el símbolo.</p>
+<p class="cap">ex13 — PROPUESTA (S15), para comparar con ex10: Mis estrategias como tabla, al estilo de las Posiciones abiertas del Panel de control. Mismas tres estrategias y mismos controles encima (búsqueda, orden, "Nueva estrategia", botones de exchange). Dónde fue cada cosa de la tarjeta: el punto junto al nombre es el interruptor Activada/Desactivada (gain = activada, gris = desactivada; el texto va en el tooltip); el interruptor pasa a un botón de texto al final de la fila, "Desactivar" en loss y "Activar" en gain, los dos del mismo ancho; "USDT-M" va en el encabezado de Pares (todas las filas lo son); el período "21 oct 2026 – 24 nov 2026" muestra su inicio y el rango completo está en el tooltip; PnL en USDT y % son dos columnas; suscriptores y AuM son dos columnas; Tasa de acierto junta el % y la razón. Ajustes del dueño (L21): PnL (%) y Caída máx. llevan "%"; sin la columna Abierta (la posición se ve al entrar a la estrategia); Acierto alineado a la izquierda; "Mostrar archivadas" sale de la tarjeta de búsqueda y es el enlace de la nota al pie de la tabla. L22: con más de un par, Pares dice cuántos ("2 pares") y el detalle va en el tooltip; con uno solo, el símbolo. PROPUESTA (manual-trading MT.1): una columna más, Vencimiento (de la alerta de TradingView; el encabezado lo explica en su tooltip), antes del botón Activar/Desactivar. La celda es un botón: la fecha en ink-2; en ámbar con 7 días o menos; "Venció" en rojo cuando ya pasó, porque la estrategia dejó de recibir señales (decisión 65: el rojo dice que algo anda mal, siempre con palabras; la fecha y los días, en el tooltip); "Cargar" en gain sin fecha. Al hacer clic abre un panel con la fecha, Quitar, Cancelar y Guardar (dibujado abierto desde la última fila, la vencida). La misma fecha se edita en el panel del webhook de la estrategia (ex19).</p>
 <div class="frame">
   <aside class="side">
     <div class="side-top">
@@ -1655,14 +1670,15 @@ tr:last-child td{border-bottom:0}
         <button class="sb">Antigüedad</button><button class="sb">Operaciones cerradas</button><button class="sb on">Rendimiento<i class="ic i-arrdown"></i></button><button class="sb">Suscriptores</button><button class="sb">Capital</button></div>
     </div></div>
 
-    <div class="card">
+    <div class="card" style="position:relative">
       <div class="card-h"><h2>Estrategias</h2><span class="chip-n">3 estrategias</span></div>
+      <div class="xpop" style="top:252px;right:118px;width:310px"><b style="color:var(--ink);font-weight:500">Vencimiento de la alerta de TradingView</b><div class="ar"><div class="sel"><span class="num">22 nov 2026</span><i class="ic i-calendar"></i></div></div><span class="xs"><span style="color:var(--loss)">Venció hace 2 días: la estrategia no recibe señales.</span> Renueve la alerta en TradingView y cargue aquí la nueva fecha. Le avisaremos en Notificaciones 7 días antes y el mismo día.</span><div class="acts"><button class="btn sm">Quitar</button><span style="display:flex;gap:8px"><button class="btn sm">Cancelar</button><button class="btn sm fill" style="height:30px">Guardar</button></span></div></div>
       <div class="tbl-w t"><table>
-        <thead><tr><th>Estrategia</th><th>Pares (USDT-M)</th><th>Desde</th><th>PnL (USDT)</th><th>PnL (%)</th><th>Caída máx.</th><th>Acierto</th><th class="r">Subs.</th><th class="r">AuM (USDT)</th><th></th></tr></thead>
+        <thead><tr><th>Estrategia</th><th>Pares (USDT-M)</th><th>Desde</th><th>PnL (USDT)</th><th>PnL (%)</th><th>Caída máx.</th><th>Acierto</th><th class="r">Subs.</th><th class="r">AuM (USDT)</th><th><span class="tip" title="Vencimiento de la alerta de TradingView. Le avisaremos en Notificaciones 7 días antes y el mismo día.">Vencimiento</span></th><th></th></tr></thead>
         <tbody>
-          <tr><td><span class="nm"><i class="sd g" title="Activada"></i><a class="lk">ETH Mean Reversion</a></span></td><td class="num" title="ETHUSDT, BTCUSDT"><span class="tip">2 pares</span></td><td title="21 oct 2026 – 24 nov 2026">21 oct 2026</td><td class="num gain">+187,25</td><td class="num gain">+5,2%</td><td class="num loss">−4,8%</td><td class="num">61% · 11/18</td><td class="r num">9</td><td class="r num">4.200,00</td><td class="r"><button class="btn sm danger tg">Desactivar</button></td></tr>
-          <tr><td><span class="nm"><i class="sd" title="Desactivada"></i><a class="lk">BTC Range Fade 1h</a></span></td><td class="num">BTCUSDT</td><td title="09 nov 2026 – 24 nov 2026">09 nov 2026</td><td class="num loss">−9,10</td><td class="num loss">−0,4%</td><td class="num loss">−2,3%</td><td class="num">40% · 2/5</td><td class="r num">0</td><td class="r num">—</td><td class="r"><button class="btn sm line tg">Activar</button></td></tr>
-          <tr><td><span class="nm"><i class="sd g" title="Activada"></i><a class="lk">Momentum 15m</a></span></td><td class="num">SOLUSDT</td><td title="22 nov 2026 – 24 nov 2026">22 nov 2026</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="r num">0</td><td class="r num">—</td><td class="r"><button class="btn sm danger tg">Desactivar</button></td></tr>
+          <tr><td><span class="nm"><i class="sd g" title="Activada"></i><a class="lk">ETH Mean Reversion</a></span></td><td class="num" title="ETHUSDT, BTCUSDT"><span class="tip">2 pares</span></td><td title="21 oct 2026 – 24 nov 2026">21 oct 2026</td><td class="num gain">+187,25</td><td class="num gain">+5,2%</td><td class="num loss">−4,8%</td><td class="num">61% · 11/18</td><td class="r num">9</td><td class="r num">4.200,00</td><td><button class="xp soon" title="Vence en 7 días. Clic para actualizar la fecha."><i class="ic i-calendar"></i>1 dic 2026</button></td><td class="r"><button class="btn sm danger tg">Desactivar</button></td></tr>
+          <tr><td><span class="nm"><i class="sd" title="Desactivada"></i><a class="lk">BTC Range Fade 1h</a></span></td><td class="num">BTCUSDT</td><td title="09 nov 2026 – 24 nov 2026">09 nov 2026</td><td class="num loss">−9,10</td><td class="num loss">−0,4%</td><td class="num loss">−2,3%</td><td class="num">40% · 2/5</td><td class="r num">0</td><td class="r num">—</td><td><button class="xp mt" title="Sin fecha cargada. Clic para cargarla."><i class="ic i-calendar"></i>Cargar</button></td><td class="r"><button class="btn sm line tg">Activar</button></td></tr>
+          <tr><td><span class="nm"><i class="sd g" title="Activada"></i><a class="lk">Momentum 15m</a></span></td><td class="num">SOLUSDT</td><td title="22 nov 2026 – 24 nov 2026">22 nov 2026</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="r num">0</td><td class="r num">—</td><td><button class="xp late" title="Venció el 22 nov 2026, hace 2 días. Clic para actualizar la fecha."><i class="ic i-calendar"></i>Venció</button></td><td class="r"><button class="btn sm danger tg">Desactivar</button></td></tr>
         </tbody></table></div>
       <p class="hint tb-foot"><i class="ic i-archive"></i>Hay 1 estrategia archivada oculta. <a class="lk">Mostrar archivadas</a></p>
     </div>
@@ -1854,7 +1870,7 @@ tr:last-child td{border-bottom:0}
 
 <!-- ============ ex17 ============ -->
 <section class="screen" id="ex17">
-<p class="cap">ex17 — PROPUESTA (manual-trading MT.0, L2, L3): la Guía, una sección de recomendaciones y recordatorios, no un aviso suelto. Entrada propia en la barra lateral, después de Vincular exchange, con un libro. Arriba, Recordatorios: lo que vence y es de este usuario. Hoy, el vencimiento de las alertas de TradingView de las estrategias propias. TradingView no avisa antes de que una alerta venza, y la app no puede leer esa fecha, así que el autor la carga a mano (Cargar fecha). La app le avisa en Notificaciones 7 días antes y el mismo día, como un Aviso. La tarjeta aparece solo para quien publica estrategias. Debajo, las recomendaciones por tema, cada una plegable, con el exchange al que aplica a la derecha (Binance, Bybit, o Todos). La primera abierta: la subcuenta, Recomendada, nunca obligatoria. Cada recomendación de un exchange lo nombra (L2). Atajos que llevan aquí, sin repetir el texto: una línea en Vincular exchange ("Recomendado: una subcuenta para la app. Por qué, en la Guía") y el aviso de vencimiento en Notificaciones. Ninguna recomendación se descarta ni se marca como leída: es una guía, no una bandeja. Agregado por L10 (manual-trading MT.4 y MT.6): "Dos estrategias en el mismo par no operan a la vez", abierta aquí para la revisión; explica los dos rechazos, en sentido opuesto y en el mismo sentido, y por qué. Para MT.1, todas las recomendaciones están abiertas aquí para revisar su texto; en el panel arranca abierta solo la primera de cada tarjeta.</p>
+<p class="cap">ex17 — PROPUESTA (manual-trading MT.0, L2, L3): la Guía, una sección de recomendaciones y recordatorios, no un aviso suelto. Entrada propia en la barra lateral, después de Vincular exchange, con un libro. Arriba, Recordatorios: lo que vence y es de este usuario. Hoy, el vencimiento de las alertas de TradingView de las estrategias propias. TradingView no avisa antes de que una alerta venza, y la app no puede leer esa fecha, así que el autor la carga a mano (Cargar fecha). La app le avisa en Notificaciones 7 días antes y el mismo día, como un Aviso. La tarjeta aparece solo para quien publica estrategias. Debajo, las recomendaciones por tema, cada una plegable, con el exchange al que aplica a la derecha (Binance, Bybit, o Todos). La primera abierta: la subcuenta, Recomendada, nunca obligatoria. Cada recomendación de un exchange lo nombra (L2). Atajos que llevan aquí, sin repetir el texto: una línea en Vincular exchange ("Recomendado: una subcuenta para la app. Por qué, en la Guía") y el aviso de vencimiento en Notificaciones. Ninguna recomendación se descarta ni se marca como leída: es una guía, no una bandeja. Agregado por L10 (manual-trading MT.4 y MT.6): "Dos estrategias en el mismo par no operan a la vez", abierta aquí para la revisión; explica los dos rechazos, en sentido opuesto y en el mismo sentido, y por qué. Para MT.1, todas las recomendaciones están abiertas aquí para revisar su texto; en el panel arranca abierta solo la primera de cada tarjeta. CAMBIO MT.1 (L18): la tarjeta Recordatorios sale de la Guía; la fecha se ve y se edita en la columna Vencimiento de Mis estrategias (ex13) y en el panel del webhook de la estrategia (ex12, ex19); la Guía queda solo con recomendaciones, y "Sus estrategias" sigue mostrándose solo a quien publica estrategias.</p>
 <div class="frame">
   <aside class="side">
     <div class="side-top">
@@ -1887,14 +1903,6 @@ tr:last-child td{border-bottom:0}
     <div class="crumb"><i class="ic i-home"></i><i class="ic i-right"></i><b>Guía</b></div>
     <h1>Guía</h1>
     <p class="sub-t">Recomendaciones para operar con la app sin sorpresas, y recordatorios de lo que vence.</p>
-
-    <div class="card">
-      <div class="card-h"><h2>Recordatorios</h2><span class="chip-n">3 alertas</span></div>
-      <p class="help" style="padding:6px 22px 0;margin-bottom:10px"><i class="ic i-calendar"></i>Vencimiento de las alertas de TradingView de sus estrategias. Le avisaremos en Notificaciones 7 días antes y el mismo día.</p>
-      <div class="rm"><b>Trend Rider 4h</b><span class="when">Vence el <span class="num">5 dic 2026</span></span><span class="left soon">en 7 días</span><button class="btn sm">Actualizar fecha</button></div>
-      <div class="rm"><b>SOL Breakout</b><span class="when">Vence el <span class="num">21 ene 2027</span></span><span class="left">en 54 días</span><button class="btn sm">Actualizar fecha</button></div>
-      <div class="rm"><b>ETH Mean Reversion</b><span class="when mt">Sin fecha cargada</span><span class="left"></span><button class="btn sm line">Cargar fecha</button></div>
-    </div>
 
     <div class="card">
       <div class="card-h"><h2>Su cuenta de exchange</h2></div>
@@ -1972,7 +1980,7 @@ tr:last-child td{border-bottom:0}
           <div class="gi-h"><i class="ic i-calendar"></i><b>Las alertas de TradingView vencen</b><span class="vts"><span class="vt">TradingView</span></span><i class="ic i-up chev"></i></div>
           <div class="gi-b">
             <p>Con los planes Essential y Plus una alerta dura como máximo <b>2 meses</b>. Al vencer deja de enviar señales, y TradingView no avisa antes. Una posición abierta conserva su stop en el exchange, pero no recibe la señal de cierre.</p>
-            <p>Con Premium o Ultimate puede elegir "Sin vencimiento". Si no, cargue la fecha de cada alerta en Recordatorios.</p>
+            <p>Con Premium o Ultimate puede elegir "Sin vencimiento". Si no, cargue la fecha de cada alerta en la columna Vencimiento de Mis estrategias, o en Conectar una alerta de TradingView, en la página de la estrategia.</p>
           </div>
         </div>
         <div class="gi open">
@@ -2073,6 +2081,89 @@ tr:last-child td{border-bottom:0}
         </tbody>
       </table></div>
       <div style="height:12px"></div>
+    </div>
+  </div></main>
+</div>
+</section>
+
+<!-- ============ ex19 ============ -->
+<section class="screen" id="ex19">
+<p class="cap">ex19 — PROPUESTA (manual-trading MT.1): la misma página que ex12, con la alerta ya vencida y el panel del webhook abierto, como lo arma la página real: el encabezado va sobre la rejilla, a todo el ancho de main (StrategyDetailPage), y el panel se abre dentro del encabezado (StrategyHeader abre WebhookMessage bajo la fila de la autoría), así que también ocupa todo el ancho y empuja hacia abajo la rejilla, con "Acerca de esta estrategia" a la izquierda y el aside Ajustes a la derecha (cortados aquí). El panel se despliega y se pliega con una animación de unos 200 ms (el alto crece desde cero y el contenido aparece de a poco), para que la página no salte; solo con motion-safe, como los diálogos y la campana: con "reducir movimiento" aparece de una vez. El botón, en rojo: "Alerta de TradingView: venció". Al final del panel, separado por una línea punteada, "Vencimiento de la alerta": la fecha y dos botones de ícono como los del resto del panel (✓ Guardar, × Quitar la fecha), y debajo el estado (en rojo si venció, en ámbar a 7 días o menos) y cuándo avisa la app. Es la misma fecha que la columna Vencimiento de Mis estrategias (ex13). Para que el panel quede más compacto, "Regenerar el secreto" y "Copiar mensaje" pasan a ser solo su ícono (el nombre, en el tooltip y en la etiqueta accesible), cada uno a la derecha de su campo, y la URL y el mensaje tienen el mismo ancho. "Vencimiento de la alerta" es un título del mismo tamaño que "Conectar una alerta de TradingView". El resto de la página (cifras, Rendimiento, Ajustes) no cambia y no se dibuja.</p>
+<div class="frame" style="min-height:0">
+  <aside class="side">
+    <div class="side-top">
+      <div class="brand"><span class="mark"><i class="ic i-brand"></i></span><span class="brand-name">Strategy Manager</span></div>
+      <button class="icon-btn ghost" aria-label="Contraer la barra lateral"><i class="ic i-panel"></i></button>
+    </div>
+    <nav class="nav">
+      <a><i class="ic i-dash"></i><span>Panel de control</span></a>
+      <a><i class="ic i-bell"></i><span>Notificaciones</span></a>
+      <a><i class="ic i-ops"></i><span>Mis operaciones</span></a>
+      <div>
+        <a class="par"><i class="ic i-trend"></i><span>Estrategias</span><i class="ic i-up chev"></i></a>
+        <div class="sub"><a class="on">Mis estrategias</a><a>Mis suscripciones</a><a>Explorar</a></div>
+      </div>
+      <a><i class="ic i-link"></i><span>Vincular exchange</span></a>
+      <a><i class="ic i-book"></i><span>Guía</span></a>
+    </nav>
+  </aside>
+  <main class="main"><div class="wrap">
+    <div class="top">
+      <div class="exs"><button class="ex"><span class="wm binance">BINANCE</span></button><button class="ex on"><span class="wm bybit">BYBIT</span></button></div>
+      <div class="tools">
+        <span class="badge-live"><i></i>En vivo</span>
+        <button class="icon-btn" aria-label="Mi cuenta"><i class="ic i-user"></i></button>
+        <button class="icon-btn" aria-label="Notificaciones"><i class="ic i-bell"></i></button>
+        <button class="icon-btn" aria-label="Idioma: español"><span class="flag"></span></button>
+      </div>
+    </div>
+    <div class="crumb"><i class="ic i-home"></i><i class="ic i-right"></i>Estrategias<i class="ic i-right"></i>Mis estrategias<i class="ic i-right"></i><b>Momentum 15m</b></div>
+        <div class="hd">
+          <div class="ttl"><h1>Momentum 15m</h1><button class="icon-btn ghost" aria-label="Renombrar estrategia"><i class="ic i-pencil"></i></button><span class="pill dot t-op">Activada</span></div>
+          <div class="hd-row"><div class="hd">
+            <p class="sub-t sc-by">de María Gómez</p>
+            <div class="sc-mk"><span>Bybit · USDT-M · USDT</span><span>·</span><span class="dt"><i class="ic i-calendar"></i>22 nov 2026 – 24 nov 2026</span></div></div>
+            <button class="btn xb late" aria-expanded="true" title="La alerta de TradingView venció el 22 nov 2026."><i class="ic i-zap"></i>Alerta de TradingView: venció</button></div>
+        </div>
+
+        <div class="card" style="padding:18px 22px;display:flex;flex-direction:column;gap:14px;margin-top:8px">
+          <div style="display:flex;align-items:center;gap:6px"><h2 style="font-size:16px">Conectar una alerta de TradingView</h2><i class="ic i-info" style="color:var(--ink-3)"></i></div>
+          <div class="fld" style="gap:4px">
+            <span class="xs" style="display:flex;align-items:center;gap:6px">URL del webhook <i class="ic i-info" style="width:13px;height:13px"></i></span>
+            <div class="ar"><div class="ro" style="height:auto;padding:12px 14px">https://hook.strategymanager.trade/webhook/tradingview/7c1e…/••••••••<span style="color:var(--ink)">Q4m2</span></div><button class="icon-btn" aria-label="Regenerar el secreto" title="Regenerar el secreto"><i class="ic i-refresh"></i></button></div>
+          </div>
+          <div class="fld" style="gap:4px">
+            <span class="xs">Mensaje de la alerta</span>
+            <div class="ar" style="align-items:flex-start"><div class="ro" style="height:auto;padding:12px 14px;white-space:pre-wrap">{"ticker": "{{ticker}}", "action": "{{strategy.order.action}}", "position": "{{strategy.market_position}}", "id": "{{strategy.order.id}}"}</div><button class="icon-btn" aria-label="Copiar mensaje" title="Copiar mensaje"><i class="ic i-copy"></i></button></div>
+          </div>
+          <div class="xf">
+            <div style="display:flex;align-items:center;gap:6px"><h2 style="font-size:16px">Vencimiento de la alerta</h2><i class="ic i-info" style="color:var(--ink-3)"></i></div>
+            <div class="ar"><div class="sel"><span class="num">22 nov 2026</span><i class="ic i-calendar"></i></div><button class="icon-btn" aria-label="Guardar" title="Guardar"><i class="ic i-check"></i></button><button class="icon-btn" aria-label="Quitar la fecha" title="Quitar la fecha"><i class="ic i-x"></i></button></div>
+            <span class="xs"><span style="color:var(--loss)">Venció hace 2 días: la estrategia no recibe señales.</span> Renueve la alerta en TradingView y cargue aquí la nueva fecha. Le avisaremos en Notificaciones 7 días antes y el mismo día.</span>
+          </div>
+        </div>
+
+    <div class="pg">
+      <div class="pg-l">
+        <div class="card hc">
+          <div class="hc-label">Acerca de esta estrategia <button class="icon-btn" aria-label="Editar descripción"><i class="ic i-pencil" style="width:15px;height:15px"></i></button></div>
+          <p class="hc-p">Seguimiento de impulso en SOL con velas de 15 minutos.</p>
+          <div class="stats">
+            <div class="stat"><small>PnL total</small><span class="num">—</span></div>
+            <div class="stat"><small>Caída máxima</small><span class="num">—</span></div>
+            <div class="stat"><small>Tasa de acierto</small><span class="num">—</span></div>
+            <div class="stat"><small>AuM <i class="ic i-info"></i></small><span class="num">0</span></div>
+          </div>
+        </div>
+      </div>
+      <aside class="aside" aria-label="Ajustes de la estrategia" style="min-height:0">
+        <div class="ah"><h2>Ajustes de la estrategia</h2>
+          <div class="sel" style="min-width:132px;gap:10px;justify-content:flex-start"><i class="ic i-lock" style="color:var(--ink-2)"></i><span>Privada</span></div></div>
+        <div class="fld">
+          <div class="lab">Porcentaje del pool por operación <i class="ic i-info"></i></div>
+          <div class="ar"><div class="sel"><span class="num">10</span><span class="u">%</span></div><button class="icon-btn" aria-label="Guardar"><i class="ic i-check"></i></button></div>
+        </div>
+      </aside>
     </div>
   </div></main>
 </div>
