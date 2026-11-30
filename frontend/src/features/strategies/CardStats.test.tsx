@@ -174,7 +174,8 @@ describe("a row on My strategies", () => {
     await waitFor(() => expect(within(row).getByTestId("strategy-pnl").textContent).toBe(usdt(67.2, true)));
     expect(within(row).getByTestId("strategy-return")).toHaveTextContent(pct(0.109));
     expect(within(row).getByTestId("strategy-wins")).toHaveTextContent("4/6");
-    expect(within(row).getByTestId("strategy-capital").textContent).toBe(usdt(1500));
+    // No AuM on My strategies (L20): Explore and My subscriptions show it.
+    expect(within(row).queryByTestId("strategy-capital")).toBeNull();
 
     expect(within(row).queryByTestId("strategy-share")).toBeNull();
     expect(within(row).queryByTestId("strategy-leverage")).toBeNull();

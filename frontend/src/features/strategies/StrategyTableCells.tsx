@@ -71,15 +71,23 @@ interface NameCellProps {
   name: string;
   dot: ReactNode;
   archived?: boolean;
+  capped?: boolean;
 }
 
-/** The dot and the strategy's name, the name a link to its page (S15). */
-export function NameCell({ to, name, dot, archived = false }: NameCellProps) {
+/**
+ * The dot and the strategy's name, the name a link to its page (S15). `capped` stops a long name at 12rem with an
+ * ellipsis, the whole name in its tooltip, so it cannot push a wide table past its box (My strategies, L20).
+ */
+export function NameCell({ to, name, dot, archived = false, capped = false }: NameCellProps) {
   const { t } = useTranslation();
   return (
     <span className="inline-flex items-center gap-2">
       {dot}
-      <Link to={to} className="text-gain hover:text-gain-bright">
+      <Link
+        to={to}
+        title={capped ? name : undefined}
+        className={cn("text-gain hover:text-gain-bright", capped && "inline-block max-w-48 truncate align-bottom")}
+      >
         {name}
       </Link>
       {archived && <span className="text-[11px] uppercase tracking-wide text-ink-3">{t("strategies.row.archived")}</span>}
@@ -258,10 +266,15 @@ export function recordCells({ prefix, figures, locale, pnl, unit, error = null }
 }
 
 /** The AuM columns: who trades the strategy live, and with how much (the capital carries no unit where the header names it). */
+/** How many trade the strategy live: the Subs. column, on its own where a table draws no AuM (My strategies, L20). */
+export function subscribersCell({ prefix, figures }: { prefix: string; figures: CardFigures }): StrategyTableCell {
+  return { content: <span data-testid={`${prefix}-subscribers`}>{countText(figures.subscribers)}</span> };
+}
+
 export function aumCells({ prefix, figures, locale, unit }: { prefix: string; figures: CardFigures; locale: string; unit: boolean }): StrategyTableCell[] {
   const capital = figures.capital;
   return [
-    { content: <span data-testid={`${prefix}-subscribers`}>{countText(figures.subscribers)}</span> },
+    subscribersCell({ prefix, figures }),
     {
       content: (
         <span data-testid={`${prefix}-capital`}>

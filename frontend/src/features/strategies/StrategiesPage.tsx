@@ -12,7 +12,6 @@ import { SortControl } from "@/features/strategies/SortControl";
 import { StrategyTable, TableCard, ToolbarCard } from "@/features/strategies/StrategyTable";
 import type { StrategyTableColumn, StrategyTableRow } from "@/features/strategies/StrategyTable";
 import {
-  aumCells,
   commonOf,
   EnableButton,
   NameCell,
@@ -21,6 +20,7 @@ import {
   recordCells,
   SinceCell,
   StateDot,
+  subscribersCell,
 } from "@/features/strategies/StrategyTableCells";
 import { matchesName, NoMatch, StrategySearch } from "@/features/strategies/StrategySearch";
 import { useStrategiesPerformance } from "@/shared/api/performance";
@@ -72,12 +72,9 @@ function StrategyList({ strategies, sort, footer }: StrategyListProps) {
     { label: t("strategies.table.head.pnlPercent"), figure: true },
     { label: t("strategies.table.head.drawdown"), figure: true },
     { label: t("strategies.table.head.winRate"), figure: true },
+    // No AuM column (L20): with production names and figures the table spilled past its box. Explore and My
+    // subscriptions show it.
     { label: t("strategies.table.head.subscribers"), end: true, figure: true },
-    {
-      label: currency === null ? t("strategies.table.head.aumPlain") : t("strategies.table.head.aum", { currency }),
-      end: true,
-      figure: true,
-    },
     // The TradingView alert's date (MT.1, ex13, L18): the header explains it, as a dotted head does. Its note opens
     // leftwards, as the others do: near the table's right end, one opened rightwards widened what the table scrolls.
     { label: <HintedHead label={t("strategies.expiry.head")} hint={t("strategies.expiry.headHint")} /> },
@@ -97,6 +94,7 @@ function StrategyList({ strategies, sort, footer }: StrategyListProps) {
               to={`/strategies/${strategy.id}`}
               name={strategy.name}
               archived={archived}
+              capped
               dot={
                 <StateDot
                   tone={strategy.enabled && !archived ? "gain" : "off"}
@@ -118,7 +116,7 @@ function StrategyList({ strategies, sort, footer }: StrategyListProps) {
           unit: currency === null,
           error: card.failed ? t("strategies.row.performanceError") : null,
         }),
-        ...aumCells({ prefix: "strategy", figures: card.figures, locale, unit: currency === null }),
+        subscribersCell({ prefix: "strategy", figures: card.figures }),
         { content: <ExpiryCell strategy={strategy} testId="strategy-expiry" /> },
         { content: <EnableButton strategy={strategy} /> },
       ],

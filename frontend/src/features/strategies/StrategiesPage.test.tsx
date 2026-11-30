@@ -129,7 +129,7 @@ describe("the strategies table", () => {
       "Max drawdown",
       "Win rate",
       "Subs.",
-      "AuM (USDT)",
+      // No AuM (L20): with production names and figures the table spilled 14 px; it stays in Explore and My subscriptions.
       "Expiry",
       "Actions",
     ]);
@@ -139,7 +139,7 @@ describe("the strategies table", () => {
     expect(within(table).queryByText(/open/i)).toBeNull();
   });
 
-  it("starts the four record columns at the start of their cell and ends Subs. and AuM at the end (L23)", async () => {
+  it("starts the four record columns at the start of their cell and ends Subs. at the end (L23)", async () => {
     stubApi(HEALTH, [], POOLS, {}, strategiesApi([strategy()]).route);
     renderAt(<AppRoutes />, "/strategies/authored");
 
@@ -151,7 +151,7 @@ describe("the strategies table", () => {
       expect(heads[index], `head ${index}`).toHaveClass("text-left");
       expect(cells[index], `cell ${index}`).toHaveClass("text-left");
     }
-    for (const index of [7, 8]) {
+    for (const index of [7]) {
       expect(heads[index], `head ${index}`).toHaveClass("text-right");
       expect(cells[index], `cell ${index}`).toHaveClass("text-right");
     }
@@ -222,22 +222,25 @@ describe("the strategies table", () => {
     expect(within(screen.getByTestId("strategy-row")).getByRole("tooltip")).toHaveTextContent("Sep 1, 2026 – Nov 17, 2026");
   });
 
-  it("tells its author how many trade it live and with how much, the capital in the header's currency", async () => {
+  it("tells its author how many trade it live, and draws no AuM: Explore and My subscriptions show it (L20)", async () => {
     stubApi(HEALTH, [], POOLS, {}, strategiesApi([strategy({ subscribers: 3, live_subscribers: 2, capital: "300" })]).route);
     renderAt(<AppRoutes />, "/strategies/authored");
 
     const row = await screen.findByTestId("strategy-row");
     expect(within(row).getByTestId("strategy-subscribers").textContent).toBe("2");
-    // The header says USDT once; the cell is the number alone.
-    expect(within(row).getByTestId("strategy-capital").textContent).toBe("300.00");
+    expect(within(row).queryByTestId("strategy-capital")).toBeNull();
+    expect(row.textContent).not.toContain("300.00");
   });
 
-  it("claims no capital under the server's brake: a dash", async () => {
-    stubApi(HEALTH, [], POOLS, {}, strategiesApi([strategy({ capital: null })]).route);
+  it("caps a long name at 12rem with an ellipsis, the whole name in its tooltip (L20)", async () => {
+    const name = "BTC Range Fade 1h - Bollinger Mean Reversion v2";
+    stubApi(HEALTH, [], POOLS, {}, strategiesApi([strategy({ name })]).route);
     renderAt(<AppRoutes />, "/strategies/authored");
 
     const row = await screen.findByTestId("strategy-row");
-    expect(within(row).getByTestId("strategy-capital").textContent).toBe("—");
+    const link = within(row).getByRole("link", { name });
+    expect(link).toHaveClass("inline-block", "max-w-48", "truncate", "align-bottom");
+    expect(link).toHaveAttribute("title", name);
   });
 
   it("keeps each figure in its own pool's currency, so a list that mixes them writes the unit in the cell (rule 7)", async () => {
@@ -248,10 +251,7 @@ describe("the strategies table", () => {
     const table = await authoredTable();
     const heads = within(table).getAllByRole("columnheader").map((head) => head.textContent);
     expect(heads).toContain("PnL");
-    expect(heads).toContain("AuM");
-    const [alpha, bitcoin] = screen.getAllByTestId("strategy-row");
-    expect(within(alpha as HTMLElement).getByTestId("strategy-capital")).toHaveTextContent("300.00USDT");
-    expect(within(bitcoin as HTMLElement).getByTestId("strategy-capital")).toHaveTextContent("0.50000000BTC");
+    expect(heads.some((head) => head?.startsWith("AuM"))).toBe(false);
   });
 
   it("draws an aria-hidden Plus left of New strategy and leaves its name as it was", async () => {
@@ -545,7 +545,6 @@ describe("the author's figures in the table", () => {
     expect(within(row).getByTestId("strategy-wins").textContent).toBe("4/7");
     expect(within(row).getByTestId("strategy-winrate").closest("td")).toHaveTextContent(/^57\.1% · 4\/7$/);
     expect(within(row).getByTestId("strategy-subscribers").textContent).toBe("2");
-    expect(within(row).getByTestId("strategy-capital").textContent).toBe("300.00");
   });
 
   it("colours a gain as a gain and a fall as a loss", async () => {
@@ -560,7 +559,7 @@ describe("the author's figures in the table", () => {
   it("shows a dash where there is no figure yet", async () => {
     const row = await oneRow({ capital: null }, () => Promise.resolve(jsonResponse(null, 404)));
     await waitFor(() => expect(within(row).getByTestId("strategy-return")).toHaveTextContent("—"));
-    for (const id of ["strategy-return", "strategy-deepest", "strategy-winrate", "strategy-capital", "strategy-pnl"]) {
+    for (const id of ["strategy-return", "strategy-deepest", "strategy-winrate", "strategy-pnl"]) {
       expect(within(row).getByTestId(id).textContent).toBe("—");
     }
     expect(within(row).queryByTestId("strategy-wins")).toBeNull();
@@ -588,9 +587,9 @@ describe("the author's figures in the table", () => {
     expect(alert.closest("td")).toHaveAttribute("colspan", "4");
     expect(within(row).getByRole("link", { name: "Alpha" })).toBeInTheDocument();
     expect(within(row).queryByTestId("strategy-pnl")).toBeNull();
-    // The columns after the figures are still there: subscribers, capital, the alert's expiry and the button.
+    // The columns after the figures are still there: subscribers, the alert's expiry and the button.
     expect(within(row).getByTestId("strategy-subscribers")).toBeInTheDocument();
-    expect(within(row).getAllByRole("cell")).toHaveLength(8);
+    expect(within(row).getAllByRole("cell")).toHaveLength(7);
   });
 
   it("makes the row's figures unreadable for a report without the win fields, and says so", async () => {
