@@ -48,6 +48,7 @@ VIEW_KEYS = {
     "id",
     "name",
     "description",
+    "tv_alert_expires_on",
     "exchange",
     "venue",
     "settlement_currency",

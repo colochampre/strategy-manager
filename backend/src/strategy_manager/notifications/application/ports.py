@@ -10,7 +10,7 @@ for an admin only.
 
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Protocol
 from uuid import UUID
@@ -211,3 +211,20 @@ class DiscrepancyReading:
 
 class DiscrepancySourcePort(Protocol):
     async def needs_owner(self) -> DiscrepancyReading: ...
+
+
+@dataclass(frozen=True, slots=True)
+class AlertExpiryFacts:
+    """One strategy of the user's whose TradingView alert has an expiry date the author wrote
+    down (manual-trading MT.1). Only strategies not archived."""
+
+    strategy_id: UUID
+    strategy_name: str
+    expires_on: date
+
+
+class AlertExpirySourcePort(Protocol):
+    async def alert_expiries(self, user_id: UUID) -> Sequence[AlertExpiryFacts]:
+        """The strategies ``user_id`` AUTHORED, not archived, with an expiry date, and nobody
+        else's: a subscriber is told nothing about an author's alert."""
+        ...

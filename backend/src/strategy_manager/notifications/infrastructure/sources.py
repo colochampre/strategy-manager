@@ -37,6 +37,7 @@ from strategy_manager.execution.infrastructure.mode_origin_reader import (
 from strategy_manager.execution.infrastructure.models import ExecutionAttemptRow
 from strategy_manager.ledger.infrastructure.models import LedgerEntryRow
 from strategy_manager.notifications.application.ports import (
+    AlertExpiryFacts,
     ClosedFacts,
     DiscrepancyFacts,
     DiscrepancyReading,
@@ -451,5 +452,31 @@ class SqlAlchemyLoweredSeatSource:
                 new_leverage=row[4],
                 occurred_at=row[5],
             )
+            for row in rows.all()
+        ]
+
+
+class SqlAlchemyAlertExpirySource:
+    """Implements ``AlertExpirySourcePort``: the strategies the user AUTHORED that are not
+    archived and carry an expiry date. The ``author_id`` filter is the only way in, so a
+    subscriber, or anyone else, is never told about another author's alert."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def alert_expiries(self, user_id: UUID) -> Sequence[AlertExpiryFacts]:
+        rows = await self._session.execute(
+            select(
+                StrategyRow.id,
+                StrategyRow.name,
+                StrategyRow.tv_alert_expires_on,
+            ).where(
+                StrategyRow.author_id == user_id,
+                StrategyRow.archived_at.is_(None),
+                StrategyRow.tv_alert_expires_on.is_not(None),
+            )
+        )
+        return [
+            AlertExpiryFacts(strategy_id=row[0], strategy_name=row[1], expires_on=row[2])
             for row in rows.all()
         ]

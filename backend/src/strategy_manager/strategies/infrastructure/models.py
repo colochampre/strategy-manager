@@ -17,13 +17,14 @@ same ``Base.metadata`` wherever a schema is built from it (``tests/pg_schema.py`
 registers it for the integration tests). The constraints carry 0030's names.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -107,6 +108,9 @@ class StrategyRow(Base):
     # Migration ``0037`` (decision 38): what the author writes about how the strategy
     # trades and the configuration they recommend. Optional, trimmed, 1 to 2,000 chars.
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Migration ``0051`` (manual-trading MT.1): the day the author's TradingView alert stops
+    # sending signals, as they typed it. The author's own note: nothing else reads it.
+    tv_alert_expires_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     # Migration ``0040`` (subscriber-safety D5): where its positions are stopped, as a
     # percentage of price from the entry. Existing strategies got 10 (D6).
     stop_loss_pct: Mapped[Decimal] = mapped_column(

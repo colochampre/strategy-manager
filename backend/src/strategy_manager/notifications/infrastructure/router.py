@@ -48,6 +48,7 @@ from strategy_manager.notifications.domain.notification import (
 )
 from strategy_manager.notifications.infrastructure.sources import (
     ReconciliationDiscrepancySource,
+    SqlAlchemyAlertExpirySource,
     SqlAlchemyLoweredSeatSource,
     SqlAlchemyManualPositionSource,
     SqlAlchemyNoticeSource,
@@ -56,9 +57,11 @@ from strategy_manager.notifications.infrastructure.sources import (
     SqlAlchemyRefusalSource,
     SqlAlchemyVenueMismatchSource,
 )
+from strategy_manager.shared.application.ports import ClockPort
 from strategy_manager.shared.config import Settings, get_settings
 from strategy_manager.shared.db import get_session
 from strategy_manager.shared.domain.errors import InvariantViolation
+from strategy_manager.shared.infrastructure.clock import SystemClock
 from strategy_manager.shared.infrastructure.wire import Instant, Money, Price
 
 logger = logging.getLogger(__name__)
@@ -76,7 +79,18 @@ INTEGRITY_FAULT_DETAIL = "notifications data failed an integrity check"
 MALFORMED_CURSOR_DETAIL = "the cursor is not one this feed gave"
 
 
-def get_read_notifications(session: SessionDep, settings: SettingsDep) -> ReadNotifications:
+def get_clock() -> ClockPort:
+    """The feed's "now": the day the alert notices turn on is read from it, so a test
+    overrides this dependency rather than waiting for a date."""
+    return SystemClock()
+
+
+ClockDep = Annotated[ClockPort, Depends(get_clock)]
+
+
+def get_read_notifications(
+    session: SessionDep, settings: SettingsDep, clock: ClockDep
+) -> ReadNotifications:
     return ReadNotifications(
         SqlAlchemyOperationSource(session),
         SqlAlchemyRefusalSource(session),
@@ -86,6 +100,8 @@ def get_read_notifications(session: SessionDep, settings: SettingsDep) -> ReadNo
         SqlAlchemyManualPositionSource(session, settings),
         SqlAlchemyReconciledCloseSource(session),
         SqlAlchemyVenueMismatchSource(session, settings),
+        SqlAlchemyAlertExpirySource(session),
+        clock,
     )
 
 
@@ -133,6 +149,7 @@ class NotificationBody(BaseModel):
         "MANUAL_REDUCTION",
         "VENUE_MISMATCH",
         "RECONCILED_CLOSE",
+        "ALERT_EXPIRING",
         "DISCREPANCY",
     ]
     occurred_at: Instant

@@ -25,15 +25,16 @@ here rather than copied from the alert would never match anything.
 """
 
 import logging
+import re
 from collections.abc import Sequence
 from dataclasses import asdict, replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from pydantic import AfterValidator, BaseModel, Field, field_validator
+from pydantic import AfterValidator, BaseModel, BeforeValidator, Field, field_validator
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -223,6 +224,9 @@ class StrategyView(BaseModel):
     name: str
     # The author's own words, plain text (decision 38), or null.
     description: str | None
+    # The day the author's TradingView alert expires, ``YYYY-MM-DD``, or null (MT.1). This
+    # view is the author's alone: no other reader's view carries it.
+    tv_alert_expires_on: date | None
     # Where its positions are stopped, as a percentage of price from the entry; it caps
     # every seat's leverage (subscriber-safety D5).
     stop_loss_pct: Money
@@ -270,6 +274,7 @@ class StrategyView(BaseModel):
             id=strategy.id,
             name=strategy.name,
             description=strategy.description,
+            tv_alert_expires_on=strategy.tv_alert_expires_on,
             stop_loss_pct=strategy.stop_loss_pct.value,
             exchange=strategy.policy.exchange,
             venue=strategy.policy.venue,
@@ -377,6 +382,27 @@ def _stored_description(value: str | None) -> str | None:
 #: blank one made null) or refused with a 422.
 Description = Annotated[str | None, AfterValidator(_stored_description)]
 
+_ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def _iso_date(value: Any) -> Any:
+    """``YYYY-MM-DD`` and nothing else becomes a date. Pydantic's own date parsing also
+    takes a datetime string and a Unix timestamp, and a JSON number or boolean here is a
+    mistake of the client's, not a day."""
+    if value is None:
+        return None
+    if not isinstance(value, str) or _ISO_DATE.fullmatch(value) is None:
+        raise ValueError("a date is written YYYY-MM-DD")
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        raise ValueError("that is not a calendar date") from None
+
+
+#: The day the author's TradingView alert expires, as the API takes it: ``YYYY-MM-DD`` or
+#: null, any calendar date (MT.1).
+AlertExpiry = Annotated[date | None, BeforeValidator(_iso_date)]
+
 #: The author's seat's leverage as the API takes it: a JSON integer from 1 to the
 #: cap, strict, as ``POST /api/subscriptions`` takes a subscriber's (decision 38).
 LeverageInput = Annotated[int, Field(strict=True, ge=1, le=MAX_LEVERAGE)]
@@ -430,6 +456,8 @@ class UpdateRequest(BaseModel):
     visibility: Visibility | None = None
     # Unlike the fields above, null here clears it; leaving it out keeps it.
     description: Description = None
+    # Like the description: null clears it, leaving it out keeps it.
+    tv_alert_expires_on: AlertExpiry = None
     # Applies to openings made after the change only (D5); left out keeps it.
     stop_loss_pct: StopLevel | None = None
     # The share is each subscriber's now (``PATCH /api/subscriptions/{id}``). A body
@@ -1119,6 +1147,11 @@ async def update_strategy(
                 # Sent, null included, is a change; left out is not.
                 description=(
                     body.description if "description" in body.model_fields_set else UNCHANGED
+                ),
+                tv_alert_expires_on=(
+                    body.tv_alert_expires_on
+                    if "tv_alert_expires_on" in body.model_fields_set
+                    else UNCHANGED
                 ),
             )
         )

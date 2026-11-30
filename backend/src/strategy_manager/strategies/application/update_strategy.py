@@ -25,7 +25,8 @@ conversation — you need a second alert, because one alert cannot mean two
 different pools.
 
 Everything that does NOT change where the money comes from is editable:
-``name``, ``fill_mode``, ``enabled``, ``visibility`` and ``description``.
+``name``, ``fill_mode``, ``enabled``, ``visibility``, ``description`` and the author's
+note of when their TradingView alert expires (``tv_alert_expires_on``).
 
 **The share is not editable here any more** (multi-user C.4b). It is each
 subscriber's, changed through ``ChangeShare``. The strategy's own copy is written
@@ -35,6 +36,7 @@ once, at registration, and ``process_signal`` keeps sizing from it until C.6.
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
+from datetime import date
 from uuid import UUID
 
 from strategy_manager.shared.application.ports import ClockPort
@@ -173,6 +175,9 @@ class UpdateCommand:
     # The one field that can be emptied, so "leave it" is ``UNCHANGED`` and None
     # clears it. Otherwise in its stored shape (``description_of``).
     description: str | None | Unchanged = UNCHANGED
+    # Like the description: ``UNCHANGED`` leaves it, None clears it, a date sets it. Any
+    # calendar date is accepted, past included (MT.1).
+    tv_alert_expires_on: date | None | Unchanged = UNCHANGED
     # Applies to openings made after the change only (D5).
     stop_loss_pct: StopLossPct | None = None
 
@@ -292,6 +297,11 @@ class UpdateStrategy:
                 strategy.description
                 if isinstance(command.description, Unchanged)
                 else command.description
+            ),
+            tv_alert_expires_on=(
+                strategy.tv_alert_expires_on
+                if isinstance(command.tv_alert_expires_on, Unchanged)
+                else command.tv_alert_expires_on
             ),
         )
         # Through ``with_visibility``, so the link's token is made, kept or dropped
