@@ -266,7 +266,7 @@ The owner's words are quoted as written.
       - The bundle (pps.6), built from a clean worktree of `origin/main` at `61c8c9c28b04`: 29 entries, SHA-256 `b8586b8f0e38d7b8fe962a2a58e5866a0940730dc4bcee095b6358bb60a0d831`. The VPS answered the checksum `OK`, `readable`, `bundle 61c8c9c28b04`, `panel: 200 text/html`.
       - `401` without identity on `/api/notifications` and on `/api/reconciliation/discrepancies`, and 0 ERROR, CRITICAL or Traceback lines since the restart.
   - **Next, not in MT.5b:** the Guide's ex17 update (L10: several strategies on one pair, same side and opposite sides), then MT.1.
-- [ ] MT.6 (S8) Refuse an opening on the same side as another strategy's open position on the same pair. Contract first.
+- [x] MT.6 (S8) Refuse an opening on the same side as another strategy's open position on the same pair. Contract first.
   - **Why.** Found 2026-11-29 while drafting the Guide's text for L10. On a one-way account the venue holds ONE position per market, and both venues' stops cover the WHOLE position: Bybit's with `tpslMode "Full"` (`bybit/trade_client.py:252-263`), Binance's with `closePosition "true"` (`binance/trade_client.py:422-457`). So with two strategies on one side:
     - Bybit keeps one Full stop per position, so the second strategy's stop most likely replaces the first's, whose record then goes `GONE` with a WARNING (`watch_protective_stops.py:210-213`). The first strategy is then protected at the other's level: cut earlier, or allowed to lose more than its own stop. Near the leverage cap, the liquidation of the averaged position can come before the wider stop (e.g. two 4% stops at 20x, entries 100,000 and 97,000).
     - Binance documents a refusal (-4130) for a second `closePosition` stop in one direction; if so, the second opening ends in a `SAFETY_CLOSE`. If both rest, the nearer one closes both.
@@ -297,7 +297,14 @@ The owner's words are quoted as written.
     - No other list of opening-refusal reasons needs the new code: `NOTICE_REASONS`, the page's `REFUSAL_REASONS` and the two locales are the only ones.
     - A REVERSE's second half (`open_now`) reaches the same check: B closes, then ends flat when another strategy holds the side it would open.
     - Advisory, answered by the parent: the same-side race does cross spellings, A's signal on `STXUSDT.P` and B's on `STXUSDT` (`_race`).
-    - Advisory, pending by design: the read-only count of same-side positions already open belongs to the deploy script. says both cases are refused and why; then MT.1.
+    - Advisory, pending by design: the read-only count of same-side positions already open belongs to the deploy script.
+  - *Delivered 2026-11-30 as PR #168* (merge `046226831ae1`), three commits: MT.6, the finding with the contract and the build, and the record of the verification.
+    - **Deploy, run by the owner**, by `deploy_046226831ae1.sh`, at 01:05 UTC (65 minutes into the 4h candle). No migration: 0 files under `backend/migrations` changed since `61c8c9c28b04`, and production read `0050`.
+      - Before the restart, read-only: 0 markets and 0 users hold LIVE USDT-M positions of two strategies on the same side, and 0 on opposite sides; 1 open LIVE USDT-M allocation in all.
+      - Both services restarted, `strategy-api` and `strategy-worker` `active`.
+      - The bundle (pps.6), built from a clean worktree of `origin/main` at `046226831ae1`: 29 entries, SHA-256 `16c227eae633a213d890bc4c9cc4dc7dc1258e2032075b14a20c7bd13047b43e`. The VPS answered the checksum `OK`, `readable`, `bundle 046226831ae1`, `panel: 200 text/html`.
+      - `401` without identity on `/api/notifications`, and 0 ERROR, CRITICAL or Traceback lines since the restart.
+  - **Then:** the Guide's ex17 text for L10 says both cases are refused and why; then MT.1.
   - **Not in MT.6 (L14):** a statistic for the user of the openings skipped or lost, in count and percentage, by cause (no capital available, an overlap). To be proposed as its own change.
 
 ## Log
