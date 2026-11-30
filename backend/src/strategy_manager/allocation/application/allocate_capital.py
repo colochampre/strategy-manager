@@ -37,7 +37,9 @@ from strategy_manager.allocation.domain.decision import DecisionOutcome, decide
 from strategy_manager.allocation.domain.lock_key import LockKey
 from strategy_manager.allocation.domain.opposite_position import (
     OPPOSITE_POSITION_HELD_SKIP_REASON,
+    SAME_SIDE_POSITION_HELD_SKIP_REASON,
     opposite_holder,
+    same_side_holder,
 )
 from strategy_manager.allocation.domain.pool_key import PoolKey
 from strategy_manager.allocation.domain.reservation import Reservation, ReservationStatus
@@ -390,6 +392,21 @@ class AllocateCapital:
                     f"{policy.exchange}/{policy.venue}/{policy.settlement_currency} on the "
                     f"opposite side; no capital reserved "
                     f"({OPPOSITE_POSITION_HELD_SKIP_REASON})",
+                )
+            # MT.6 (S8): on the same side the venue would still hold one position, and
+            # both venues' stops cover the whole of it, so one strategy's stop would
+            # close the other's share.
+            holder = same_side_holder(command.strategy_id, market.long, market.holdings)
+            if holder is not None:
+                return await self._skip_in_lock(
+                    command,
+                    SAME_SIDE_POSITION_HELD_SKIP_REASON,
+                    f"in-lock check skips signal {command.signal_id} of delivery "
+                    f"{command.delivery_id} for strategy {command.strategy_id}: strategy "
+                    f"{holder} holds {market.symbol} on "
+                    f"{policy.exchange}/{policy.venue}/{policy.settlement_currency} on the "
+                    f"same side; no capital reserved "
+                    f"({SAME_SIDE_POSITION_HELD_SKIP_REASON})",
                 )
 
         try:

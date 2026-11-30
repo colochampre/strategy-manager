@@ -212,9 +212,9 @@ REAL in pool `(exchange, venue, settlement_currency)` MUST close every allocatio
 - WHEN A1's close is definitively rejected
 - THEN the open is never allocated AND the failure is recorded per Definitive Close Rejection Recording
 
-### Requirement: Opposite-Position Refusal
+### Requirement: Shared-Position Refusal
 
-On a one-way futures account the venue holds one position per market. A LIVE opening MUST be refused, inside the pool advisory lock and before any capital is reserved, when the same user holds on the same market (exchange, venue, settlement currency, and the symbol in any spelling) a LIVE position of ANOTHER strategy on the opposite side (manual-trading MT.4). A position is held when an allocation's LIVE fills net to anything but zero, or when a LIVE reservation is PENDING or SUBMITTED with its signal on that market. The refusal MUST be recorded on the delivery as `OPPOSITE_POSITION_HELD`, MUST reach the user as a notice, and MUST NOT send any order. A position on the same side, the opening strategy's own allocation, a simulated opening and a simulated position MUST NOT refuse it.
+On a one-way futures account the venue holds one position per market, and both venues' stops cover the whole of it. A LIVE opening MUST be refused, inside the pool advisory lock and before any capital is reserved, when the same user holds on the same market (exchange, venue, settlement currency, and the symbol in any spelling) a LIVE position of ANOTHER strategy on either side: the opposite side (manual-trading MT.4) or the same side (MT.6). A position is held when an allocation's LIVE fills net to anything but zero, or when a LIVE reservation is PENDING or SUBMITTED with its signal on that market. The refusal MUST be recorded on the delivery as `OPPOSITE_POSITION_HELD` for the opposite side and `SAME_SIDE_POSITION_HELD` for the same side (the opposite code when other strategies hold both), MUST reach the user as a notice, and MUST NOT send any order. The opening strategy's own allocation, a simulated opening, a simulated position, a position opened by hand, and two subscriptions on one pair whose positions never overlap MUST NOT refuse it. A refused opening is not retried when the other strategy closes.
 
 #### Scenario: Two strategies racing on opposite sides
 
@@ -222,8 +222,14 @@ On a one-way futures account the venue holds one position per market. A LIVE ope
 - WHEN strategy S2's LIVE short on STXUSDT waits for that lock and S1 commits
 - THEN S2 is refused with `OPPOSITE_POSITION_HELD` AND no reservation of S2 exists AND the user sees a notice naming the pair
 
-#### Scenario: The same side is not refused
+#### Scenario: Two strategies racing on the same side
 
-- GIVEN S1 holds a LIVE long on STXUSDT
-- WHEN S2 opens a LIVE long on STXUSDT.P at the same leverage
+- GIVEN strategy S1's LIVE long on STXUSDT.P holds the user's `(bybit, usdt-m, USDT)` pool lock with its reservation PENDING
+- WHEN strategy S2's LIVE long on STXUSDT waits for that lock and S1 commits
+- THEN S2 is refused with `SAME_SIDE_POSITION_HELD` AND no reservation of S2 exists AND the user sees a notice naming the pair and the exchange
+
+#### Scenario: Another market is not refused
+
+- GIVEN S1 holds a LIVE long on SOLUSDT
+- WHEN S2 opens a LIVE long on STXUSDT.P
 - THEN S2 is allocated as before
