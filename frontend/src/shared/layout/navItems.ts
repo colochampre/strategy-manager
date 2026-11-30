@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Bell, LayoutDashboard, Link2, ShieldCheck, TrendingUp } from "lucide-react";
+import { ArrowLeftRight, Bell, BookOpen, LayoutDashboard, Link2, ShieldCheck, TrendingUp } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { useMe } from "@/shared/api/me";
@@ -13,6 +13,7 @@ export interface NavLinkItem {
     | "subscriptions"
     | "explore"
     | "exchanges"
+    | "guide"
     | "discrepancies"
     | "users"
     | "notifications";
@@ -43,6 +44,8 @@ export const OVERVIEW: NavLeaf = { to: "/", icon: LayoutDashboard, labelKey: "ov
 export const TRADES: NavLeaf = { to: "/trades", icon: ArrowLeftRight, labelKey: "trades", end: false };
 /** Where the API keys are managed (S4, S9), apart from Mi cuenta. */
 export const EXCHANGES: NavLeaf = { to: "/exchanges", icon: Link2, labelKey: "exchanges", end: false };
+/** The recommendations for working with the app, and what expires (MT.1), for every signed-in user. */
+export const GUIDE: NavLeaf = { to: "/guide", icon: BookOpen, labelKey: "guide", end: false };
 /** The user's operations, the safety events and the notices of their account in one feed (S6, RD.5). */
 export const NOTIFICATIONS: NavLeaf = { to: "/notifications", icon: Bell, labelKey: "notifications", end: false };
 
@@ -74,5 +77,5 @@ export const ADMIN: NavGroup = {
 /** The pages the sidebar offers this person, top part then foot. Until `me` answers they are not the admin's, so no stranger sees them flash by. */
 export function useNavigation(): { main: readonly (NavLeaf | NavGroup)[]; admin: NavGroup | null } {
   const { data } = useMe();
-  return { main: [OVERVIEW, NOTIFICATIONS, TRADES, STRATEGIES, EXCHANGES], admin: data?.isAdmin === true ? ADMIN : null };
+  return { main: [OVERVIEW, NOTIFICATIONS, TRADES, STRATEGIES, EXCHANGES, GUIDE], admin: data?.isAdmin === true ? ADMIN : null };
 }

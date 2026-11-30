@@ -208,6 +208,11 @@ export interface Strategy {
    * every seat's leverage.
    */
   stop_loss_pct: string;
+  /**
+   * The day (`YYYY-MM-DD`) the author's TradingView alert stops sending signals, entered by hand; null when none is
+   * loaded. Optional only because an older API does not send it: read a missing field as null.
+   */
+  tv_alert_expires_on?: string | null;
 }
 
 /**

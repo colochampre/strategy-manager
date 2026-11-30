@@ -165,6 +165,17 @@ describe("privacy policy page", () => {
     expect(screen.getByText(/es operado por/)).toHaveTextContent("Jane Example");
   });
 
+  it.each([
+    ["en", "The day the TradingView alert of a strategy you create expires, if you enter one. It is used only to remind you, only you see it"],
+    ["es", "La fecha en que vence la alerta de TradingView de una estrategia que usted crea, si la carga. Sirve solo para recordársela, solo usted la ve"],
+  ])("says what is stored of a strategy's alert expiry date, in %s (MT.1)", async (language, sentence) => {
+    await i18n.changeLanguage(language);
+    stubApi({ kind: "ok", body: { status: "ok", dry_run: true } });
+    renderAt(<PrivacyPage />, "/privacy");
+
+    expect(await screen.findByText(new RegExp(sentence))).toBeInTheDocument();
+  });
+
   it("is reachable at /privacy inside the shell", async () => {
     stubApi({ kind: "ok", body: { status: "ok", dry_run: true } });
     renderAt(<AppRoutes />, "/privacy");

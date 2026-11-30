@@ -66,12 +66,15 @@ export function StrategyTable({ columns, rows, labelledBy, roomy = false }: Stra
             let at = 0;
             return (
               <tr key={row.id} data-testid={row.testId} className="[&:last-child>td]:border-b-0">
-                {row.cells.map((entry, index) => {
-                  const column = columns[at];
+                {row.cells.map((entry) => {
+                  const start = at;
+                  const column = columns[start];
                   at += entry.span ?? 1;
                   return (
+                    // Keyed by the column the cell starts in, not its place in the list: a row whose figures failed
+                    // folds them into one spanning cell, and every cell after it must keep its state (an open panel).
                     <td
-                      key={index}
+                      key={start}
                       colSpan={entry.span}
                       className={cn(
                         cell,

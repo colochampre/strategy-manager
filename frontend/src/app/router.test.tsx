@@ -25,6 +25,7 @@ describe("route map", () => {
       ["/discrepancies", "Discrepancies"],
       ["/settings", "My account"],
       ["/exchanges", "Link exchange"],
+      ["/guide", "Guide"],
     ];
     for (const [path, title] of cases) {
       const { unmount } = renderAt(<AppRoutes />, path);

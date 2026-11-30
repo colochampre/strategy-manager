@@ -415,6 +415,7 @@ describe("every page keeps a way in", () => {
       "/discrepancies",
       "/users",
       "/exchanges",
+      "/guide",
       "/notifications",
       "/settings",
       "/privacy",

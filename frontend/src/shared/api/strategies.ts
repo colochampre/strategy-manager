@@ -52,9 +52,15 @@ function isStrategy(value: unknown): value is Strategy {
     // Null under the brake, when nobody trades live. Never absent.
     (value.capital === null || typeof value.capital === "string") &&
     // The stop level, a decimal string. Never absent: a missing one would read as no cap.
-    typeof value.stop_loss_pct === "string"
+    typeof value.stop_loss_pct === "string" &&
+    // The day the author's TradingView alert expires (ISO). Absent from an older API, which reads as none.
+    (value.tv_alert_expires_on === undefined ||
+      value.tv_alert_expires_on === null ||
+      (typeof value.tv_alert_expires_on === "string" && ISO_DAY.test(value.tv_alert_expires_on)))
   );
 }
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 
 /**
@@ -161,6 +167,22 @@ export async function setStrategyDescription(strategyId: string, description: st
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ description }),
+  });
+  if (!isStrategy(body)) {
+    throw new ApiError(200, { detail: "Unexpected response shape from PATCH /strategies/{id}: expected a strategy" });
+  }
+  return body;
+}
+
+/**
+ * `PATCH /api/strategies/{id}` with only `tv_alert_expires_on` (`YYYY-MM-DD`, or `null` to clear it): the day the
+ * author's TradingView alert stops sending signals, which only the author knows. The answer is checked, as for a read.
+ */
+export async function setStrategyAlertExpiry(strategyId: string, day: string | null): Promise<Strategy> {
+  const body = await apiFetch<unknown>(`/strategies/${encodeURIComponent(strategyId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tv_alert_expires_on: day }),
   });
   if (!isStrategy(body)) {
     throw new ApiError(200, { detail: "Unexpected response shape from PATCH /strategies/{id}: expected a strategy" });
@@ -325,6 +347,21 @@ export function useSetStrategyDescription(strategyId: string) {
   const queryClient = useQueryClient();
   return useMutation<Strategy, Error, string | null>({
     mutationFn: (description) => setStrategyDescription(strategyId, description),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(["strategy", strategyId], saved);
+    },
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["strategies"] });
+      await queryClient.invalidateQueries({ queryKey: ["strategy", strategyId] });
+    },
+  });
+}
+
+/** Changes the day the TradingView alert expires, with the same effects on the cache as the description. */
+export function useSetStrategyAlertExpiry(strategyId: string) {
+  const queryClient = useQueryClient();
+  return useMutation<Strategy, Error, string | null>({
+    mutationFn: (day) => setStrategyAlertExpiry(strategyId, day),
     onSuccess: (saved) => {
       queryClient.setQueryData(["strategy", strategyId], saved);
     },
