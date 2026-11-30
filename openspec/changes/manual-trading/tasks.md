@@ -292,7 +292,12 @@ The owner's words are quoted as written.
     - Tests: the rule (same side either way, never the opposite side or the own strategy, the lowest id); the use case (long and short refused, nothing reserved, the WARNING, the event order, both sides held give the opposite code, the own same-side allocation not refused, a simulated opening never asks); on real PostgreSQL the same-side race is now refused, and its control is a race on another market; the notice through the router and the page, in EN and ES.
     - Proven by mutation: dropping the own-strategy exclusion turned 6 tests red; skipping the opposite check turned the both-sides test red.
     - `openspec/specs/capital-allocation/spec.md`: "Opposite-Position Refusal" became "Shared-Position Refusal", with a same-side race scenario and another-market control.
-  - **Then:** the Guide's ex17 text for L10 says both cases are refused and why; then MT.1.
+  - **Gates:** backend `ruff` 0, `mypy src` 0 (439 files), `pytest` exit 0; frontend `npm run lint` 0, `vitest` 186 files and 4452 tests.
+  - **Independent verifier** (Sonnet): S8 and every contract bullet PASS, no blockers; MT.4's opposite side unchanged (`opposite_holder` returns the same holder through `_lowest_other`). It ran the focused suites (the real-PostgreSQL file with no skips) and wrote no probe. Its findings:
+    - No other list of opening-refusal reasons needs the new code: `NOTICE_REASONS`, the page's `REFUSAL_REASONS` and the two locales are the only ones.
+    - A REVERSE's second half (`open_now`) reaches the same check: B closes, then ends flat when another strategy holds the side it would open.
+    - Advisory, answered by the parent: the same-side race does cross spellings, A's signal on `STXUSDT.P` and B's on `STXUSDT` (`_race`).
+    - Advisory, pending by design: the read-only count of same-side positions already open belongs to the deploy script. says both cases are refused and why; then MT.1.
   - **Not in MT.6 (L14):** a statistic for the user of the openings skipped or lost, in count and percentage, by cause (no capital available, an overlap). To be proposed as its own change.
 
 ## Log
