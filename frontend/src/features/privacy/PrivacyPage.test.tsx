@@ -115,6 +115,24 @@ describe("privacy policy page", () => {
     expect(document.body).toHaveTextContent("Si el administrador suspende su cuenta, la fecha de la suspensión.");
   });
 
+  it("lists the signals the subscriptions receive and what became of them, right after the orders, in both locales (SO.1)", async () => {
+    const { unmount } = renderAt(<PrivacyPage />);
+    const itemEn = screen.getByText(/^Every signal your subscriptions receive and what became of it:/);
+    expect(itemEn).toHaveTextContent(
+      "Every signal your subscriptions receive and what became of it: the position it opened or closed, or why it was not done. The Overview counts the openings that were not done; only you see it.",
+    );
+    expect(itemEn.previousElementSibling).toHaveTextContent(/^Every order placed for you/);
+    unmount();
+
+    await i18n.changeLanguage("es");
+    renderAt(<PrivacyPage />);
+    const itemEs = screen.getByText(/^Cada señal que reciben sus suscripciones/);
+    expect(itemEs).toHaveTextContent(
+      "Cada señal que reciben sus suscripciones y qué resultó de ella: la posición que abrió o cerró, o por qué no se hizo. El Panel de control cuenta las aperturas que no se hicieron; solo usted lo ve.",
+    );
+    expect(itemEs.previousElementSibling).toHaveTextContent(/^Cada orden hecha a su nombre/);
+  });
+
   it("asks the express consent the transfer abroad needs", () => {
     renderAt(<PrivacyPage />);
 

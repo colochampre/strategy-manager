@@ -8,6 +8,7 @@ import { RANGES } from "@/features/overview/RangeSelector";
 import { useRangeStore } from "@/features/overview/range-store";
 import { ReturnChart } from "@/features/overview/ReturnChart";
 import { PoolOpenPositions } from "@/features/positions/PoolOpenPositions";
+import { usePoolOpenings } from "@/shared/api/openings";
 import { usePoolPerformance } from "@/shared/api/performance";
 import { ofPool, useOpenPositions } from "@/shared/api/positions";
 import type { OpenState } from "@/shared/api/positions";
@@ -81,6 +82,7 @@ export function PoolPanel({ pool, sole = false }: PoolPanelProps) {
   const answer = useOpenPositions().data;
   const openCount = answer === undefined ? null : openCountOf(answer, pool);
   const capital = answer === undefined ? null : capitalOf(answer, pool);
+  const openings = usePoolOpenings(pool.exchange, pool.venue, pool.settlement_currency);
 
   let status: ReactNode = null;
   if (performance.status === "pending") {
@@ -126,7 +128,7 @@ export function PoolPanel({ pool, sole = false }: PoolPanelProps) {
         report={report}
         status={status}
         asOf={performance.dataUpdatedAt}
-        openCount={openCount === null ? null : openCount.total}
+        openings={openings.status === "success" ? openings.data : null}
         capital={capital}
       />
       {/* Right under the balance (L36), and outside the report condition: a pool whose report is missing or failed

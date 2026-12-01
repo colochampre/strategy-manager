@@ -121,7 +121,7 @@ describe("a pool with a report (T13)", () => {
     const panel = await screen.findByTestId("pool-panel");
     expect(within(panel).queryByRole("heading", { name: "Open positions" })).not.toBeInTheDocument();
     expect(within(panel).queryByText("No open position.")).not.toBeInTheDocument();
-    expect(within(panel).getByTestId("header-card")).toHaveTextContent("Open positions0");
+    expect(within(panel).getByTestId("header-card")).toHaveTextContent("Skipped openings—0 of 0");
   });
 });
 

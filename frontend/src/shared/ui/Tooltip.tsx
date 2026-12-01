@@ -3,8 +3,8 @@ import { type MouseEvent, useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 interface TooltipProps {
-  /** What the tip says. */
-  text: string;
+  /** What the tip says; a node where it breaks into lines. */
+  text: ReactNode;
   children: ReactNode;
   /** Whether the tip describes the trigger. Off where the tip only repeats the trigger's own name. */
   describes?: boolean;

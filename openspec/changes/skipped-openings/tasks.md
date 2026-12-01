@@ -1,0 +1,115 @@
+# Tasks: Skipped openings
+
+What `proposal.md` describes: a statistic of the openings a user's subscriptions did not make, in the Overview's
+balance card. One branch per PR, cut from an up-to-date `main`. Runners: backend `uv run pytest`, frontend
+`npm test`; strict TDD.
+
+## Specs
+
+The owner's words are quoted as written.
+
+- **S1 The statistic.** L1: "al usuario le podría servir tener una estadística de la cantidad y % de operaciones
+  omitidas o perdidas, ya sea por falta de capital disponible, o este tipo de superposiciones"
+- **S2 Where it is drawn.** L2: "yo lo pondría dentro de la tarjeta actual de Saldo disponible, reemplazando
+  Posiciones abiertas, que de todos modos se muestra inmediatamente abajo en su propia tarjeta cuando hay alguna
+  posición abierta. Se pude mostrar el total de aperturas, omitidas y %. Si no entrasen todos los datos ahí sin que se
+  desborde, se acotan los datos y se aclara en un tooltip que tampoco desborde"
+  - The approved prototype is the spec (L4): ex1, ex2 and ex3 of
+    `openspec/changes/panel-redesign/visual/project/Redesign.html`.
+
+## Tasks
+
+- [x] SO.0 (S2) The prototype: ex1 (the tooltip drawn open), ex2 (hidden balances) and ex3 (a phone, long figures).
+  Route: inline, by the parent. Rendered with headless Edge before the owner saw it. Approved (L4).
+  - The cell: "Aperturas omitidas", a dotted label; the percentage as the figure; "N de M" under it. "aperturas" was
+    dropped from the sub line: on a phone "128 de 1.024 aperturas" left about 12 px of slack, "128 de 1.024" leaves
+    about 70.
+  - The tooltip opens leftwards from the label, with the breakdown by cause.
+- [x] SO.1 (S1, S2) The contract: what counts, the migration if any, the read model, the privacy question.
+  - Mapped 2026-11-30 by a read-only Sonnet explorer, spot-checked by the parent:
+    - Whether a delivery opens is stored nowhere. The fan-out decides each delivery's halves (`open`, `close`,
+      `close_and_open`, `fan_out_signal.py:163-209`) and puts them only in the DELIVERY_PROCESS job's payload.
+    - `job_retention.py` deletes DONE jobs after 7 days, so the halves of older deliveries are gone.
+    - The signal's kind can be recomputed: `PositionTransition.classify` on the signal's `position_size` and the prior
+      signal's, with the same strategy and symbol (`find_prior`, `signals/infrastructure/repository.py:108`).
+    - A delivery's row is terminal-latched: once PROCESSED or REJECTED, it stays so. An opening that fills is
+      PROCESSED; a refused one is REJECTED with its code. A reverse's refused opening lands on the same row, because
+      its close does not write PROCESSED.
+    - A delivery reaches its pool through `subscriptions.pool_id` and `capital_pools`. The only index is
+      `ix_signal_deliveries_user_id`.
+  - **Contract, approved by the owner (L6).** Route: two Sonnet writers in parallel (backend; frontend), disjoint surfaces,
+    then the parent's full gates, then an independent verifier (Risk item 1, a migration that writes existing rows).
+    - **What counts.** The denominator is every delivery that runs an opening (halves `open` or `close_and_open`) and is
+      decided: PROCESSED or REJECTED. In-flight deliveries are left out. The numerator is the REJECTED ones. Simulated
+      and live are counted together (L5). A signal that reached no subscription wrote no delivery, so it does not
+      count.
+    - **The causes.**
+      - Capital: `NO_AVAILABILITY`, `INSUFFICIENT_AVAILABILITY`, `REQUEST_BELOW_MIN_ORDER_SIZE`,
+        `PARTIAL_BELOW_MIN_ORDER_SIZE`.
+      - Overlap: `SAME_SIDE_POSITION_HELD`, `OPPOSITE_POSITION_HELD`.
+      - Other: every other code. That includes a reverse whose close was refused, because its opening never ran.
+    - **Migration 0052.** It adds `signal_deliveries.opens` (boolean, NOT NULL after the backfill). The fan-out writes it
+      from the halves it already decides. The backfill:
+      1. From the job's `halves` where the job still exists.
+      2. Otherwise from the signal's kind, recomputed in SQL with the prior signal of the same strategy and symbol (the
+         order `find_prior` uses). An opening is `true`, a close is `false`. A reverse is `true` unless the
+         subscription had started leaving before the signal arrived; that one got the close only. This reverse case is
+         an approximation, the one place the history is not exact.
+      - It is rehearsed on a throwaway database restored from a fresh backup before production migrates.
+    - **The read.** A use case in the signals module counts per pool, for the whole history. It is exposed as a per-pool
+      route beside the pool's performance one: the same path parameters, a 404 for a pool that is not the caller's. The
+      answer is `{total, skipped, capital, overlap, other}`.
+      - Settled at hand-off: `GET /api/openings/pools/{exchange}/{venue}/{ccy}`, from a new router in
+        `signals/infrastructure/`, behind the same sign-in as the performance routes.
+    - **The panel (ex1).** The fourth cell of the balance card becomes "Aperturas omitidas" / "Skipped openings":
+      - the percentage, with one decimal;
+      - "N de M" under it;
+      - the dotted label, whose tooltip opens below and leftwards (the existing `below` placement, which already lines the tip up with the label's right edge; a `below-end` alias was dropped at build). It names the totals
+        and the three causes, and ends with "Cuenta las aperturas en simulación y en real."
+      - With no openings yet, the figure is "—", the sub line "0 de 0", and the tooltip says that no opening has
+        reached the subscriptions in this pool yet.
+      - The eye leaves the cell as it is. The Open positions card below does not change.
+    - **Privacy.** The policy's "What the app stores" lists orders and their results, but not the signals the
+      subscriptions receive nor what became of them. These are already stored and shown one by one in Notifications.
+      This statistic shows them in a new way. So the policy gains an item for them, in both locales: "Every signal your
+      subscriptions receive and what became of it: the position it opened or closed, or why it was not done. The
+      Overview counts the openings that were not done; only you see it." The version becomes `2026-11-30-draft-9`, and
+      every user accepts it again.
+- [x] SO.2 (S1, S2) The statistic in the panel, as the approved ex1, built to SO.1's contract.
+  - Built 2026-11-30 by two Sonnet writers in parallel (backend; frontend), disjoint surfaces. Commits: `6a6593c6`
+    (migration 0052 and the fan-out writing `opens`), `b91abb56` (the count, its route, privacy `2026-11-30-draft-9`),
+    `41c51834` (the cell and the policy item).
+  - The parent's gates: ruff and `mypy src` (442 files) clean; `npm run lint` clean; frontend 191 files, 4549 tests
+    passed. The backend suite failed only in the route-guard tests, which list every route scoped to the signed-in
+    user: the new route was added there and to the cross-user sweep's probes (a 404 on a pool only A holds, a 200 on
+    B's own).
+  - Compared with the prototype through the fixture server and headless Edge: ex1's cell and open tooltip, and the
+    cell at the narrowest width headless Edge draws (about 490 px), with "12,5%" and "128 de 1.024". The figure has
+    the other three's font and size. The new privacy version sent the local dev user back to the acceptance page, as
+    it should.
+  - Independent Sonnet verifier: every spec and contract bullet PASS. One blocker, the missing cross-user probe, fixed
+    as above. Advisories: the contract's `below-end` name (text corrected), the `left_at` tie (the accepted
+    approximation), and the rehearsal still to run.
+- [ ] SO.3 Rehearse migration 0052 on a throwaway database restored from a fresh production backup, timing it; then
+  deliver (merge, migrate, deploy the panel) and record it here.
+
+## Log
+
+- L1 (2026-11-29, owner, `manual-trading` L14): "al usuario le podría servir tener una estadística de la cantidad y %
+  de operaciones omitidas o perdidas, ya sea por falta de capital disponible, o este tipo de superposiciones"
+- L2 (2026-11-30, owner): "Actualmente, se pueden rechazar aperturas en modo simulación? Con respecto a dónde
+  mostrarlo, yo lo pondría dentro de la tarjeta actual de Saldo disponible, reemplazando Posiciones abiertas, que de
+  todos modos se muestra inmediatamente abajo en su propia tarjeta cuando hay alguna posición abierta. Se pude mostrar
+  el total de aperturas, omitidas y %. Si no entrasen todos los datos ahí sin que se desborde, se acotan los datos y se
+  aclara en un tooltip que tampoco desborde"
+  - Answered: yes. Simulation refuses openings for capital (it reads the real pool balance minus the simulated
+    reservations, `allocate_capital.py:420`), a suspension, a pair not allowed, an archived strategy and the holding
+    guards. Only LIVE refuses for the key, the leverage cap and the MT.4/MT.6 overlap.
+- L3 (2026-11-30, owner, on drawing the prototype that way): "Sí, armá el prototipo así"
+- L4 (2026-11-30, owner, on ex1 to ex3): "Apruebo"
+- L5 (2026-11-30, owner, on whether simulated openings count; the assistant recommended counting both modes, since a
+  rejected delivery records no mode): "Sí, contemos los dos modos juntos y se aclara en el tooltip o donde corresponda
+  y quede mejor"
+  - Placed in the tooltip, as its last line: "Cuenta las aperturas en simulación y en real." Nothing else in the cell
+    changes.
+- L6 (2026-11-30, owner, on SO.1's contract): "Sí, apruebo el contrato"

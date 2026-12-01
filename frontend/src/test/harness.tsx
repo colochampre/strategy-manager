@@ -26,6 +26,12 @@ export type CredentialsStub = PoolsStub;
 export type PerformanceStub = PoolsStub;
 export type AvailablePairsStub = PoolsStub;
 export type OpenPositionsStub = PoolsStub;
+export type OpeningsStub = PoolsStub;
+
+/** What `GET /openings/pools/...` answers for a pool no opening has reached (the default of `stubApi`). */
+export function noOpenings() {
+  return { total: 0, skipped: 0, capital: 0, overlap: 0, other: 0 };
+}
 
 /**
  * What `GET /reconciliation/confirmed` answers: a body, a status (a 404, a 500), a network error, or a
@@ -538,6 +544,7 @@ export function stubApi(
   credentials?: CredentialsStub,
   openPositions?: OpenPositionsStub,
   confirmed?: ConfirmedStub,
+  openings: Record<string, OpeningsStub> = {},
 ) {
   const unexpected: string[] = [];
   let confirmedRequests = 0;
@@ -571,6 +578,16 @@ export function stubApi(
         kind: "ok",
         body: emptyPerformance(exchange, venue, currency),
       };
+      if (stub.kind === "network-error") return Promise.reject(new TypeError("offline"));
+      if (stub.kind === "pending") return new Promise<Response>(() => undefined);
+      if (stub.kind === "status") return Promise.resolve(jsonResponse(stub.body ?? {}, stub.status));
+      return Promise.resolve(jsonResponse(stub.body));
+    }
+    // The skipped openings of a pool (`openings` overrides it, keyed `exchange/venue/ccy`): none, unless a test says so.
+    const openingsPath = /\/openings\/pools\/(.+)$/.exec(url);
+    if (openingsPath) {
+      const key = decodeURIComponent(openingsPath[1] ?? "");
+      const stub: OpeningsStub = openings[key] ?? { kind: "ok", body: noOpenings() };
       if (stub.kind === "network-error") return Promise.reject(new TypeError("offline"));
       if (stub.kind === "pending") return new Promise<Response>(() => undefined);
       if (stub.kind === "status") return Promise.resolve(jsonResponse(stub.body ?? {}, stub.status));

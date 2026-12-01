@@ -142,6 +142,7 @@ _STRATEGY = "/api/strategies/{strategy_id}"
 _PERFORMANCE = "/api/performance/strategies/{strategy_id}"
 _SUBSCRIPTION = "/api/subscriptions/{subscription_id}"
 _POOL_PERFORMANCE = "/api/performance/pools/{exchange}/{venue}/{ccy}"
+_POOL_OPENINGS = "/api/openings/pools/{exchange}/{venue}/{ccy}"
 _PAIRS = "/api/pools/{exchange}/{venue}/{settlement_currency}/available-pairs"
 _ON_PUBLIC = {"strategy_id": PUBLIC}
 _ON_PRIVATE = {"strategy_id": PRIVATE}
@@ -235,6 +236,8 @@ PROBES: tuple[Probe, ...] = (
     # A market only A holds, and one both hold.
     Probe("GET", _POOL_PERFORMANCE, _market(MARKET_OF_A, "ccy")),
     Probe("GET", _POOL_PERFORMANCE, _market(SHARED_MARKET, "ccy"), answers=200),
+    Probe("GET", _POOL_OPENINGS, _market(MARKET_OF_A, "ccy")),
+    Probe("GET", _POOL_OPENINGS, _market(SHARED_MARKET, "ccy"), answers=200),
     Probe("GET", _PAIRS, _market(MARKET_OF_A, "settlement_currency")),
     # A holds the key; B holds none to delete, and saving theirs leaves A's alone.
     Probe("DELETE", "/api/credentials/{exchange}", {"exchange": SHARED_MARKET[0]}),

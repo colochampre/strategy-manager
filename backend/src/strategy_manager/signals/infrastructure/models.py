@@ -7,6 +7,7 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -102,6 +103,9 @@ class SignalDeliveryRow(Base):
         index=True,
     )
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default="ACCEPTED")
+    # Migration ``0052``: whether this delivery runs the opening half of its signal
+    # (``DeliveryHalves.OPEN`` or ``BOTH``). No default: a writer must say.
+    opens: Mapped[bool] = mapped_column(Boolean, nullable=False)
     outcome_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     outcome_detail: Mapped[str | None] = mapped_column(Text, nullable=True)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

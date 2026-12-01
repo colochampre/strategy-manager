@@ -5,12 +5,13 @@ import { useTranslation } from "react-i18next";
 
 import { PoolEyebrow } from "@/features/overview/PoolEyebrow";
 import { Sparkline } from "@/features/overview/Sparkline";
-import type { Pool, PoolPerformance } from "@/shared/api/types";
-import { amountText, parseDecimal, percentText, toneClass } from "@/shared/lib/amount-text";
+import type { Pool, PoolOpenings, PoolPerformance } from "@/shared/api/types";
+import { amountText, joinedPercent, parseDecimal, percentText, toneClass } from "@/shared/lib/amount-text";
 import { cn } from "@/shared/lib/cn";
 import { Masked, useHidden } from "@/shared/hidden/Masked";
 import { useHiddenStore } from "@/shared/hidden/hidden-store";
 import { InfoButton, InfoText, useInfoDisclosure } from "@/shared/ui/InfoDisclosure";
+import { Tooltip } from "@/shared/ui/Tooltip";
 
 /** The window the sparkline and its return cover, and the range summary that carries that return. */
 const SPARK_DAYS = 30;
@@ -29,14 +30,14 @@ interface HeaderCardProps {
   status: ReactNode;
   /** When the report was read (ms): the "now" the sparkline's window ends on. */
   asOf: number;
-  /** How many positions the pool holds; null while that read is loading or has failed, never a zero. */
-  openCount: number | null;
+  /** The openings that reached the pool's subscriptions; null while that read is loading or has failed, never a zero. */
+  openings: PoolOpenings | null;
   /** The capital in positions, `PoolPanel`'s `capitalOf`; null while it cannot be told, never a zero. */
   capital: number | null;
 }
 
 /** One of the four figures of the row under the card, `className` carrying its rules (two a row on a phone, four from `md`). */
-function Stat({ label, testId, className, children }: { label: string; testId: string; className: string; children: ReactNode }) {
+function Stat({ label, testId, className, children }: { label: ReactNode; testId: string; className: string; children: ReactNode }) {
   return (
     <div className={cn("px-4 py-3 md:px-6 md:pb-[18px] md:pt-4", className)}>
       <dt className="mb-1 text-[12.5px] text-ink-3">{label}</dt>
@@ -59,7 +60,7 @@ function StatUnit({ currency }: { currency: string }) {
  * currency and never merged with another pool's (rule 7). Figures are parsed only to be formatted; nothing is
  * computed (CLAUDE.md, rule 7).
  */
-export function HeaderCard({ pool, sole, balanceInfo, report, status, asOf, openCount, capital }: HeaderCardProps) {
+export function HeaderCard({ pool, sole, balanceInfo, report, status, asOf, openings, capital }: HeaderCardProps) {
   const { t, i18n } = useTranslation();
   const labelId = useId();
   const disclosure = useInfoDisclosure();
@@ -125,7 +126,7 @@ export function HeaderCard({ pool, sole, balanceInfo, report, status, asOf, open
       {report === null ? (
         <div className="pb-[18px] md:pb-[22px]" />
       ) : (
-        <Stats pool={pool} report={report} locale={locale} openCount={openCount} />
+        <Stats pool={pool} report={report} locale={locale} openings={openings} />
       )}
     </section>
   );
@@ -149,8 +150,68 @@ function Spark({ report, asOf, locale }: { report: PoolPerformance; asOf: number
   );
 }
 
-/** The four figures of the whole history: the "All" range's PnL and return, the deepest drawdown and the open count. */
-function Stats({ pool, report, locale, openCount }: { pool: Pool; report: PoolPerformance; locale: string; openCount: number | null }) {
+/**
+ * The fourth figure (SO.2, ex1): the share of the openings that reached the pool's subscriptions and were not done, and
+ * how many of how many under it. Counts, not money, so the eye leaves it alone. The label is dotted and opens a tip
+ * below and leftwards with the causes. While the count is loading or has failed it is a dash with no sub line and no
+ * tip, as the other figures of the card are a dash while theirs cannot be read: never a zero.
+ */
+function SkippedStat({ openings, locale }: { openings: PoolOpenings | null; locale: string }) {
+  const { t } = useTranslation();
+  const label = t("overview.header.skipped.label");
+  if (openings === null) {
+    return (
+      <Stat label={label} testId="ledger-skipped" className="">
+        {NO_FIGURE}
+      </Stat>
+    );
+  }
+  // Always grouped: Spanish leaves four digits ungrouped by default, and the prototype writes "1.024".
+  const whole = new Intl.NumberFormat(locale, { useGrouping: true });
+  const total = whole.format(openings.total);
+  const skipped = whole.format(openings.skipped);
+  const share = new Intl.NumberFormat(locale, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const tip =
+    openings.total === 0 ? (
+      t("overview.header.skipped.none")
+    ) : (
+      <>
+        {t("overview.header.skipped.intro", {
+          count: openings.total,
+          total,
+          skipped,
+          verb: t("overview.header.skipped.verb", { count: openings.skipped }),
+        })}
+        <br />
+        {t("overview.header.skipped.capital", { n: whole.format(openings.capital) })}
+        <br />
+        {t("overview.header.skipped.overlap", { n: whole.format(openings.overlap) })}
+        <br />
+        {t("overview.header.skipped.other", { n: whole.format(openings.other) })}
+        <br />
+        {t("overview.header.skipped.modes")}
+      </>
+    );
+  return (
+    <Stat
+      label={
+        <Tooltip text={tip} placement="below" className="inline-flex cursor-help underline decoration-dotted decoration-ink-3 underline-offset-2">
+          {label}
+        </Tooltip>
+      }
+      testId="ledger-skipped"
+      className=""
+    >
+      {openings.total === 0 ? NO_FIGURE : joinedPercent(share, openings.skipped / openings.total)}
+      <span className="mt-[3px] block whitespace-nowrap font-sans text-[12.5px] font-normal text-ink-3">
+        {t("overview.header.skipped.of", { skipped, total })}
+      </span>
+    </Stat>
+  );
+}
+
+/** The four figures of the whole history: the "All" range's PnL and return, the deepest drawdown and the skipped openings. */
+function Stats({ pool, report, locale, openings }: { pool: Pool; report: PoolPerformance; locale: string; openings: PoolOpenings | null }) {
   const { t } = useTranslation();
   const currency = pool.settlement_currency;
   const all = report.ranges.find((range) => range.range === "All");
@@ -180,9 +241,7 @@ function Stats({ pool, report, locale, openCount }: { pool: Pool; report: PoolPe
       <Stat label={t("overview.header.drawdown")} testId="ledger-deepest" className="border-r border-rule">
         <span className="text-loss">{percentText(drawdown, locale)}</span>
       </Stat>
-      <Stat label={t("overview.header.open")} testId="ledger-open" className="">
-        {openCount === null ? NO_FIGURE : openCount}
-      </Stat>
+      <SkippedStat openings={openings} locale={locale} />
     </dl>
   );
 }
