@@ -108,6 +108,31 @@ The owner's words are quoted as written.
     `2026-11-30-draft-9`, so every user accepts the policy again.
   - Seen, not acted on: 9 opening deliveries are neither PROCESSED nor REJECTED, while only 6 jobs are kept. The
     statistic leaves them out by contract (in flight); whether they are stuck is a separate question.
+  - Looked at 2026-12-01 with two read-only queries the owner ran: nothing is stuck now. All 17 undecided
+    deliveries (9 opening) come from signals of 2026-09-20 to 2026-09-29, on seats now ENDED, with no job pending.
+    - 4 match the 4 `signal.process` jobs that exhausted their 5 attempts on 2026-09-20 to 2026-09-23. An exhausted
+      job now ends its delivery REJECTED `JOB_FAILED` (`exhausted_job_recorder.py`); then it did not.
+    - The other 13 have no job left: it ended without writing an outcome and was purged after 7 days. Two of them
+      are simulated openings that filled.
+    - No delivery after 2026-09-29 is undecided. Signals left ACCEPTED (17 in September, 4 in October, 45 in
+      November) are expected: since C.7 the outcome is written on the delivery, and the signal's own columns hold
+      only strategy-level refusals.
+    - Left as they are (L8): changing them would rewrite stored history to move the statistic from 8 of 43 to at
+      most 15 of 52.
+- [x] SO.4 (S1) A share too small for the pool's minimum order is its own cause, apart from the lack of capital (L7).
+  - `REQUEST_BELOW_MIN_ORDER_SIZE` is decided from the subscription's share of the pool's TOTAL
+    (`decision.py` rule 1), before availability is read: it says nothing about other strategies. The other three
+    capital codes are about what is available now.
+  - The prototype: ex1's tooltip gains "Porcentaje por debajo de la orden mínima: N" after the lack of capital, and
+    the lack of capital no longer counts it. It still counts as skipped, in the percentage and the total. No
+    migration: the route's answer gains one count. Rendered with headless Edge, then approved (L9).
+  - The count is `below_minimum` in the route's answer; `capital` no longer includes it.
+  - Route: inline, by the parent. RED on assertions in the use case, the router, the client's shape check and the
+    tooltip, then GREEN. A body without `below_minimum` reads as an error, as one without any other count does.
+  - The Spanish line is joined to its number by a no-break space: rendered with long figures, "mínima:" and its
+    number had split across two lines.
+  - Gate: `ruff check` and `mypy src` clean; backend `pytest` exit 0; frontend `npm run lint` clean and `npm test`
+    green. Rendered on the fixture panel and compared with the approved ex1 tooltip.
 
 ## Log
 
@@ -129,3 +154,13 @@ The owner's words are quoted as written.
   - Placed in the tooltip, as its last line: "Cuenta las aperturas en simulación y en real." Nothing else in the cell
     changes.
 - L6 (2026-11-30, owner, on SO.1's contract): "Sí, apruebo el contrato"
+- L7 (2026-12-01, owner): "Conviene diferenciar entre aperturas omitidas por falta de capital porque otras estrategias
+  lo estan usando, o porque el share del pool es muy chico para abrir posición? Creo recordar que varias de las
+  omitidas en mi caso fueron por tener un % muy chico de share para estrategias de test y se prevenía abrir la
+  posición. Pero no estoy seguro si se debería contar esa situación. Que opinas?"
+  - The assistant recommended counting it as skipped, as a cause of its own. The owner: "Sí, contala como causa
+    aparte y armá el prototipo."
+- L8 (2026-12-01, owner, on the 17 undecided deliveries of September; the assistant recommended leaving them): "Lo
+  que me recomiendes."
+- L9 (2026-12-01, owner, on SO.4's prototype, ex1's tooltip with "Porcentaje por debajo de la orden mínima: 1"):
+  "Apruebo el prototipo"

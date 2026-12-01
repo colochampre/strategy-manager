@@ -33,7 +33,7 @@ pytestmark = pytest.mark.integration
 Factory = async_sessionmaker[AsyncSession]
 
 _PATH = "/api/openings/pools/bybit/usdt-m/USDT"
-_ZEROS = {"total": 0, "skipped": 0, "capital": 0, "overlap": 0, "other": 0}
+_ZEROS = {"total": 0, "skipped": 0, "capital": 0, "below_minimum": 0, "overlap": 0, "other": 0}
 
 
 @pytest.fixture(autouse=True)
@@ -132,7 +132,14 @@ async def test_processed_and_refused_openings_are_counted_by_cause(
 
     assert await _get(pg_session_factory, user_id) == (
         200,
-        {"total": 10, "skipped": 8, "capital": 4, "overlap": 2, "other": 2},
+        {
+            "total": 10,
+            "skipped": 8,
+            "capital": 3,
+            "below_minimum": 1,
+            "overlap": 2,
+            "other": 2,
+        },
     )
 
 

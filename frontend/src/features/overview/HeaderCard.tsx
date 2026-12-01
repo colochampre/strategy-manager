@@ -185,6 +185,8 @@ function SkippedStat({ openings, locale }: { openings: PoolOpenings | null; loca
         <br />
         {t("overview.header.skipped.capital", { n: whole.format(openings.capital) })}
         <br />
+        {t("overview.header.skipped.belowMinimum", { n: whole.format(openings.below_minimum) })}
+        <br />
         {t("overview.header.skipped.overlap", { n: whole.format(openings.overlap) })}
         <br />
         {t("overview.header.skipped.other", { n: whole.format(openings.other) })}

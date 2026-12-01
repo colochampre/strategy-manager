@@ -483,6 +483,8 @@ export interface PoolOpenings {
   total: number;
   skipped: number;
   capital: number;
+  /** A share of the pool's total that asks for less than the minimum order (SO.4): apart from `capital`. */
+  below_minimum: number;
   overlap: number;
   other: number;
 }

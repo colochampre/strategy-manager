@@ -89,7 +89,7 @@ function positions(count: number): OpenPosition[] {
   );
 }
 
-const OPENINGS = { total: 42, skipped: 3, capital: 2, overlap: 1, other: 0 };
+const OPENINGS = { total: 42, skipped: 3, capital: 1, below_minimum: 1, overlap: 1, other: 0 };
 
 async function mountPanel(
   performance: PerformanceStub = report(),
@@ -202,14 +202,14 @@ describe("the skipped openings (SO.2)", () => {
     await act(() => i18n.changeLanguage("es"));
     const panel = await mountPanel(report(), positions(3), POOL, false, {
       kind: "ok",
-      body: { total: 1024, skipped: 128, capital: 100, overlap: 20, other: 8 },
+      body: { total: 1024, skipped: 128, capital: 90, below_minimum: 10, overlap: 20, other: 8 },
     });
 
     expect(cell(panel)).toHaveTextContent("12,5%");
     expect(cell(panel)).toHaveTextContent("128 de 1.024");
   });
 
-  it("explains itself in a dotted label, below and leftwards, with the three causes and the closing line", async () => {
+  it("explains itself in a dotted label, below and leftwards, with the four causes and the closing line", async () => {
     const panel = await mountPanel();
 
     const trigger = label(panel).closest("[tabindex]") as HTMLElement;
@@ -220,7 +220,8 @@ describe("the skipped openings (SO.2)", () => {
     expect(tip).toHaveClass("top-full", "right-0");
     expect(tip.innerHTML.split("<br>")).toEqual([
       "Of 42 openings that reached your subscriptions in this pool, 3 did not happen:",
-      "Lack of available capital: 2",
+      "Lack of available capital: 1",
+      "Share below the minimum order: 1",
       "Overlap with another strategy: 1",
       "Other causes: 0",
       "Counts openings in simulation and live.",
@@ -231,7 +232,7 @@ describe("the skipped openings (SO.2)", () => {
     await act(() => i18n.changeLanguage("es"));
     const panel = await mountPanel(report(), positions(3), POOL, false, {
       kind: "ok",
-      body: { total: 1, skipped: 1, capital: 0, overlap: 0, other: 1 },
+      body: { total: 1, skipped: 1, capital: 0, below_minimum: 0, overlap: 0, other: 1 },
     });
 
     fireEvent.mouseEnter(label(panel).closest("[tabindex]") as HTMLElement);
@@ -239,6 +240,8 @@ describe("the skipped openings (SO.2)", () => {
     expect(screen.getByRole("tooltip").innerHTML.split("<br>")).toEqual([
       "De 1 apertura que llegó a sus suscripciones en este pool, 1 no se hizo:",
       "Falta de capital disponible: 0",
+      // A no-break space: the longest line wraps before "mínima", never leaving the count alone on a line.
+      "Porcentaje por debajo de la orden mínima:&nbsp;0",
       "Superposición con otra estrategia: 0",
       "Otras causas: 1",
       "Cuenta las aperturas en simulación y en real.",
@@ -247,7 +250,7 @@ describe("the skipped openings (SO.2)", () => {
   });
 
   it("is a dash with 0 of 0 and a tip that says no opening has arrived, when none has", async () => {
-    const panel = await mountPanel(report(), positions(3), POOL, false, { kind: "ok", body: { total: 0, skipped: 0, capital: 0, overlap: 0, other: 0 } });
+    const panel = await mountPanel(report(), positions(3), POOL, false, { kind: "ok", body: { total: 0, skipped: 0, capital: 0, below_minimum: 0, overlap: 0, other: 0 } });
 
     expect(cell(panel)).toHaveTextContent("—");
     expect(cell(panel)).toHaveTextContent("0 of 0");

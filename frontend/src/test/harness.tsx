@@ -30,7 +30,7 @@ export type OpeningsStub = PoolsStub;
 
 /** What `GET /openings/pools/...` answers for a pool no opening has reached (the default of `stubApi`). */
 export function noOpenings() {
-  return { total: 0, skipped: 0, capital: 0, overlap: 0, other: 0 };
+  return { total: 0, skipped: 0, capital: 0, below_minimum: 0, overlap: 0, other: 0 };
 }
 
 /**

@@ -409,6 +409,7 @@
         "verb_one": "no se hizo",
         "verb_other": "no se hicieron",
         "capital": "Falta de capital disponible: {{n}}",
+        "belowMinimum": "Porcentaje por debajo de la orden mínima: {{n}}",
         "overlap": "Superposición con otra estrategia: {{n}}",
         "other": "Otras causas: {{n}}",
         "modes": "Cuenta las aperturas en simulación y en real."
