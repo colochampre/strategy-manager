@@ -109,10 +109,11 @@ class SubscribersPort(Protocol):
 
 class DeliveryRepositoryPort(Protocol):
     async def ensure(
-        self, signal_id: UUID, subscriptions: Sequence[Subscriber]
+        self, signal_id: UUID, targets: Sequence[tuple[Subscriber, DeliveryHalves]]
     ) -> dict[UUID, UUID]:
         """A delivery per subscription for this signal, ACCEPTED when new, and the
-        existing one when there is one. Returns ``subscription_id -> delivery_id``.
+        existing one when there is one. A new delivery records whether its halves
+        include the opening (``opens``). Returns ``subscription_id -> delivery_id``.
         Never commits."""
         ...
 
@@ -197,9 +198,7 @@ class FanOutSignal:
             logger.info("%s (%s)", refused, reason)
             return await self._settle(signal_id, transition, reason, refused)
 
-        delivery_ids = await self._deliveries.ensure(
-            signal_id, [subscriber for subscriber, _ in targets.values()]
-        )
+        delivery_ids = await self._deliveries.ensure(signal_id, list(targets.values()))
         for subscription_id, (_, halves) in targets.items():
             delivery_id = delivery_ids[subscription_id]
             await self._jobs.enqueue_unique(

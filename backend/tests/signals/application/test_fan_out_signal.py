@@ -10,6 +10,7 @@ from uuid import UUID, uuid4
 from strategy_manager.allocation.application.ports import StrategyPolicySnapshot
 from strategy_manager.shared.application.job import Job, JobKind
 from strategy_manager.signals.application.fan_out_signal import (
+    DeliveryHalves,
     FanOutSignal,
     SignalFacts,
     Subscriber,
@@ -59,12 +60,14 @@ class _Subscribers:
 class _Deliveries:
     def __init__(self, log: _Log) -> None:
         self._log = log
+        self.targets: list[tuple[Subscriber, DeliveryHalves]] = []
 
     async def ensure(
-        self, signal_id: UUID, subscriptions: Sequence[Subscriber]
+        self, signal_id: UUID, targets: Sequence[tuple[Subscriber, DeliveryHalves]]
     ) -> dict[UUID, UUID]:
         self._log.calls.append("deliveries")
-        return {subscriber.subscription_id: uuid4() for subscriber in subscriptions}
+        self.targets = list(targets)
+        return {subscriber.subscription_id: uuid4() for subscriber, _ in targets}
 
 
 class _Jobs:
@@ -98,11 +101,12 @@ async def test_deliveries_and_jobs_are_written_and_committed_once_at_the_end() -
     log = _Log()
     jobs = _Jobs(log)
     subscribers = [Subscriber(uuid4(), uuid4(), True), Subscriber(uuid4(), uuid4(), True)]
+    deliveries = _Deliveries(log)
     use_case = FanOutSignal(
         facts=_Facts(),
         strategy_policy=_Policy(),
         subscribers=_Subscribers(subscribers),
-        deliveries=_Deliveries(log),
+        deliveries=deliveries,
         jobs=jobs,  # type: ignore[arg-type]
         outcomes=_Outcomes(log),  # type: ignore[arg-type]
         commit=_Commit(log),
@@ -111,6 +115,10 @@ async def test_deliveries_and_jobs_are_written_and_committed_once_at_the_end() -
     result = await use_case.run(uuid4())
 
     assert log.calls == ["deliveries", "job", "job", "commit"]
+    # The halves the delivery is given are the ones its job carries.
+    assert [(subscriber, halves) for subscriber, halves in deliveries.targets] == [
+        (subscriber, DeliveryHalves.OPEN) for subscriber in subscribers
+    ]
     assert [job.kind for job in jobs.jobs] == [JobKind.DELIVERY_PROCESS] * 2
     assert [job.dedupe_key for job in jobs.jobs] == [
         f"delivery:{delivery_id}" for delivery_id in result.delivery_ids

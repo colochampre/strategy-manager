@@ -22,7 +22,11 @@ from strategy_manager.ledger.application.read_symbol_holdings import ReadSymbolH
 from strategy_manager.shared.application.job import JobKind
 from strategy_manager.shared.infrastructure.models import JobRow
 from strategy_manager.shared.infrastructure.recurring_jobs import LIVE_STATUSES
-from strategy_manager.signals.application.fan_out_signal import SignalFacts, Subscriber
+from strategy_manager.signals.application.fan_out_signal import (
+    DeliveryHalves,
+    SignalFacts,
+    Subscriber,
+)
 from strategy_manager.signals.application.ports import PoolKey, SignalRepositoryPort
 from strategy_manager.signals.infrastructure.models import SignalDeliveryRow, SignalRow
 from strategy_manager.signals.infrastructure.signal_context import UnknownSignalError
@@ -33,6 +37,8 @@ _LIVE_RESERVATION = (ReservationStatus.PENDING.value, ReservationStatus.SUBMITTE
 _LIVE = (SubscriptionStatus.ACTIVE.value, SubscriptionStatus.LEAVING.value)
 #: A delivery that has not reached its outcome yet (``ck_signal_deliveries_status``).
 _PENDING_DELIVERY = ("ACCEPTED", "PROCESSING")
+#: The halves that include the opening: what ``signal_deliveries.opens`` records.
+_OPENING_HALVES = (DeliveryHalves.OPEN, DeliveryHalves.BOTH)
 
 
 class SignalFactsAdapter:
@@ -211,9 +217,9 @@ class SqlAlchemyDeliveryRepository:
         self._session = session
 
     async def ensure(
-        self, signal_id: UUID, subscriptions: Sequence[Subscriber]
+        self, signal_id: UUID, targets: Sequence[tuple[Subscriber, DeliveryHalves]]
     ) -> dict[UUID, UUID]:
-        if not subscriptions:
+        if not targets:
             return {}
         await self._session.execute(
             pg_insert(SignalDeliveryRow)
@@ -225,8 +231,9 @@ class SqlAlchemyDeliveryRepository:
                         "subscription_id": subscriber.subscription_id,
                         "user_id": subscriber.user_id,
                         "status": "ACCEPTED",
+                        "opens": halves in _OPENING_HALVES,
                     }
-                    for subscriber in subscriptions
+                    for subscriber, halves in targets
                 ]
             )
             .on_conflict_do_nothing(index_elements=["signal_id", "subscription_id"])
@@ -237,7 +244,7 @@ class SqlAlchemyDeliveryRepository:
             select(SignalDeliveryRow.subscription_id, SignalDeliveryRow.id).where(
                 SignalDeliveryRow.signal_id == signal_id,
                 SignalDeliveryRow.subscription_id.in_(
-                    [subscriber.subscription_id for subscriber in subscriptions]
+                    [subscriber.subscription_id for subscriber, _ in targets]
                 ),
             )
         )

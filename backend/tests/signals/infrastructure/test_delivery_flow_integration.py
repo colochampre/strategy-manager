@@ -486,6 +486,7 @@ async def test_a_subscription_with_no_prior_reservation_is_told_there_is_nothing
                 signal_id=closing,
                 subscription_id=stranger_subscription,
                 user_id=stranger,
+                opens=False,
             )
         )
         await session.commit()

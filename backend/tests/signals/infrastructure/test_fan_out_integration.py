@@ -138,6 +138,17 @@ async def _delivered_to(factory: Factory, signal_id: UUID) -> dict[UUID, UUID]:
         return {subscription_id: delivery_id for subscription_id, delivery_id in result.all()}
 
 
+async def _opens(factory: Factory, signal_id: UUID) -> dict[UUID, bool]:
+    """``subscription_id -> opens`` for the signal's deliveries."""
+    async with factory() as session:
+        result = await session.execute(
+            select(SignalDeliveryRow.subscription_id, SignalDeliveryRow.opens).where(
+                SignalDeliveryRow.signal_id == signal_id
+            )
+        )
+        return {subscription_id: opens for subscription_id, opens in result.all()}
+
+
 async def _delivery_jobs(factory: Factory) -> dict[str, dict[str, object]]:
     """``dedupe_key -> payload`` of every ``delivery.process`` job."""
     async with factory() as session:
@@ -197,6 +208,7 @@ async def test_a_delivery_that_already_exists_still_gets_its_one_job(
                 signal_id=signal_id,
                 subscription_id=subscription_id,
                 user_id=user_id,
+                opens=True,
             )
         )
         await session.commit()
@@ -259,6 +271,7 @@ async def test_an_opening_reaches_every_active_subscription_and_no_other(
     assert leaving not in delivered
     assert ended not in delivered
     assert {_halves(jobs, delivery_id) for delivery_id in delivered.values()} == {"open"}
+    assert await _opens(pg_session_factory, signal_id) == {first: True, second: True}
     async with pg_session_factory() as session:
         rows = (
             await session.execute(
@@ -290,6 +303,7 @@ async def test_a_close_reaches_only_the_holders_active_or_leaving(
     assert empty not in delivered
     assert ended not in delivered
     assert {_halves(jobs, delivery_id) for delivery_id in delivered.values()} == {"close"}
+    assert await _opens(pg_session_factory, signal_id) == {holder: False, leaving_holder: False}
 
 
 async def test_a_holder_of_another_symbol_of_the_strategy_gets_no_close(
@@ -410,6 +424,11 @@ async def test_a_reverse_gives_the_holder_both_halves_and_the_others_only_the_op
     # A leaving subscription never opens, but it must still close with the
     # strategy's next close, which a reverse is.
     assert _halves(jobs, delivered[leaving_holder]) == "close"
+    assert await _opens(pg_session_factory, signal_id) == {
+        holder: True,
+        newcomer: True,
+        leaving_holder: False,
+    }
 
 
 # -- nothing fails silently ------------------------------------------------
@@ -623,6 +642,7 @@ async def _pending_delivery(
                 subscription_id=subscription_id,
                 user_id=user_id,
                 status=status,
+                opens=True,
             )
         )
         if job_status is not None:

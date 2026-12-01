@@ -269,8 +269,8 @@ async def ensure_delivery(
     delivery_id = delivery_id if delivery_id is not None else uuid4()
     await executor.execute(
         text(
-            "INSERT INTO signal_deliveries (id, signal_id, subscription_id, user_id) "
-            "VALUES (:id, :signal_id, :subscription_id, :user_id)"
+            "INSERT INTO signal_deliveries (id, signal_id, subscription_id, user_id, opens) "
+            "VALUES (:id, :signal_id, :subscription_id, :user_id, true)"
         ),
         {
             "id": delivery_id,

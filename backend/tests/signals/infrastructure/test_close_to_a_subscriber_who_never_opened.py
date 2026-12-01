@@ -124,6 +124,7 @@ async def test_a_backfilled_opening_that_never_ran_does_not_make_a_holder_of_eve
                 subscription_id=world.other_subscription,
                 user_id=world.other,
                 status="ACCEPTED",
+                opens=True,
             )
         )
         await session.commit()
