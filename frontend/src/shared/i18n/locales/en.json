@@ -400,7 +400,19 @@
       "spark": "Return, last {{days}} days",
       "return": "Return",
       "drawdown": "Max drawdown",
-      "open": "Open positions"
+      "skipped": {
+        "label": "Skipped openings",
+        "of": "{{skipped}} of {{total}}",
+        "none": "No opening has reached your subscriptions in this pool yet.",
+        "intro_one": "Of {{total}} opening that reached your subscriptions in this pool, {{skipped}} {{verb}}:",
+        "intro_other": "Of {{total}} openings that reached your subscriptions in this pool, {{skipped}} {{verb}}:",
+        "verb_one": "did not happen",
+        "verb_other": "did not happen",
+        "capital": "Lack of available capital: {{n}}",
+        "overlap": "Overlap with another strategy: {{n}}",
+        "other": "Other causes: {{n}}",
+        "modes": "Counts openings in simulation and live."
+      }
     },
     "card": {
       "compound": "Compounded return",
@@ -1555,6 +1567,7 @@
         "strategies": "The strategies you create and subscribe to, and your settings: the share of your capital, the leverage, and whether you trade in simulation or live.",
         "alertExpiry": "The day the TradingView alert of a strategy you create expires, if you enter one. It is used only to remind you, only you see it, and it is kept with that strategy's settings, like the rest of its data.",
         "trades": "Every order placed for you and its result: price, quantity, fees and profit or loss.",
+        "signals": "Every signal your subscriptions receive and what became of it: the position it opened or closed, or why it was not done. The Overview counts the openings that were not done; only you see it.",
         "acceptances": "Every acceptance of the terms and of this policy: which version you accepted and when.",
         "suspension": "If the administrator suspends your account, the date of the suspension.",
         "logs": "A technical log of the requests the server answers: when each happened, what was asked and the result.",

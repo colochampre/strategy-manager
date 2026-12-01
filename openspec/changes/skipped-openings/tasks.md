@@ -37,7 +37,7 @@ The owner's words are quoted as written.
       its close does not write PROCESSED.
     - A delivery reaches its pool through `subscriptions.pool_id` and `capital_pools`. The only index is
       `ix_signal_deliveries_user_id`.
-  - **Contract, proposed to the owner.** Route: two Sonnet writers in parallel (backend; frontend), disjoint surfaces,
+  - **Contract, approved by the owner (L6).** Route: two Sonnet writers in parallel (backend; frontend), disjoint surfaces,
     then the parent's full gates, then an independent verifier (Risk item 1, a migration that writes existing rows).
     - **What counts.** The denominator is every delivery that runs an opening (halves `open` or `close_and_open`) and is
       decided: PROCESSED or REJECTED. In-flight deliveries are left out. The numerator is the REJECTED ones. Simulated
@@ -59,6 +59,8 @@ The owner's words are quoted as written.
     - **The read.** A use case in the signals module counts per pool, for the whole history. It is exposed as a per-pool
       route beside the pool's performance one: the same path parameters, a 404 for a pool that is not the caller's. The
       answer is `{total, skipped, capital, overlap, other}`.
+      - Settled at hand-off: `GET /api/openings/pools/{exchange}/{venue}/{ccy}`, from a new router in
+        `signals/infrastructure/`, behind the same sign-in as the performance routes.
     - **The panel (ex1).** The fourth cell of the balance card becomes "Aperturas omitidas" / "Skipped openings":
       - the percentage, with one decimal;
       - "N de M" under it;
@@ -73,7 +75,7 @@ The owner's words are quoted as written.
       subscriptions receive and what became of it: the position it opened or closed, or why it was not done. The
       Overview counts the openings that were not done; only you see it." The version becomes `2026-11-30-draft-9`, and
       every user accepts it again.
-- [ ] SO.2 (S1, S2) The statistic in the panel, as the approved ex1.
+- [ ] SO.2 (S1, S2) The statistic in the panel, as the approved ex1, built to SO.1's contract.
 
 ## Log
 
@@ -94,3 +96,4 @@ The owner's words are quoted as written.
   y quede mejor"
   - Placed in the tooltip, as its last line: "Cuenta las aperturas en simulación y en real." Nothing else in the cell
     changes.
+- L6 (2026-11-30, owner, on SO.1's contract): "Sí, apruebo el contrato"

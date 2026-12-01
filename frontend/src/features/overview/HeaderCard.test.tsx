@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PoolPanel } from "@/features/overview/PoolPanel";
@@ -17,7 +17,7 @@ import {
   stubApi,
   unlock,
 } from "@/test/harness";
-import type { OpenPositionsStub, PerformanceStub } from "@/test/harness";
+import type { OpeningsStub, OpenPositionsStub, PerformanceStub } from "@/test/harness";
 
 /**
  * RD.3, ex1 and ex2: one header card per pool, at the top of its section: the balance with the eye, the capital in
@@ -89,11 +89,27 @@ function positions(count: number): OpenPosition[] {
   );
 }
 
-async function mountPanel(performance: PerformanceStub = report(), open = positions(3), poolRow = POOL, sole = false) {
-  stubApi(HEALTH, [], { kind: "ok", body: [poolRow] }, { [KEY]: performance }, undefined, {}, undefined, {
-    kind: "ok",
-    body: openState(open),
-  });
+const OPENINGS = { total: 42, skipped: 3, capital: 2, overlap: 1, other: 0 };
+
+async function mountPanel(
+  performance: PerformanceStub = report(),
+  open = positions(3),
+  poolRow = POOL,
+  sole = false,
+  openings: OpeningsStub = { kind: "ok", body: OPENINGS },
+) {
+  stubApi(
+    HEALTH,
+    [],
+    { kind: "ok", body: [poolRow] },
+    { [KEY]: performance },
+    undefined,
+    {},
+    undefined,
+    { kind: "ok", body: openState(open) },
+    undefined,
+    { [KEY]: openings },
+  );
   renderAt(<PoolPanel pool={poolRow} sole={sole} />);
   await settle();
   return await screen.findByTestId("pool-panel");
@@ -127,7 +143,8 @@ describe("the header card", () => {
     expect(within(stats).getByTestId("ledger-pnl")).toHaveTextContent("USDT");
     expect(within(stats).getByTestId("ledger-return")).toHaveTextContent("+24.1%");
     expect(within(stats).getByTestId("ledger-deepest")).toHaveTextContent("-8.7%");
-    expect(within(stats).getByTestId("ledger-open")).toHaveTextContent("3");
+    expect(within(stats).getByTestId("ledger-skipped")).toHaveTextContent("7.1%");
+    expect(within(stats).getByTestId("ledger-skipped")).toHaveTextContent("3 of 42");
 
     fireEvent.click(within(panel).getByRole("radio", { name: "7D" }));
 
@@ -168,6 +185,88 @@ describe("the header card", () => {
   });
 });
 
+describe("the skipped openings (SO.2)", () => {
+  const cell = (panel: HTMLElement) => within(within(panel).getByTestId("ledger-line")).getByTestId("ledger-skipped");
+  const label = (panel: HTMLElement) => within(within(panel).getByTestId("ledger-line")).getByText(/^(Skipped openings|Aperturas omitidas)$/);
+
+  it("draws the share skipped with one decimal and how many of how many, under the label", async () => {
+    const panel = await mountPanel();
+
+    expect(within(panel).getByText("Skipped openings")).toBeInTheDocument();
+    expect(within(panel).queryByText("Open positions", { selector: "dt" })).not.toBeInTheDocument();
+    expect(cell(panel)).toHaveTextContent("7.1%");
+    expect(cell(panel)).toHaveTextContent("3 of 42");
+  });
+
+  it("formats both in Spanish, with the thousands dot", async () => {
+    await act(() => i18n.changeLanguage("es"));
+    const panel = await mountPanel(report(), positions(3), POOL, false, {
+      kind: "ok",
+      body: { total: 1024, skipped: 128, capital: 100, overlap: 20, other: 8 },
+    });
+
+    expect(cell(panel)).toHaveTextContent("12,5%");
+    expect(cell(panel)).toHaveTextContent("128 de 1.024");
+  });
+
+  it("explains itself in a dotted label, below and leftwards, with the three causes and the closing line", async () => {
+    const panel = await mountPanel();
+
+    const trigger = label(panel).closest("[tabindex]") as HTMLElement;
+    expect(trigger).toHaveClass("cursor-help", "underline", "decoration-dotted");
+    fireEvent.mouseEnter(trigger);
+
+    const tip = screen.getByRole("tooltip");
+    expect(tip).toHaveClass("top-full", "right-0");
+    expect(tip.innerHTML.split("<br>")).toEqual([
+      "Of 42 openings that reached your subscriptions in this pool, 3 did not happen:",
+      "Lack of available capital: 2",
+      "Overlap with another strategy: 1",
+      "Other causes: 0",
+      "Counts openings in simulation and live.",
+    ]);
+  });
+
+  it("says it in Spanish, and keeps the singular", async () => {
+    await act(() => i18n.changeLanguage("es"));
+    const panel = await mountPanel(report(), positions(3), POOL, false, {
+      kind: "ok",
+      body: { total: 1, skipped: 1, capital: 0, overlap: 0, other: 1 },
+    });
+
+    fireEvent.mouseEnter(label(panel).closest("[tabindex]") as HTMLElement);
+
+    expect(screen.getByRole("tooltip").innerHTML.split("<br>")).toEqual([
+      "De 1 apertura que llegó a sus suscripciones en este pool, 1 no se hizo:",
+      "Falta de capital disponible: 0",
+      "Superposición con otra estrategia: 0",
+      "Otras causas: 1",
+      "Cuenta las aperturas en simulación y en real.",
+    ]);
+    expect(cell(panel)).toHaveTextContent("100,0%");
+  });
+
+  it("is a dash with 0 of 0 and a tip that says no opening has arrived, when none has", async () => {
+    const panel = await mountPanel(report(), positions(3), POOL, false, { kind: "ok", body: { total: 0, skipped: 0, capital: 0, overlap: 0, other: 0 } });
+
+    expect(cell(panel)).toHaveTextContent("—");
+    expect(cell(panel)).toHaveTextContent("0 of 0");
+    fireEvent.mouseEnter(label(panel).closest("[tabindex]") as HTMLElement);
+    expect(screen.getByRole("tooltip")).toHaveTextContent("No opening has reached your subscriptions in this pool yet.");
+    expect(screen.getByRole("tooltip").querySelector("br")).toBeNull();
+  });
+
+  it("is a dash, with no sub line and no tip, while the count is loading or has failed", async () => {
+    for (const stub of [{ kind: "pending" }, { kind: "status", status: 500, body: { detail: "boom" } }] as const) {
+      const panel = await mountPanel(report(), positions(3), POOL, false, stub);
+
+      expect(cell(panel)).toHaveTextContent(/^—$/);
+      expect(label(panel).closest("[tabindex]")).toBeNull();
+      cleanup();
+    }
+  });
+});
+
 describe("the eye on the header card (S1)", () => {
   it("hides the balance, the capital and the PnL in currency, and keeps the percentages and the counts", async () => {
     const panel = await mountPanel();
@@ -183,7 +282,10 @@ describe("the eye on the header card (S1)", () => {
     expect(card.textContent).not.toContain("2,414.30");
     expect(within(card).getByTestId("ledger-return")).toHaveTextContent("+24.1%");
     expect(within(card).getByTestId("ledger-deepest")).toHaveTextContent("-8.7%");
-    expect(within(card).getByTestId("ledger-open")).toHaveTextContent("3");
+    // The skipped openings are counts, not money: the eye leaves them as they are (SO.2).
+    expect(within(card).getByTestId("ledger-skipped")).toHaveTextContent("7.1%");
+    expect(within(card).getByTestId("ledger-skipped")).toHaveTextContent("3 of 42");
+    expect(within(card).getByTestId("ledger-skipped")).not.toHaveTextContent("*");
     expect(within(card).getByTestId("header-spark-return")).toHaveTextContent("+4.2%");
   });
 

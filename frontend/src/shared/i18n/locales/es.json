@@ -400,7 +400,19 @@
       "spark": "Rendimiento, últimos {{days}} días",
       "return": "Rendimiento",
       "drawdown": "Drawdown máximo",
-      "open": "Posiciones abiertas"
+      "skipped": {
+        "label": "Aperturas omitidas",
+        "of": "{{skipped}} de {{total}}",
+        "none": "Todavía no llegó ninguna apertura a sus suscripciones en este pool.",
+        "intro_one": "De {{total}} apertura que llegó a sus suscripciones en este pool, {{skipped}} {{verb}}:",
+        "intro_other": "De {{total}} aperturas que llegaron a sus suscripciones en este pool, {{skipped}} {{verb}}:",
+        "verb_one": "no se hizo",
+        "verb_other": "no se hicieron",
+        "capital": "Falta de capital disponible: {{n}}",
+        "overlap": "Superposición con otra estrategia: {{n}}",
+        "other": "Otras causas: {{n}}",
+        "modes": "Cuenta las aperturas en simulación y en real."
+      }
     },
     "card": {
       "compound": "Rendimiento compuesto",
@@ -1555,6 +1567,7 @@
         "strategies": "Las estrategias que crea y a las que se suscribe, y su configuración: la parte de su capital, el apalancamiento y si opera en simulación o en real.",
         "alertExpiry": "La fecha en que vence la alerta de TradingView de una estrategia que usted crea, si la carga. Sirve solo para recordársela, solo usted la ve y se conserva con la configuración de esa estrategia, como el resto de sus datos.",
         "trades": "Cada orden hecha a su nombre y su resultado: precio, cantidad, comisiones y ganancia o pérdida.",
+        "signals": "Cada señal que reciben sus suscripciones y qué resultó de ella: la posición que abrió o cerró, o por qué no se hizo. El Panel de control cuenta las aperturas que no se hicieron; solo usted lo ve.",
         "acceptances": "Cada aceptación de los términos y de esta política: qué versión aceptó y cuándo.",
         "suspension": "Si el administrador suspende su cuenta, la fecha de la suspensión.",
         "logs": "Un registro técnico de los pedidos que responde el servidor: cuándo ocurrió cada uno, qué se pidió y el resultado.",

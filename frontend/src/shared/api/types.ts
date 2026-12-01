@@ -478,6 +478,15 @@ export interface StrategyPerformance extends PoolPerformance {
  * the range selector only chooses an entry of `ranges` and never refetches.
  * An empty ledger (the DRY_RUN reality) is a 200 with zeros and empty lists.
  */
+/** `GET /api/openings/pools/...`: the openings that reached one pool's subscriptions, and the skipped ones by cause. */
+export interface PoolOpenings {
+  total: number;
+  skipped: number;
+  capital: number;
+  overlap: number;
+  other: number;
+}
+
 export interface PoolPerformance {
   pool: { exchange: string; venue: string; settlement_currency: string };
   currency: string;

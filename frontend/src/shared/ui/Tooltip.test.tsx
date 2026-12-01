@@ -247,6 +247,38 @@ describe("Tooltip: the hybrid of L63/L64", () => {
 
     expect(tip().className).toMatch(/(^|\s)before:-top-1(\s|$)/);
   });
+
+  it("below opens under its trigger and leftwards from its right edge", () => {
+    render(
+      <Tooltip text="Below" placement="below">
+        <span>Hover me</span>
+      </Tooltip>,
+    );
+    fireEvent.mouseEnter(trigger());
+
+    expect(tip()).toHaveClass("top-full", "right-0", "mt-1");
+    expect(tip()).not.toHaveClass("left-0");
+    expect(tip().className).toMatch(/(^|\s)before:-top-1(\s|$)/);
+  });
+
+  it("takes a node as its text, so a tip can break into lines", () => {
+    render(
+      <Tooltip
+        text={
+          <>
+            First
+            <br />
+            Second
+          </>
+        }
+      >
+        <span>Hover me</span>
+      </Tooltip>,
+    );
+    fireEvent.mouseEnter(trigger());
+
+    expect(tip().querySelector("br")).not.toBeNull();
+  });
 });
 
 describe("InfoTip", () => {
