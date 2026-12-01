@@ -25,7 +25,7 @@ The owner's words are quoted as written.
     dropped from the sub line: on a phone "128 de 1.024 aperturas" left about 12 px of slack, "128 de 1.024" leaves
     about 70.
   - The tooltip opens leftwards from the label, with the breakdown by cause.
-- [ ] SO.1 (S1, S2) The contract: what counts, the migration if any, the read model, the privacy question.
+- [x] SO.1 (S1, S2) The contract: what counts, the migration if any, the read model, the privacy question.
   - Mapped 2026-11-30 by a read-only Sonnet explorer, spot-checked by the parent:
     - Whether a delivery opens is stored nowhere. The fan-out decides each delivery's halves (`open`, `close`,
       `close_and_open`, `fan_out_signal.py:163-209`) and puts them only in the DELIVERY_PROCESS job's payload.
@@ -64,7 +64,7 @@ The owner's words are quoted as written.
     - **The panel (ex1).** The fourth cell of the balance card becomes "Aperturas omitidas" / "Skipped openings":
       - the percentage, with one decimal;
       - "N de M" under it;
-      - the dotted label, whose tooltip opens below and leftwards (a new `below-end` placement). It names the totals
+      - the dotted label, whose tooltip opens below and leftwards (the existing `below` placement, which already lines the tip up with the label's right edge; a `below-end` alias was dropped at build). It names the totals
         and the three causes, and ends with "Cuenta las aperturas en simulación y en real."
       - With no openings yet, the figure is "—", the sub line "0 de 0", and the tooltip says that no opening has
         reached the subscriptions in this pool yet.
@@ -75,7 +75,23 @@ The owner's words are quoted as written.
       subscriptions receive and what became of it: the position it opened or closed, or why it was not done. The
       Overview counts the openings that were not done; only you see it." The version becomes `2026-11-30-draft-9`, and
       every user accepts it again.
-- [ ] SO.2 (S1, S2) The statistic in the panel, as the approved ex1, built to SO.1's contract.
+- [x] SO.2 (S1, S2) The statistic in the panel, as the approved ex1, built to SO.1's contract.
+  - Built 2026-11-30 by two Sonnet writers in parallel (backend; frontend), disjoint surfaces. Commits: `6a6593c6`
+    (migration 0052 and the fan-out writing `opens`), `b91abb56` (the count, its route, privacy `2026-11-30-draft-9`),
+    `41c51834` (the cell and the policy item).
+  - The parent's gates: ruff and `mypy src` (442 files) clean; `npm run lint` clean; frontend 191 files, 4549 tests
+    passed. The backend suite failed only in the route-guard tests, which list every route scoped to the signed-in
+    user: the new route was added there and to the cross-user sweep's probes (a 404 on a pool only A holds, a 200 on
+    B's own).
+  - Compared with the prototype through the fixture server and headless Edge: ex1's cell and open tooltip, and the
+    cell at the narrowest width headless Edge draws (about 490 px), with "12,5%" and "128 de 1.024". The figure has
+    the other three's font and size. The new privacy version sent the local dev user back to the acceptance page, as
+    it should.
+  - Independent Sonnet verifier: every spec and contract bullet PASS. One blocker, the missing cross-user probe, fixed
+    as above. Advisories: the contract's `below-end` name (text corrected), the `left_at` tie (the accepted
+    approximation), and the rehearsal still to run.
+- [ ] SO.3 Rehearse migration 0052 on a throwaway database restored from a fresh production backup, timing it; then
+  deliver (merge, migrate, deploy the panel) and record it here.
 
 ## Log
 
