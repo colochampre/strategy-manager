@@ -2172,5 +2172,92 @@ tr:last-child td{border-bottom:0}
 </div>
 </section>
 
+<!-- ============ ex21 ============ -->
+<section class="screen" id="ex21">
+<p class="cap">ex21 — PROPUESTA (gráficos de rendimiento): los días sin cierres se dibujan planos, en los dos extremos de la ventana. El rendimiento es realizado, así que sin cierres no cambia. A la izquierda, la curva está en 0% desde el comienzo de la ventana (la base contra la que se mide) hasta el día anterior al primer cierre, y sube o baja ese día. A la derecha, el último valor sigue plano hasta hoy. Dibujado en 7D con cierres solo el 28, 29 y 30 de noviembre: antes, la curva empezaba el 28 y terminaba el 30, sin llegar a ningún borde. La caída desde el máximo (rojo) sigue la misma regla. El minigráfico de "últimos 30 días" ya estiraba el último valor; ahora también queda en 0% hasta el día anterior a su primer cierre, en vez de subir en diagonal desde el comienzo.</p>
+<div class="frame">
+  <aside class="side collapsed">
+    <div class="side-top">
+      <div class="brand"><span class="mark"><i class="ic i-brand"></i></span></div>
+      <button class="icon-btn ghost" aria-label="Expandir la barra lateral"><i class="ic i-panel"></i></button>
+    </div>
+    <nav class="nav">
+      <a class="on"><i class="ic i-dash"></i><span>Panel de control</span></a>
+      <a><i class="ic i-ops"></i><span>Mis operaciones</span></a>
+      <div><a><i class="ic i-trend"></i><span>Estrategias</span><i class="ic i-down chev"></i></a></div>
+      <a><i class="ic i-bell"></i><span>Notificaciones</span></a>
+      <a><i class="ic i-book"></i><span>Guía</span></a>
+    </nav>
+    <div class="side-foot">
+      <a><i class="ic i-link"></i><span>Vincular exchange</span></a>
+      <a><i class="ic i-user"></i><span>Mi cuenta</span></a>
+      <a><i class="ic i-out"></i><span>Cerrar sesión</span></a>
+      <div class="build"><span class="lbl">build </span>cf95299<span class="lbl">ef7f7</span></div>
+    </div>
+  </aside>
+  <main class="main"><div class="wrap">
+    <div class="top">
+      <div class="exs"><button class="ex on"><span class="wm binance">BINANCE</span></button><button class="ex"><span class="wm bybit">BYBIT</span></button></div>
+      <div class="tools">
+        <span class="badge-live"><i></i>En vivo</span>
+        <button class="icon-btn" aria-label="Mi cuenta"><i class="ic i-user"></i></button>
+        <button class="icon-btn" aria-label="Notificaciones"><i class="ic i-bell"></i></button>
+        <button class="icon-btn" aria-label="Idioma: español"><span class="flag"></span></button>
+      </div>
+    </div>
+    <div class="crumb"><i class="ic i-home"></i><i class="ic i-right"></i><b>Panel de control</b></div>
+    <h1>Panel de control</h1>
+    <p class="sub-t">Revise el saldo, el rendimiento y las posiciones abiertas del exchange seleccionado.</p>
+
+    <div class="card hc">
+      <div class="hc-top">
+        <div>
+          <div class="hc-label">Saldo disponible <button class="icon-btn" aria-label="Ocultar saldos"><i class="ic i-eye"></i></button></div>
+          <div class="hc-sub">Binance, pool único en USDT</div>
+          <div class="bal"><span class="num">11.140,15</span><span class="u">USDT</span></div>
+          <div class="hc-sub">Capital en posiciones <span class="num" style="color:var(--ink-2)">1.274,15 USDT</span></div>
+        </div>
+        <div>
+          <div class="spk-t"><span>Rendimiento, últimos 30 días</span><span class="num gain">+3,4%</span></div>
+          <svg viewBox="0 0 340 76" width="100%" height="76" aria-hidden="true">
+            <defs><linearGradient id="spk21" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1FA6B8" stop-opacity=".30"/><stop offset="1" stop-color="#1FA6B8" stop-opacity="0"/></linearGradient></defs>
+            <polygon fill="url(#spk21)" points="0,70 215.3,70 226.7,54.9 238,34.2 249.3,47.3 260.7,21 272,11.6 283.3,28.6 294.7,6 340,6 340,76 0,76"/>
+            <polyline fill="none" stroke="#1FA6B8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="0,70 215.3,70 226.7,54.9 238,34.2 249.3,47.3 260.7,21 272,11.6 283.3,28.6 294.7,6 340,6"/>
+          </svg>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat"><small>PnL total</small><span class="num gain">+2.414,30</span><span class="u">USDT</span></div>
+        <div class="stat"><small>Rendimiento</small><span class="num gain">+24,14%</span></div>
+        <div class="stat"><small>Drawdown máximo</small><span class="num loss">−8,7%</span></div>
+        <div class="stat"><small><span class="tip">Aperturas omitidas</span></small><span class="num">7,1%</span><span class="s2">3 de 42</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h2>Rendimiento compuesto</h2>
+        <div class="seg"><button class="on">7D</button><button>30D</button><button>90D</button><button>1A</button><button>Todo</button></div></div>
+      <div class="pad">
+        <svg viewBox="0 0 920 250" width="100%" height="250" aria-label="Rendimiento compuesto, 7 días">
+          <defs>
+            <linearGradient id="eq21" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1FA6B8" stop-opacity=".22"/><stop offset="1" stop-color="#1FA6B8" stop-opacity="0"/></linearGradient>
+            <linearGradient id="dd21" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E0644B" stop-opacity="0"/><stop offset="1" stop-color="#E0644B" stop-opacity=".22"/></linearGradient>
+          </defs>
+          <g stroke="#1E272F" stroke-width="1"><line x1="40" x2="900" y1="20" y2="20"/><line x1="40" x2="900" y1="65" y2="65"/><line x1="40" x2="900" y1="155" y2="155"/><line x1="40" x2="900" y1="200" y2="200"/></g>
+          <line x1="40" x2="900" y1="110" y2="110" stroke="#3D4E5C" stroke-width="1.5"/>
+          <g font-family="IBM Plex Mono, monospace" font-size="11" fill="#7A8C99" text-anchor="end"><text x="32" y="24">+10%</text><text x="32" y="69">+5%</text><text x="32" y="114">0%</text><text x="32" y="159">−5%</text><text x="32" y="204">−10%</text></g>
+          <g font-family="IBM Plex Mono, monospace" font-size="11" fill="#7A8C99" text-anchor="middle"><text x="40" y="224">24 nov</text><text x="162.9" y="224">25 nov</text><text x="285.7" y="224">26 nov</text><text x="408.6" y="224">27 nov</text><text x="531.4" y="224">28 nov</text><text x="654.3" y="224">29 nov</text><text x="777.1" y="224">30 nov</text><text x="900" y="224">1 dic</text></g>
+          <polygon fill="url(#dd21)" points="40,110 408.6,110 531.4,110 654.3,139.7 777.1,119.9 900,119.9 900,110"/>
+          <polyline fill="none" stroke="#E0644B" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" points="40,110 408.6,110 531.4,110 654.3,139.7 777.1,119.9 900,119.9"/>
+          <polygon fill="url(#eq21)" points="40,110 408.6,110 531.4,97.4 654.3,127.1 777.1,107.3 900,107.3 900,110"/>
+          <polyline fill="none" stroke="#1FA6B8" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" points="40,110 408.6,110 531.4,97.4 654.3,127.1 777.1,107.3 900,107.3"/>
+        </svg>
+        <p class="note">Días UTC · depósitos y retiros excluidos</p>
+      </div>
+    </div>
+  </div></main>
+</div>
+</section>
+
 </body>
 </html>
