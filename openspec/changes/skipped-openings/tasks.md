@@ -90,8 +90,24 @@ The owner's words are quoted as written.
   - Independent Sonnet verifier: every spec and contract bullet PASS. One blocker, the missing cross-user probe, fixed
     as above. Advisories: the contract's `below-end` name (text corrected), the `left_at` tie (the accepted
     approximation), and the rehearsal still to run.
-- [ ] SO.3 Rehearse migration 0052 on a throwaway database restored from a fresh production backup, timing it; then
+- [x] SO.3 Rehearse migration 0052 on a throwaway database restored from a fresh production backup, timing it; then
   deliver (merge, migrate, deploy the panel) and record it here.
+  - PR #175 merged 2026-12-01 with a merge commit, `e9389aea4e4c`.
+  - Rehearsed 2026-12-01 by the owner (`rehearse_0052.sh`) on a copy restored from a fresh backup. Production held 103
+    deliveries (86 decided) and 6 `delivery.process` jobs.
+    - Before the upgrade, for the 6 deliveries whose job still existed, the kind pass agreed with the job's halves:
+      `open -> kind true: 3`, `close -> kind false: 3`.
+    - The upgrade took 639 ms. The column read `boolean, NOT NULL, no default`. Every other value of every table was
+      unchanged (row fingerprints), and no delivery's value differed from its job's halves.
+    - `opens`: 52 true, 51 false. Over every pool: 43 decided openings, 8 skipped.
+    - Downgrade to 0051 and upgrade again: both shapes reached, existing rows the same each time. Copy dropped.
+  - Deployed 2026-12-01 at 14:28 UTC by the owner (`deploy_e9389aea4e4c.sh`): a fresh backup, then 0051 to 0052 with
+    the same counts as the rehearsal; both services restarted and active; the panel bundle `e9389aea4e4c` published
+    (pps.6). Afterwards the panel answered 200, `/api/notifications` and the openings route 401 without identity, and
+    no ERROR, CRITICAL or Traceback line was logged since the restart. The privacy version is now
+    `2026-11-30-draft-9`, so every user accepts the policy again.
+  - Seen, not acted on: 9 opening deliveries are neither PROCESSED nor REJECTED, while only 6 jobs are kept. The
+    statistic leaves them out by contract (in flight); whether they are stuck is a separate question.
 
 ## Log
 
