@@ -38,7 +38,8 @@ def test_the_versions_in_force_are_named() -> None:
     assert CURRENT_VERSIONS.privacy
 
 
-def test_the_privacy_version_names_the_alert_expiry_date() -> None:
-    """Manual-trading MT.1 (L17): the policy now says the author's TradingView alert expiry
-    date is kept and shown to them alone, so every user accepts it again."""
-    assert CURRENT_VERSIONS.privacy == "2026-11-30-draft-8"
+def test_the_privacy_version_names_the_skipped_openings_statistic() -> None:
+    """Skipped-openings SO.1 (L6): the policy now says the signals a user's subscriptions
+    receive, and what became of them, are kept and counted for that user alone, so every
+    user accepts it again. (draft-8 added the author's TradingView alert expiry date.)"""
+    assert CURRENT_VERSIONS.privacy == "2026-11-30-draft-9"

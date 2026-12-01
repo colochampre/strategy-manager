@@ -336,6 +336,7 @@ from strategy_manager.signals.infrastructure.job_owner import (
     continuation_delivery_id,
     delivery_owner,
 )
+from strategy_manager.signals.infrastructure.openings_router import router as openings_router
 from strategy_manager.signals.infrastructure.order_outcome_recorder import (
     SignalOrderOutcomeRecorder,
 )
@@ -2656,6 +2657,7 @@ def create_app() -> FastAPI:
     api_router.include_router(reconciliation_router)
     api_router.include_router(pools_router)
     api_router.include_router(performance_router)
+    api_router.include_router(openings_router)
     api_router.include_router(open_positions_router)
     api_router.include_router(safety_events_router)
     api_router.include_router(notifications_router)
