@@ -479,7 +479,7 @@ tr:last-child td{border-bottom:0}
 
 <!-- ============ ex1 ============ -->
 <section class="screen" id="ex1">
-<p class="cap">ex1 — Panel de control, escritorio, barra lateral desplegada, "Panel de control" activo. PROPUESTA (skipped-openings): el cuarto casillero de la tarjeta de Saldo disponible deja "Posiciones abiertas" (su tarjeta propia ya las muestra debajo) y pasa a ser "Aperturas omitidas": de todo el historial del pool, como las otras tres cifras, el porcentaje de aperturas que no se hicieron, y debajo cuántas de cuántas. El encabezado punteado abre hacia la izquierda un tooltip con el detalle por causa: falta de capital disponible, superposición con otra estrategia y otras causas (dibujado abierto). Son cantidades, no saldos, así que el ojo no las oculta (ex2). En el celular (ex3), con cifras largas.</p>
+<p class="cap">ex1 — Panel de control, escritorio, barra lateral desplegada, "Panel de control" activo. PROPUESTA (skipped-openings): el cuarto casillero de la tarjeta de Saldo disponible deja "Posiciones abiertas" (su tarjeta propia ya las muestra debajo) y pasa a ser "Aperturas omitidas": de todo el historial del pool, como las otras tres cifras, el porcentaje de aperturas que no se hicieron, y debajo cuántas de cuántas. El encabezado punteado abre hacia la izquierda un tooltip con el detalle por causa: falta de capital disponible, un porcentaje del pool que pide menos que la orden mínima (skipped-openings SO.4, aparte de la falta de capital), superposición con otra estrategia y otras causas (dibujado abierto). Son cantidades, no saldos, así que el ojo no las oculta (ex2). En el celular (ex3), con cifras largas.</p>
 <div class="frame">
   <aside class="side">
     <div class="side-top">
@@ -538,7 +538,7 @@ tr:last-child td{border-bottom:0}
         <div class="stat"><small>PnL total</small><span class="num gain">+2.414,30</span><span class="u">USDT</span></div>
         <div class="stat"><small>Rendimiento</small><span class="num gain">+24,14%</span></div>
         <div class="stat"><small>Drawdown máximo</small><span class="num loss">−8,7%</span></div>
-        <div class="stat"><small><span class="tip hh">Aperturas omitidas<span class="ttip">De 42 aperturas que llegaron a sus suscripciones en este pool, 3 no se hicieron:<br>Falta de capital disponible: 2<br>Superposición con otra estrategia: 1<br>Otras causas: 0<br>Cuenta las aperturas en simulación y en real.</span></span></small><span class="num">7,1%</span><span class="s2">3 de 42</span></div>
+        <div class="stat"><small><span class="tip hh">Aperturas omitidas<span class="ttip">De 42 aperturas que llegaron a sus suscripciones en este pool, 3 no se hicieron:<br>Falta de capital disponible: 1<br>Porcentaje por debajo de la orden mínima: 1<br>Superposición con otra estrategia: 1<br>Otras causas: 0<br>Cuenta las aperturas en simulación y en real.</span></span></small><span class="num">7,1%</span><span class="s2">3 de 42</span></div>
       </div>
     </div>
 
