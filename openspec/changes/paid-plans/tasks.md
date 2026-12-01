@@ -1,0 +1,48 @@
+# Tasks: Paid plans
+
+What `proposal.md` describes: a margin of free Access seats and their survey on `/users`, three plans limiting what is
+active, a grace period when a plan lapses, and payment in USDT verified on-chain into a balance that does not refund.
+One branch per PR, cut from an up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict TDD.
+
+## Specs
+
+- **S1 The seat margin.** At least 2 Access seats are kept free (a setting). Free users' seats are freed before
+  paying ones', the oldest sign-in first.
+- **S2 The seat survey.** `/users` shows the seats taken out of 50, the margin, how many are held by each plan, and on
+  each row the user's plan and whether they hold a seat.
+- **S3 The plans.** Free: 1 own strategy and 1 subscription to another author's. Pro: 10 and 10. Premium: 25 and 25.
+  A strategy's author trades it through their own subscription, which does not count. The admin has no limit.
+- **S4 The limit is on what is active.** A strategy or subscription beyond the plan is out of plan: it opens nothing
+  new, its closes keep running (as public-site LS9), and it cannot be made active again while the plan does not allow
+  it. Freezing what a lapsed plan had was rejected: one payment would buy a strategy that runs for years.
+- **S5 The grace period.** A plan runs until a date; a payment extends it from that date, so paying late gains
+  nothing. After the date, 7 days of grace, with a notice when it starts and a day before it ends.
+- **S6 What stays active by default.** If the user chose nothing when the grace ends, the oldest stay active,
+  strategies and subscriptions alike, up to the plan's limit (on Free, the oldest one).
+- **S7 Payment in USDT, verified on-chain.** On TRON (TRC20) and BNB Chain (BEP20), both offered, since which is
+  cheaper changes over time. The system verifies a payment; the admin never approves one by hand. A tagged amount per
+  charge, not a hash the user types, ties a transfer to its user.
+- **S8 A balance that does not refund.** Every payment is credited, a short one included; a plan is drawn from the
+  balance, and what is left carries over. An underpayment waits for the next payment, since an exchange's minimum
+  withdrawal rules out sending the difference.
+- **S9 The guide.** It explains choosing the network, copying the exact address, checking the amount that arrives
+  (exchanges show it before confirming), and what happens if less arrives.
+
+## Tasks
+
+The order is a first cut; each task is planned when it starts.
+
+- [ ] PP.0 (S2) The prototype of the seat survey on `/users`. Rendered with headless Edge before the owner sees it.
+- [ ] PP.1 (S1) The seat margin: a worker job and the Access seat adapter.
+- [ ] PP.2 (S2) The seat survey on `/users`, as the approved PP.0.
+- [ ] PP.3 (S3, S4) Plans and their limits on what is active.
+- [ ] PP.4 (S4, S5, S6) A plan that lapses: the grace period, out of plan, the default choice, the notices.
+- [ ] PP.5 (S7, S8) Charges, the network adapters, the balance.
+- [ ] PP.6 (S8, S9) The guide, the terms and the privacy policy, with its version bumped.
+
+## Decisions
+
+- D1 (2026-12-01) S1 to S9 as written above.
+- D2 (2026-12-01) The verification reads each network's public explorer API, never an exchange's deposit history: that
+  would need a key of the owner's, and the vault holds one key per user and exchange, so sealing it would replace the
+  owner's trading key.
