@@ -18,7 +18,18 @@ The owner's words are quoted as written.
 
 - [x] FC.0 (S1) The prototype: ex21, the 7D chart and the sparkline, with closes only on 28, 29 and 30 November.
   Route: inline, by the parent. Rendered with headless Edge before the owner saw it. Approved (L4).
-- [ ] FC.1 (S1) Both charts drawn flat at both ends, as the approved ex21.
+- [x] FC.1 (S1) Both charts drawn flat at both ends, as the approved ex21. Route: inline, by the parent. Commit
+  `3f679da9`. One helper, `flatEnds` in `shared/charts/scale.ts`, used by `ReturnChart` and `Sparkline`: a window's
+  start and the day before its first close at 0%, and today at the last close's return and drawdown. The whole curve
+  keeps its own start; a range with no close keeps its empty state.
+  - RED on assertions: the 7D left edge (`expected 576.86 to be close to 44`), the 30D right edge, and the
+    sparkline's eve (`expected 226.67 to be close to 215.33`). The sparkline's "no close" case passed at once and was
+    proven by removing the extension to today (`expected [ +0 ] to deeply equal [ +0, 340 ]`).
+  - The tests that counted vertices or read the last point as the last close were updated to the approved geometry
+    (`ReturnChart`, `OverviewPage`, `StrategyPerformance`).
+  - Gate: `npm run lint` clean; `npm test` 192 files, 4553 tests passed.
+  - Rendered on the fixture panel, with closes removed at both ends of 7D in a throwaway copy of the fixture: flat at
+    0% from the window's start, moving the day before the first close, flat to the right edge, as ex21.
 
 ## Log
 
