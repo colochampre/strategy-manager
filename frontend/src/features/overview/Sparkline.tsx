@@ -1,7 +1,7 @@
 import { useId } from "react";
 
 import type { CurvePoint } from "@/shared/api/types";
-import { linePath, sliceAndRebase, utcDate, windowStartDate, withOrigin } from "@/shared/charts/scale";
+import { flatEnds, linePath, sliceAndRebase, utcDate, windowStartDate, withOrigin } from "@/shared/charts/scale";
 import type { IndexDay, Point } from "@/shared/charts/scale";
 
 /** The drawing is the prototype's `viewBox="0 0 340 76"`; it stretches to the box it sits in. */
@@ -33,7 +33,8 @@ function dayMs(date: string): number | null {
 /**
  * The prototype's sparkline (ex1 `.hc`, 30 days): the return of the last `days` days, rebased to 0 at the window's
  * start, as the compounded-return chart draws that same window, with no axis and no tooltip. It is decorative: the
- * return it stands for is written beside it. A quiet window is a flat line at 0. Geometry only; nothing is summed.
+ * return it stands for is written beside it. The days with no close are flat at both ends (`flatEnds`), and a quiet
+ * window is a flat line at 0. Geometry only; nothing is summed.
  */
 export function Sparkline({ curve, origin, asOf, days }: SparklineProps) {
   const gradientId = useId();
@@ -49,13 +50,16 @@ export function Sparkline({ curve, origin, asOf, days }: SparklineProps) {
   if (startMs === null || endMs === null) return null;
   const span = Math.max(endMs - startMs, DAY_MS);
 
-  const drawn = withOrigin(sliceAndRebase(series, from), origin, from);
+  // Flat at 0 until the day before the first close and at the last value on to today, as the chart draws it
+  // (flat-return-curves). A window with no close keeps its 0 from start to today.
+  const drawn = flatEnds(withOrigin(sliceAndRebase(series, from), origin, from), from, utcDate(asOf));
   const values = [{ ms: startMs, value: 0 }];
   for (const day of drawn) {
     const ms = dayMs(day.date);
     if (ms !== null && ms > startMs) values.push({ ms, value: day.cumulative });
   }
   const last = values[values.length - 1];
+  // A window with no close is only its start: this carries its 0 on to today.
   if (last !== undefined && last.ms < endMs) values.push({ ms: endMs, value: last.value });
 
   const lows = values.map((entry) => entry.value);
