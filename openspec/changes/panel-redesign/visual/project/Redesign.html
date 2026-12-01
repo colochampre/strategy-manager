@@ -479,6 +479,31 @@ tr:last-child td{border-bottom:0}
 .tbl-w tbody+tbody tr.grp th{border-top:1px solid var(--rule)}
 .tbl-w .qi{width:14px;height:14px;color:var(--ink-3);cursor:help;vertical-align:-2px;margin-left:4px}
 .rd{display:flex;align-items:center;gap:12px;color:var(--ink-3);font-size:13px;margin:-8px 0 20px}
+
+/* ex22: the seat survey (paid-plans PP.0). One cell per Access seat; plans in one teal family, ordered by tier. */
+.seats{padding:16px 22px 18px;border-bottom:1px solid var(--rule-soft);display:grid;gap:12px}
+.seats-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.seats-h .lbl{font:500 11px var(--font-mono);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3)}
+.seats-h b{font:600 22px/1 var(--font-mono);color:var(--ink)}
+.seats-h b small{font-size:14px;font-weight:500;color:var(--ink-3)}
+.seats-h .note{margin-left:auto;font-size:12.5px;color:var(--ink-3)}
+.cells{display:grid;grid-template-columns:repeat(50,minmax(0,1fr));gap:3px}
+.cells i{height:16px;border-radius:2px;border:1px solid var(--rule-strong)}
+.cells i.ad,.lg i.ad{background:var(--ink-2);border-color:var(--ink-2)}
+.cells i.pm,.lg i.pm{background:var(--gain);border-color:var(--gain)}
+.cells i.po,.lg i.po{background:color-mix(in srgb,var(--gain) 42%,var(--panel));border-color:color-mix(in srgb,var(--gain) 60%,var(--panel))}
+.cells i.fr,.lg i.fr{background:color-mix(in srgb,var(--ink-3) 45%,var(--panel));border-color:color-mix(in srgb,var(--ink-3) 60%,var(--panel))}
+.cells i.mg,.lg i.mg{border-style:dashed;border-color:var(--ink-3)}
+.lg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;color:var(--ink-2)}
+.lg span{display:inline-flex;align-items:center;gap:7px}
+.lg i{width:11px;height:11px;border-radius:2px;border:1px solid var(--rule-strong)}
+.lg b{font:500 12.5px var(--font-mono);color:var(--ink)}
+.pill.sm{height:20px;padding:0 8px;font-size:11.5px}
+.pill.p-fr{--edge:var(--ink-3);--soft:var(--notif-notice-soft);--inkc:var(--ink-2)}
+.pill.p-po{--edge:var(--gain);--soft:var(--notif-operation-soft);--inkc:var(--gain-bright)}
+.pill.p-pm{--edge:var(--gain);--soft:color-mix(in srgb,var(--gain) 34%,var(--panel));--inkc:var(--ink)}
+.pill.tip{border-bottom:1px solid color-mix(in srgb,var(--edge) 38%,transparent)}
+.pill.off,.pill.off.tip{border:1px dashed var(--ink-3);background:transparent;color:var(--ink-3)}
 </style>
 </head>
 <body>
@@ -2340,6 +2365,69 @@ tr:last-child td{border-bottom:0}
     <div class="crumb"><i class="ic i-home"></i><i class="ic i-right"></i><b>Panel de control</b></div>
     <h1>Panel de control</h1>
     <p class="sub-t">Revise el saldo, el rendimiento y las posiciones abiertas del exchange seleccionado.</p>
+  </div></main>
+</div>
+</section>
+
+<!-- ============ ex22 ============ -->
+<section class="screen" id="ex22">
+<p class="cap">ex22 — PROPUESTA (paid-plans PP.0, S1, S2): el relevamiento de asientos de Cloudflare Access, dentro de la tarjeta Usuarios (ex16), entre su título y la tabla. Arriba, los asientos ocupados de 50, en números y en una fila de 50 celdas, una por asiento, ordenadas por plan: Admin, Premium, Pro, Free, y después las libres. Los planes van en una sola familia de color, el turquesa de la casa, más intenso cuanto más alto el plan; Free y Admin en gris. Ningún color de alerta: un asiento ocupado no es un problema. Las dos últimas celdas, punteadas, son el margen: el sistema mantiene al menos 2 libres, y cuando quedan menos libera el asiento de quien hace más tiempo que no ingresa, empezando por Free. La leyenda repite cada cuenta. A la derecha, cuántos usuarios no tienen asiento hoy (se liberó por expiración o por el margen); lo recuperan solos al volver a ingresar. En la tabla, una columna Plan con su píldora; en un plan pago, el tooltip dice hasta cuándo. Quien no tiene asiento lleva la píldora vacía y punteada, con la fecha y el motivo en el tooltip: no suma ancho a una tabla que ya va justa (con la columna Plan sobran unos 28 px en una ventana de 1500 px, contra 117 sin ella; donde no entra, la página ya pasa a tarjetas, L45). La fila del admin dice "Sin límite" en lugar de un plan. Los números del ejemplo: 47 usuarios; 38 asientos ocupados (1 admin, 2 Premium, 6 Pro, 29 Free); 12 libres; 9 usuarios Free sin asiento.</p>
+<div class="frame">
+  <aside class="side">
+    <div class="side-top">
+      <div class="brand"><span class="mark"><i class="ic i-brand"></i></span><span class="brand-name">Strategy Manager</span></div>
+      <button class="icon-btn ghost" aria-label="Contraer la barra lateral"><i class="ic i-panel"></i></button>
+    </div>
+    <nav class="nav">
+      <a><i class="ic i-dash"></i><span>Panel de control</span></a>
+      <a><i class="ic i-ops"></i><span>Mis operaciones</span></a>
+      <div><a><i class="ic i-trend"></i><span>Estrategias</span><i class="ic i-down chev"></i></a></div>
+      <a class="t-sf"><i class="ic i-bell"></i><span>Notificaciones</span></a>
+      <a><i class="ic i-book"></i><span>Guía</span></a>
+    </nav>
+    <div class="side-foot">
+      <a><i class="ic i-link"></i><span>Vincular exchange</span></a>
+      <div>
+        <div class="sub up"><a class="on">Usuarios</a><a>Discrepancias<span class="badge-n">2</span></a></div>
+        <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-down chev"></i></a>
+      </div>
+      <a><i class="ic i-user"></i><span class="two"><b>Mi cuenta</b><small>María Gómez</small></span></a>
+      <a><i class="ic i-out"></i><span>Cerrar sesión</span></a>
+      <div class="build"><span class="lbl">build </span>cf95299<span class="lbl">ef7f7</span></div>
+    </div>
+  </aside>
+  <main class="main"><div class="wrap">
+    <div class="top end">
+      <div class="tools">
+        <span class="badge-live"><i></i>En vivo</span>
+        <button class="icon-btn" aria-label="Mi cuenta"><i class="ic i-user"></i></button>
+        <button class="icon-btn" aria-label="Notificaciones"><i class="ic i-bell"></i></button>
+        <button class="icon-btn" aria-label="Idioma: español"><span class="flag"></span></button>
+      </div>
+    </div>
+    <div class="crumb"><i class="ic i-home"></i><i class="ic i-right"></i>Administración<i class="ic i-right"></i><b>Usuarios</b></div>
+    <h1>Usuarios</h1>
+    <p class="sub-t">Las cuentas del panel. Visible solo para administradores.</p>
+
+    <div class="card">
+      <div class="card-h"><h2>Usuarios</h2><span class="chip-n">47 usuarios</span></div>
+      <div class="seats">
+        <div class="seats-h"><span class="lbl">Asientos de acceso</span><b>38<small> / 50</small></b><span class="note"><span class="tip" title="Cloudflare Access libera el asiento de quien pasa 1 mes sin ingresar. Lo recupera solo al volver a ingresar, si hay asientos libres.">9 usuarios sin asiento</span></span></div>
+        <div class="cells" aria-label="38 de 50 asientos ocupados"><i class="ad"></i><i class="pm"></i><i class="pm"></i><i class="po"></i><i class="po"></i><i class="po"></i><i class="po"></i><i class="po"></i><i class="po"></i><i class="fr"></i><i class="fr"></i><i class="fr"></i><i class="fr"></i><i class="fr"></i><i class="fr"></i><i class="fr"></i><i class="fr"></i><i class="fr"></i><i class="fr"></i><i class="fr"></i><i class="fr"></i><i class="fr"></i><i class="fr"></i><i class="fr"></i><i class="fr"></i><i class="fr"></i><i class="fr"></i><i class="fr"></i><i class="fr"></i><i class="fr"></i><i class="fr"></i><i class="fr"></i><i class="fr"></i><i class="fr"></i><i class="fr"></i><i class="fr"></i><i class="fr"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="mg"></i><i class="mg"></i></div>
+        <div class="lg"><span><i class="ad"></i>Admin <b>1</b></span><span><i class="pm"></i>Premium <b>2</b></span><span><i class="po"></i>Pro <b>6</b></span><span><i class="fr"></i>Free <b>29</b></span><span><i></i>Libres <b>12</b></span><span class="tip" title="El sistema mantiene al menos 2 asientos libres. Cuando quedan menos, libera el de quien hace más tiempo que no ingresa, empezando por Free."><i class="mg"></i>Margen <b>2</b></span></div>
+      </div>
+      <div class="tbl-w t l x"><table>
+        <thead><tr><th>Usuario</th><th>Identidad</th><th>Plan</th><th><span style="display:inline-flex;align-items:center;gap:5px">Modo<i class="ic i-info" style="width:14px;height:14px;color:var(--ink-3);cursor:help" title="El freno está activo: todos operan en simulación, sea cual sea el modo que eligieron."></i></span></th><th>Claves</th><th class="r">Subs.</th><th class="r">Posiciones</th><th>Último ingreso</th><th></th></tr></thead>
+        <tbody>
+          <tr><td><span class="nm"><i class="sd g" title="Activa"></i><span class="tip" title="Nombre: María G.">maria.gomez@gmail.com</span></span></td><td><span class="tip" title="CUIT 27-30123456-4 · Argentina">María Gómez</span></td><td><span class="mt">Sin límite</span></td><td>En vivo</td><td><span class="nm"><span class="slot"><i class="sd g" title="Clave activa en cada pool habilitado"></i></span>Binance, Bybit</span></td><td class="r num">2</td><td class="r num">1</td><td class="num">26 nov 2026 09:12</td><td class="r"><span class="mt">Usted</span></td></tr>
+          <tr><td><span class="nm"><i class="sd g" title="Activa"></i><span class="tip" title="Nombre: Martín">martin.ibarra@outlook.com</span></span></td><td><span class="tip" title="CUIT 20-28765432-1 · Argentina">Martín Ibarra</span></td><td><span class="pill sm p-pm tip" title="Premium hasta el 14 dic 2026">Premium</span></td><td>En vivo</td><td><span class="nm"><span class="slot"><i class="sd g" title="Clave activa en cada pool habilitado"></i></span>Binance</span></td><td class="r num">4</td><td class="r num">3</td><td class="num">26 nov 2026 08:47</td><td class="r"><button class="btn sm danger tg">Suspender</button></td></tr>
+          <tr><td><span class="nm"><i class="sd g" title="Activa"></i><span class="tip" title="Nombre: Cami">camila.rossi@gmail.com</span></span></td><td><span class="tip" title="CUIT 27-35111222-9 · Argentina">Camila Rossi</span></td><td><span class="pill sm p-po tip" title="Pro hasta el 3 dic 2026">Pro</span></td><td>Simulación</td><td><span class="nm"><span class="slot"><i class="ic i-tri loss" title="Pool habilitado sin clave activa: Binance"></i></span>Bybit</span></td><td class="r num">1</td><td class="r num">0</td><td class="num">25 nov 2026 22:03</td><td class="r"><button class="btn sm danger tg">Suspender</button></td></tr>
+          <tr><td><span class="nm"><i class="sd l" title="Suspendida desde 18 nov 2026 10:42"></i><span class="tip" title="Nombre: Tomás Q.">tomas.quiroga@yahoo.com</span></span></td><td><span class="tip" title="CUIT 20-31987654-5 · Argentina">Tomás Quiroga</span></td><td><span class="pill sm p-fr">Free</span></td><td>En vivo</td><td><span class="nm"><span class="slot"><i class="sd g" title="Clave activa en cada pool habilitado"></i></span>Binance</span></td><td class="r num">0</td><td class="r num">1</td><td class="num">18 nov 2026 10:40</td><td class="r"><button class="btn sm line tg">Reactivar</button></td></tr>
+          <tr><td><span class="nm"><i class="sd g" title="Activa"></i><span class="tip" title="Nombre: Valen">valentina.nunez@gmail.com</span></span></td><td><span class="tip" title="CUIT 27-33444555-2 · Argentina">Valentina Núñez</span></td><td><span class="pill sm p-fr off tip" title="Sin asiento desde el 21 nov 2026: 1 mes sin ingresar. Lo recupera al volver a ingresar.">Free</span></td><td>Simulación</td><td><span class="nm"><span class="slot"><i class="sd" title="Sin claves"></i></span><span class="mt">Ninguna</span></span></td><td class="r num">3</td><td class="r num">0</td><td class="num">21 oct 2026 17:55</td><td class="r"><button class="btn sm danger tg">Suspender</button></td></tr>
+          <tr><td><span class="nm"><i class="sd g" title="Activa"></i><span class="tip" title="Sin nombre">lucas.ferreyra@hotmail.com</span></span></td><td><span class="mt tip" title="Todavía no completó el alta">Sin alta</span></td><td><span class="pill sm p-fr">Free</span></td><td>Simulación</td><td><span class="nm"><span class="slot"><i class="sd" title="Sin claves"></i></span><span class="mt">Ninguna</span></span></td><td class="r num">0</td><td class="r num">0</td><td class="num">23 nov 2026 11:20</td><td class="r"><button class="btn sm danger tg">Suspender</button></td></tr>
+        </tbody></table></div>
+      <div class="cl"><button class="btn sm" disabled style="opacity:.45">Anterior</button><span class="num">Página 1 de 3</span><button class="btn sm">Siguiente</button></div>
+    </div>
   </div></main>
 </div>
 </section>
