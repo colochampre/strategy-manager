@@ -520,8 +520,11 @@ function consistentReport(exchange: string, venue: string, currency: string) {
   };
 }
 
-/** How many curve days a 30D window holds in that report (the default range). */
-const CONSISTENT_DAYS_30D = 8;
+/**
+ * How many curve days a 30D window draws from that report (the default range): its 8 closes, and the window's start
+ * and the day before its first close, both flat at 0% (flat-return-curves).
+ */
+const CONSISTENT_DAYS_30D = 10;
 
 function chartDays(scope: HTMLElement): number {
   const curve = within(scope).queryByTestId("return-curve");
@@ -705,7 +708,9 @@ describe("the chart follows the selected range", () => {
       await waitFor(() => expect(within(panel).getByRole("radio", { name: range })).toBeChecked());
       counts.push(chartDays(panel));
     }
-    expect(counts).toEqual([2, 8, 23, 92, 101]);
+    // The closes in each window (2, 8, 23, 92, 101), plus the days drawn flat at its ends (flat-return-curves): a
+    // bounded window's start and the day before its first close, and today where the last close is older.
+    expect(counts).toEqual([4, 10, 25, 93, 101]);
   });
 
   it("is shared by every panel (owner decision 68 Q2): 7D on one redraws both charts, each from its own curve", async () => {
@@ -724,8 +729,9 @@ describe("the chart follows the selected range", () => {
 
     fireEvent.click(within(first).getByRole("radio", { name: "7D" }));
 
-    await waitFor(() => expect(chartDays(first)).toBe(2));
-    expect(chartDays(second)).toBe(2);
+    // Each 7D window's 2 closes and its start and eve, flat at 0% (flat-return-curves).
+    await waitFor(() => expect(chartDays(first)).toBe(4));
+    expect(chartDays(second)).toBe(4);
   });
 
   it("shows the empty-range state, no error, when the window holds no day", async () => {

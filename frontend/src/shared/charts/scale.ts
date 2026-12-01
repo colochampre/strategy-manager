@@ -311,6 +311,29 @@ export function withOrigin(
   return [{ date: start, cumulative: 0, drawdown: 0 }, ...days];
 }
 
+/**
+ * The days with no close, drawn flat at both ends (flat-return-curves S1, owner 2026-12-01). The return is realized,
+ * so a day with no close changes nothing:
+ * - a window (`from`) is at its base, 0%, from its start to the day before its first close, which then moves it;
+ * - the last close's return and drawdown hold on to `today`.
+ * The whole curve (`from === null`) starts where its own days do. No day at all stays none: the chart says the range
+ * is empty instead of drawing a line.
+ */
+export function flatEnds(days: readonly ReturnDay[], from: string | null, today: string): ReturnDay[] {
+  const first = days[0];
+  const last = days[days.length - 1];
+  if (first === undefined || last === undefined) return [];
+  const before: ReturnDay[] = [];
+  if (from !== null && utcDay(first.date) > utcDay(from)) {
+    before.push({ date: from, cumulative: 0, drawdown: 0 });
+    const eve = utcDate(utcDay(first.date) - DAY_MS);
+    if (utcDay(eve) > utcDay(from)) before.push({ date: eve, cumulative: 0, drawdown: 0 });
+  }
+  const after =
+    utcDay(last.date) < utcDay(today) ? [{ date: today, cumulative: last.cumulative, drawdown: last.drawdown }] : [];
+  return [...before, ...days, ...after];
+}
+
 export interface SpanTicks {
   /** How the dates are stepped, which decides how they are written. */
   kind: "day" | "week" | "month";

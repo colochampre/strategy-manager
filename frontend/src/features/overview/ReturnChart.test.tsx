@@ -346,9 +346,10 @@ describe("a range window", () => {
   it("keeps only the days inside the window, placed on the window's own axis", () => {
     renderChart(RANGE_CURVE, "30D");
     const line = coordinates(attr("return-curve", "d"));
-    expect(line).toHaveLength(4);
-    expect(line[0]![0]).toBeCloseTo(windowX("2026-08-31", "2026-09-02"), 1);
-    expect(line[3]![0]).toBeCloseTo(windowX("2026-08-31", "2026-09-28"), 1);
+    // The window's 4 closes, between its start and eve (flat at 0%) and today (flat at the last close).
+    expect(line).toHaveLength(7);
+    expect(line[2]![0]).toBeCloseTo(windowX("2026-08-31", "2026-09-02"), 1);
+    expect(line[5]![0]).toBeCloseTo(windowX("2026-08-31", "2026-09-28"), 1);
   });
 
   it("rebases on the last day before the window, so its first day is its own return", () => {
@@ -356,10 +357,10 @@ describe("a range window", () => {
     const line = coordinates(attr("return-curve", "d"));
     // Rebased on 1.2: +5%, +10.25%, 0%, +10%. The 10.25% peak tops the plot.
     const top = 0.1025;
-    expect(line[0]![1]).toBeCloseTo(WATER_Y - (0.05 / top) * UPPER, 1);
-    expect(line[1]![1]).toBeCloseTo(TOP, 1);
-    expect(line[2]![1]).toBeCloseTo(WATER_Y, 1);
-    expect(line[3]![1]).toBeCloseTo(WATER_Y - (0.1 / top) * UPPER, 1);
+    expect(line[2]![1]).toBeCloseTo(WATER_Y - (0.05 / top) * UPPER, 1);
+    expect(line[3]![1]).toBeCloseTo(TOP, 1);
+    expect(line[4]![1]).toBeCloseTo(WATER_Y, 1);
+    expect(line[5]![1]).toBeCloseTo(WATER_Y - (0.1 / top) * UPPER, 1);
     // The 40% peak from before the window is gone from the axis.
     expect(screen.getAllByTestId("y-label").map((n) => n.textContent)).not.toContain("+40%");
   });
@@ -369,26 +370,28 @@ describe("a range window", () => {
     const edge = coordinates(attr("drawdown-edge", "d"));
     // Inside the window the peak is 1.1025 (rebased): 09-20 sits 1 - 1/1.1025 under it.
     expect(edge[0]![1]).toBeCloseTo(WATER_Y, 1);
-    expect(edge[2]![1]).toBeCloseTo(WATER_Y + LOWER * ((1 - 1 / 1.1025) / 0.1), 1);
+    expect(edge[4]![1]).toBeCloseTo(WATER_Y + LOWER * ((1 - 1 / 1.1025) / 0.1), 1);
     // The lower band keeps its 10% floor.
     expect(screen.getAllByTestId("y-label").map((n) => n.textContent)).toContain("−10%");
   });
 
-  it("follows the range: pressing a shorter one redraws with fewer days", () => {
+  it("follows the range: pressing a shorter one redraws with fewer closes", () => {
+    // Closes plus the days drawn flat at the ends: All 6 + today; 30D 4 + start, eve and today; 7D 1 + the same 3.
     const { rerender } = renderChart(RANGE_CURVE, "All");
-    expect(coordinates(attr("return-curve", "d"))).toHaveLength(6);
+    expect(coordinates(attr("return-curve", "d"))).toHaveLength(7);
     rerender(<ReturnChart curve={RANGE_CURVE} range="30D" asOf={AS_OF} />);
-    expect(coordinates(attr("return-curve", "d"))).toHaveLength(4);
+    expect(coordinates(attr("return-curve", "d"))).toHaveLength(7);
     rerender(<ReturnChart curve={RANGE_CURVE} range="7D" asOf={AS_OF} />);
-    expect(coordinates(attr("return-curve", "d"))).toHaveLength(1);
+    expect(coordinates(attr("return-curve", "d"))).toHaveLength(4);
   });
 
-  it("draws one day in the window as a point, still on the rebased scale", () => {
+  it("draws one close in the window on the rebased scale, as a line flat on both sides of it, not a lone point", () => {
     renderChart(RANGE_CURVE, "7D");
     // Base is 1.2 (09-20); 09-28 is 1.32, +10% exactly the floored band: the top of the plot.
-    const dot = screen.getByTestId("return-dot");
-    expect(Number(dot.getAttribute("cx"))).toBeCloseTo(windowX("2026-09-23", "2026-09-28"), 1);
-    expect(Number(dot.getAttribute("cy"))).toBeCloseTo(TOP, 1);
+    const line = coordinates(attr("return-curve", "d"));
+    expect(line[2]![0]).toBeCloseTo(windowX("2026-09-23", "2026-09-28"), 1);
+    expect(line[2]![1]).toBeCloseTo(TOP, 1);
+    expect(screen.queryByTestId("return-dot")).toBeNull();
     expect(attr("return-curve", "d")).not.toMatch(/NaN/);
   });
 
@@ -398,6 +401,34 @@ describe("a range window", () => {
     renderChart(RANGE_CURVE, "All");
     const all = screen.getAllByTestId("return-curve")[1]!;
     expect(Number(all.getAttribute("data-final-return"))).toBeCloseTo(0.32, 6);
+  });
+
+  it("draws the days before the window's first close flat at 0%, from its left edge (flat-return-curves S1)", () => {
+    // 7D runs 09-23 to 09-30; its one close is 09-28, +10% on the 1.2 before the window: the top of the plot.
+    renderChart(RANGE_CURVE, "7D");
+    const line = coordinates(attr("return-curve", "d"));
+    expect(line[0]![0]).toBeCloseTo(LEFT, 1);
+    expect(line[0]![1]).toBeCloseTo(WATER_Y, 1);
+    expect(line[1]![0]).toBeCloseTo(windowX("2026-09-23", "2026-09-27"), 1);
+    expect(line[1]![1]).toBeCloseTo(WATER_Y, 1);
+    expect(line[2]![0]).toBeCloseTo(windowX("2026-09-23", "2026-09-28"), 1);
+    expect(line[2]![1]).toBeCloseTo(TOP, 1);
+    const edge = coordinates(attr("drawdown-edge", "d"));
+    expect(edge.slice(0, 2).map(([, y]) => y)).toEqual([WATER_Y, WATER_Y].map((y) => expect.closeTo(y, 1)));
+  });
+
+  it("carries the last close's value flat to today, on the right edge (flat-return-curves S1)", () => {
+    // 30D: the last close is 09-28, at +10% rebased (10.25% tops the plot) and 1 - 1.1/1.1025 under its peak.
+    renderChart(RANGE_CURVE, "30D");
+    const line = coordinates(attr("return-curve", "d"));
+    const last = line[line.length - 1]!;
+    const beforeIt = line[line.length - 2]!;
+    expect(beforeIt[0]).toBeCloseTo(windowX("2026-08-31", "2026-09-28"), 1);
+    expect(last[0]).toBeCloseTo(RIGHT, 1);
+    expect(last[1]).toBeCloseTo(beforeIt[1], 6);
+    const edge = coordinates(attr("drawdown-edge", "d"));
+    expect(edge[edge.length - 1]![0]).toBeCloseTo(RIGHT, 1);
+    expect(edge[edge.length - 1]![1]).toBeCloseTo(edge[edge.length - 2]![1], 6);
   });
 
   it("shows a defined empty state, not an error and not a flat line, for a range without days", () => {
@@ -509,16 +540,19 @@ describe("the origin and the All range's dates (decision 36)", () => {
   it("starts the whole curve at 0 on the day its first trade opened, on the left edge", () => {
     renderWithOrigin("All");
     const line = coordinates(attr("return-curve", "d"));
-    expect(line).toHaveLength(RANGE_CURVE.length + 1);
+    // The origin, the closes, and today at the last close's value (flat-return-curves).
+    expect(line).toHaveLength(RANGE_CURVE.length + 2);
     expect(line[0]![0]).toBeCloseTo(LEFT, 1);
     expect(line[0]![1]).toBeCloseTo(WATER_Y, 1);
   });
 
-  it("runs the All axis to today, so a quiet stretch since the last close shows as space", () => {
+  it("runs the All axis to today, and the curve with it, flat since the last close (flat-return-curves S1)", () => {
     renderWithOrigin("All");
     const line = coordinates(attr("return-curve", "d"));
-    // 2026-07-05 to 2026-09-30 is 87 days; the last close, 09-28, is 85 of them in.
-    expect(line[line.length - 1]![0]).toBeCloseTo(LEFT + ((RIGHT - LEFT) * 85) / 87, 1);
+    // 2026-07-05 to 2026-09-30 is 87 days; the last close, 09-28, is 85 of them in, and today holds its value.
+    expect(line[line.length - 2]![0]).toBeCloseTo(LEFT + ((RIGHT - LEFT) * 85) / 87, 1);
+    expect(line[line.length - 1]![0]).toBeCloseTo(RIGHT, 1);
+    expect(line[line.length - 1]![1]).toBeCloseTo(line[line.length - 2]![1], 6);
   });
 
   it("names the start and today on the All range, at its two edges", () => {
@@ -567,16 +601,19 @@ describe("the origin and the All range's dates (decision 36)", () => {
   it("starts a window that reaches back to the origin at 0 on it", () => {
     renderWithOrigin("90D");
     const line = coordinates(attr("return-curve", "d"));
-    expect(line).toHaveLength(RANGE_CURVE.length + 1);
-    expect(line[0]![0]).toBeCloseTo(windowX("2026-07-02", "2026-07-05"), 1);
-    expect(line[0]![1]).toBeCloseTo(WATER_Y, 1);
+    // The window's start and the origin's eve, flat at 0% (flat-return-curves); the origin; the closes; today.
+    expect(line).toHaveLength(RANGE_CURVE.length + 4);
+    expect(line[0]![0]).toBeCloseTo(LEFT, 1);
+    expect(line[2]![0]).toBeCloseTo(windowX("2026-07-02", "2026-07-05"), 1);
+    for (const [, y] of line.slice(0, 3)) expect(y).toBeCloseTo(WATER_Y, 1);
   });
 
   it("draws a first trade that opened and closed on one day as a line forward from the day before (owner, 2026-11-17)", () => {
     const curve = [point("2026-09-20", 1.015, 0), point("2026-09-24", 0.985, -0.03)];
     render(<ReturnChart curve={curve} range="All" asOf={AS_OF} origin="2026-09-20" />);
     const line = coordinates(attr("return-curve", "d"));
-    expect(line).toHaveLength(3);
+    // The 0, the two closes, and today at the last close's value (flat-return-curves).
+    expect(line).toHaveLength(4);
     expect(line[0]![0]).toBeCloseTo(LEFT, 1);
     expect(line[0]![1]).toBeCloseTo(WATER_Y, 1);
     // Never straight up: the first close stands a day to the right of the 0.
@@ -593,7 +630,8 @@ describe("the origin and the All range's dates (decision 36)", () => {
 
   it("draws a single close after its origin as a line from 0, not a lone point", () => {
     render(<ReturnChart curve={[point("2026-09-20", 1.05, 0)]} range="All" asOf={AS_OF} origin="2026-09-18" />);
-    expect(coordinates(attr("return-curve", "d"))).toHaveLength(2);
+    // The 0, the close, and today at its value (flat-return-curves).
+    expect(coordinates(attr("return-curve", "d"))).toHaveLength(3);
     expect(screen.queryByTestId("return-dot")).toBeNull();
   });
 });

@@ -7,6 +7,7 @@ import type { CurvePoint } from "@/shared/api/types";
 import {
   dayTicks,
   drawdownPath,
+  flatEnds,
   linePath,
   monthTicks,
   sliceAndRebase,
@@ -163,7 +164,9 @@ export function ReturnChart({
   const series = readCurve(curve);
   const rangeWindow = RANGE_WINDOWS[range];
   const from = rangeWindow.days === null ? null : windowStartDate(asOf, rangeWindow.days);
-  const days = series === null ? null : withOrigin(sliceAndRebase(series, from), origin, from);
+  // The days with no close are drawn flat at both ends, so the curve reaches both edges of its axis (flat-return-curves).
+  const days =
+    series === null ? null : flatEnds(withOrigin(sliceAndRebase(series, from), origin, from), from, utcDate(asOf));
 
   // The title with its caption beneath on the left, the action (the range selector) on the right:
   // the caption costs no row of its own because the 44 px selector is taller than the two lines.
@@ -199,8 +202,8 @@ export function ReturnChart({
   const toY = (ratio: number) => TOP + scale.y(ratio);
   const waterY = toY(0);
 
-  // Every range runs to today, so a quiet stretch since the last close shows as empty space; a
-  // bounded one also starts on its own window, the whole curve on its first day (its origin).
+  // Every range runs to today, and the curve with it (`flatEnds`); a bounded one also starts on its own window, the
+  // whole curve on its first day (its origin).
   const today = utcDate(asOf);
   // A window's own start, unless the curve's 0 stands the day before it (a first trade opened and closed on one day).
   // Both are "YYYY-MM-DD", so the earlier sorts first.

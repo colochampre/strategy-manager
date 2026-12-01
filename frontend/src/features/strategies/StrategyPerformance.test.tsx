@@ -169,14 +169,16 @@ describe("StrategyPerformance", () => {
       (url) => (url.includes(`/performance/strategies/${ID}`) ? Promise.resolve(jsonResponse(strategy)) : undefined),
     );
 
+    // On the 30D window: its start and the origin's eve flat at 0% (flat-return-curves), the 0 on the origin, the
+    // close, and today at the close's value.
     const panel = renderAt(<PoolPanel pool={poolRow} />);
     await screen.findByTestId("return-curve");
-    expect(vertices()).toHaveLength(2);
+    expect(vertices()).toHaveLength(5);
     panel.unmount();
 
     renderAt(<StrategyPerformance strategyId={ID} />);
     await screen.findByTestId("return-curve");
-    expect(vertices()).toHaveLength(2);
+    expect(vertices()).toHaveLength(5);
     expect(screen.queryByTestId("return-dot")).toBeNull();
   });
 
