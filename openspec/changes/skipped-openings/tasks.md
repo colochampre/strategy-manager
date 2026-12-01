@@ -133,6 +133,12 @@ The owner's words are quoted as written.
     number had split across two lines.
   - Gate: `ruff check` and `mypy src` clean; backend `pytest` exit 0; frontend `npm run lint` clean and `npm test`
     green. Rendered on the fixture panel and compared with the approved ex1 tooltip.
+  - PR #177 merged 2026-12-01 with a merge commit, `3c52b667780c`.
+  - Deployed 2026-12-01 at 16:12 UTC by the owner (`deploy_3c52b667780c.sh`), no migration: checkout
+    `3c52b667780c`; both services restarted and active; the panel bundle `3c52b667780c` published (pps.6), archive
+    SHA-256 `2695ef53fb7cebf2da50c321bee64ffc8ac60944381477eb8d5b8a2793f1988b`. Afterwards the panel answered 200
+    and served `build.txt` `3c52b667780c`, the openings route answered 401 without identity, and no ERROR, CRITICAL or
+    Traceback line was logged since the restart.
 
 ## Log
 
