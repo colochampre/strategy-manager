@@ -42,6 +42,14 @@ The owner's words are quoted as written.
   - Gate: `npm run lint` clean; `npm test` 192 files, 4558 tests passed.
   - Rendered on the fixture panel with no key and a Safety unseen: both dots' centres at x 215, the chevrons' x 215;
     collapsed, at the icon's corner; as ex20.
+  - Rebased onto `main` after PR #178: the prototype conflicted where ex20 and ex21 were both added, and was rebuilt
+    as `main` plus the same 85 lines of ex20, which now follows ex21. Gate after it: `npm run lint` clean, `npm test`
+    193 files, 4563 tests passed.
+  - PR #179 merged 2026-12-01 with a merge commit, `bae0a99fedf3`.
+  - Deployed 2026-12-01 by the owner (`panel_bae0a99fedf3.sh`), frontend only, no migration and no restart: the
+    checkout pulled as `strategy`, then the panel bundle published (pps.6), archive SHA-256
+    `dea992442eaeec06194d8d98d14c792fbdd1c4f4aa0993d5b6593cf152f05242`. The VPS printed `OK`, `readable`, and
+    `bae0a99fedf3` for the bundle, the checkout and the served `build.txt`.
 
 ## Log
 
