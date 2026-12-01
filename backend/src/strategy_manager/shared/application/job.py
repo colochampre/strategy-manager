@@ -54,6 +54,9 @@ class JobKind(StrEnum):
     # (subscriber-safety SS.9). Enqueued by the API, which never opens a key, with
     # ``{"user_id", "allocation_id"}``; the worker closes it with that user's key.
     MANUAL_CLOSE = "execution.manual_close"
+    # Keeps a margin of free Cloudflare Access seats by freeing the oldest sign-ins
+    # (paid-plans PP.1). A recurring chain, seeded and watched through ``RECURRING_KINDS``.
+    ACCESS_SEAT_MARGIN = "access.seat_margin"
 
 
 @dataclass(frozen=True, slots=True)

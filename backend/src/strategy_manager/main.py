@@ -139,6 +139,10 @@ from strategy_manager.execution.infrastructure.venue_support import (
     describe_unserved,
     unserved_pools,
 )
+from strategy_manager.identity.application.seat_margin_handler import SeatMarginHandler
+from strategy_manager.identity.infrastructure.cloudflare_access_seats import (
+    access_seats_from_settings,
+)
 from strategy_manager.identity.infrastructure.identity_invariant import (
     assert_identity_configured,
 )
@@ -2484,6 +2488,22 @@ def build_worker_runner(
             await handler.handle(job)
             await session.commit()
 
+    async def handle_access_seat_margin(job: ClaimedJob) -> None:
+        # Cloudflare first, the successor after: the session only carries the
+        # successor, committed once the seats were read and freed (paid-plans PP.1).
+        async with factory() as session:
+            handler = SeatMarginHandler(
+                seats=access_seats_from_settings(settings),
+                queue=_job_queue(session, settings),
+                clock=SystemClock(),
+                interval_seconds=settings.access_seat_margin_interval_seconds,
+                limit=settings.access_seat_limit,
+                margin=settings.access_seat_margin,
+                freed_last=frozenset({settings.admin_email}),
+            )
+            await handler.handle(job)
+            await session.commit()
+
     async def handle_watchdog_check(job: ClaimedJob) -> None:
         """The periodic check for SILENCE (``shared.application.watchdog``).
 
@@ -2572,6 +2592,7 @@ def build_worker_runner(
         JobKind.RECONCILIATION_PREPARE_BOOKING: handle_reconciliation_prepare_booking,
         JobKind.JOBS_PURGE: handle_jobs_purge,
         JobKind.WATCHDOG_CHECK: handle_watchdog_check,
+        JobKind.ACCESS_SEAT_MARGIN: handle_access_seat_margin,
     }
     return WorkerRunner(
         queue_factory=queue_factory,

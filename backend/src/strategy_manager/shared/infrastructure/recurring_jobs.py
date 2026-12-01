@@ -64,6 +64,9 @@ RECURRING_KINDS: tuple[JobKind, ...] = (
     # until reconciliation raised it as a discrepancy, which is the failure this job
     # exists to prevent, so it is seeded, revived and watched like the others.
     JobKind.PROTECTIVE_STOP_WATCH,
+    # Keeps a margin of free Access seats (paid-plans PP.1). A dead chain is silent
+    # until the seats fill and Access blocks every new sign-in before the app sees it.
+    JobKind.ACCESS_SEAT_MARGIN,
 )
 
 LIVE_STATUSES: tuple[str, ...] = ("PENDING", "CLAIMED")
