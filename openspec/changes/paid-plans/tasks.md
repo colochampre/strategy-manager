@@ -32,7 +32,10 @@ One branch per PR, cut from an up-to-date `main`. Runners: backend `uv run pytes
 
 The order is a first cut; each task is planned when it starts.
 
-- [ ] PP.0 (S2) The prototype of the seat survey on `/users`. Rendered with headless Edge before the owner sees it.
+- [x] PP.0 (S2) The prototype of the seat survey on `/users`: ex22 of
+  `openspec/changes/panel-redesign/visual/project/Redesign.html`. Route: inline, by the parent. Rendered with headless
+  Edge before the owner saw it, and the table's fit measured at a 1500 px window: 37 px to spare with a capped long
+  name, against 106 for ex16. Approved 2026-12-01 (D3).
 - [ ] PP.1 (S1) The seat margin: a worker job and the Access seat adapter.
 - [ ] PP.2 (S2) The seat survey on `/users`, as the approved PP.0.
 - [ ] PP.3 (S3, S4) Plans and their limits on what is active.
@@ -46,3 +49,9 @@ The order is a first cut; each task is planned when it starts.
 - D2 (2026-12-01) The verification reads each network's public explorer API, never an exchange's deposit history: that
   would need a key of the owner's, and the vault holds one key per user and exchange, so sealing it would replace the
   owner's trading key.
+- D3 (2026-12-01) ex22 is the spec for PP.2, styles included. Besides the seat strip and the Plan column, it changes
+  ex16's table: the Mode column goes, and the user's mode becomes a dot before the Positions count, gain when live and
+  grey when simulated, as the mode badge shows them; under the brake each user keeps their own mode, and the brake is
+  told by the badge and the (i) of Positions. Identity is capped at 140 px with an ellipsis, the full name leading its
+  tooltip. A user without a seat has a hollow, dashed plan pill. The Pair dot of the position tables keeps its amber
+  for a simulated origin (decision 65); unifying it with the badge would be a change of its own.
