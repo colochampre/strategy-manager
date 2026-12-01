@@ -325,13 +325,13 @@ describe("the Discrepancies item and its badge", () => {
     const links = within(sidebar()).getAllByRole("link");
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
       "/",
-      "/notifications",
       "/trades",
       "/strategies/authored",
       "/strategies",
       "/strategies/explore",
-      "/exchanges",
+      "/notifications",
       "/guide",
+      "/exchanges",
       "/discrepancies",
       "/users",
       "/settings",

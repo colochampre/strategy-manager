@@ -169,13 +169,14 @@ describe("My account", () => {
     expect(screen.queryByRole("button", { name: /^(Add|Replace|Delete) key/ })).not.toBeInTheDocument();
   });
 
-  it("never reads the keys or the pools", async () => {
+  it("never reads the keys itself: the one read is the sidebar's, for the dot on Link exchange", async () => {
     const fetchMock = mount();
     await screen.findByRole("heading", { level: 2, name: "Delete account" });
-    // The shell reads what it needs; the page itself asks for no key.
+    // The shell reads what it needs: since sidebar-order S2, whether any exchange has a key. The page asks for none.
     await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(0));
+    await new Promise((resolve) => setTimeout(resolve, 50));
 
-    const settingsReads = fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/credentials"));
-    expect(settingsReads).toEqual([]);
+    const keyReads = fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/credentials"));
+    expect(keyReads).toHaveLength(1);
   });
 });

@@ -26,7 +26,22 @@ The owner's words are quoted as written.
 - [x] SB.0 (S1, S2) The prototype: ex20, the sidebar expanded and collapsed with both dots lit. Route: inline, by the
   parent. Rendered with headless Edge before the owner saw it; the dots' centres measured on the chevrons' (240 px).
   Approved (L4).
-- [ ] SB.1 (S1, S2) The sidebar as the approved ex20, on desktop and in the phone's menu.
+- [x] SB.1 (S1, S2) The sidebar as the approved ex20, on desktop and in the phone's menu. Route: inline, by the
+  parent.
+  - `useNavigation()` lists Overview, My trades, Strategies, Notifications and Guide, and hands Link exchange to the
+    foot, above the Administration group. The drawer draws the same body.
+  - Notifications' dot comes from `useUnseenKinds()`, the bell's own rule moved into a hook both use, in the bell's
+    `DOT_TONE`. Link exchange's dot is amber (`bg-decision`) while `GET /credentials` lists no `STORED` key, and is
+    not drawn until that answer arrives.
+  - The shell now reads `GET /credentials` once, for that dot. Two guards moved with it, each with the reason: the
+    amber allow-list gains `shared/layout/Sidebar.tsx`, and My account's test pins one read of the keys, the
+    sidebar's, instead of none (the page itself still asks for none).
+  - RED on assertions for the order, both dots and their placement. The two "no dot" cases passed at once and were
+    proven by lighting both dots always: both went red.
+  - The tests that pinned the old order were updated to it (`Shell`, `AppShell`, `AdminNavigation`, `NavTrades`).
+  - Gate: `npm run lint` clean; `npm test` 192 files, 4558 tests passed.
+  - Rendered on the fixture panel with no key and a Safety unseen: both dots' centres at x 215, the chevrons' x 215;
+    collapsed, at the icon's corner; as ex20.
 
 ## Log
 

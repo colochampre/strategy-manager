@@ -17,6 +17,7 @@
     "admin": "Administration",
     "account": "My account",
     "exchanges": "Link exchange",
+    "noExchange": "No exchange connected",
     "guide": "Guide",
     "signOut": "Sign out",
     "collapse": "Collapse the sidebar",

@@ -8,7 +8,8 @@ import { useMe } from "@/shared/api/me";
 import { type NotificationKind, useUnseen } from "@/shared/api/notifications";
 import { cn } from "@/shared/lib/cn";
 
-const DOT_TONE: Readonly<Record<NotificationKind, string>> = {
+/** The dot's colour by the kind that lights it; the sidebar's Notifications item uses the same (sidebar-order S2). */
+export const DOT_TONE: Readonly<Record<NotificationKind, string>> = {
   OPERATION: "bg-notif-operation",
   SAFETY: "bg-notif-safety",
   DISCREPANCY: "bg-notif-discrepancy",
@@ -17,6 +18,16 @@ const DOT_TONE: Readonly<Record<NotificationKind, string>> = {
 
 /** An Operation alone gives the dot and nothing more: the shake is for what asks something of the user (L59). */
 const SHAKING_KINDS: readonly NotificationKind[] = ["SAFETY", "DISCREPANCY", "NOTICE"];
+
+/**
+ * The kinds that arrived since the signed-in user last opened Notifications, the first being the one the dot shows.
+ * Empty while nothing is stored: the bell stores the first instant, and only the bell. One rule for the bell and the
+ * sidebar, read from the same query, so the two dots never disagree.
+ */
+export function useUnseenKinds(): readonly NotificationKind[] {
+  const user = useMe().data?.email ?? null;
+  return useUnseen(useLastOpened(user)).data ?? [];
+}
 
 /**
  * The bell of the top row, a link to Notifications. It carries a dot, in the colour of the first kind the server
@@ -31,8 +42,7 @@ export function NotificationBell({ className }: { className: string }) {
   useEffect(() => {
     if (user !== null && since === null) storeLastOpened(user);
   }, [user, since]);
-  const unseen = useUnseen(since);
-  const kinds = unseen.data ?? [];
+  const kinds = useUnseenKinds();
   const first = kinds[0];
   const shakes = kinds.some((kind) => SHAKING_KINDS.includes(kind));
 

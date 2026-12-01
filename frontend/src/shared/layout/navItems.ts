@@ -74,8 +74,16 @@ export const ADMIN: NavGroup = {
   ],
 };
 
-/** The pages the sidebar offers this person, top part then foot. Until `me` answers they are not the admin's, so no stranger sees them flash by. */
-export function useNavigation(): { main: readonly (NavLeaf | NavGroup)[]; admin: NavGroup | null } {
+/**
+ * The pages the sidebar offers this person, top part then foot (sidebar-order S1): the pages used every day first,
+ * Notifications after them and the Guide last; Link exchange, a setting rather than a page, opens the foot. Until `me`
+ * answers they are not the admin's, so no stranger sees them flash by.
+ */
+export function useNavigation(): { main: readonly (NavLeaf | NavGroup)[]; foot: NavLeaf; admin: NavGroup | null } {
   const { data } = useMe();
-  return { main: [OVERVIEW, NOTIFICATIONS, TRADES, STRATEGIES, EXCHANGES, GUIDE], admin: data?.isAdmin === true ? ADMIN : null };
+  return {
+    main: [OVERVIEW, TRADES, STRATEGIES, NOTIFICATIONS, GUIDE],
+    foot: EXCHANGES,
+    admin: data?.isAdmin === true ? ADMIN : null,
+  };
 }

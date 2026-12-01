@@ -4,11 +4,13 @@ import { useTranslation } from "react-i18next";
 import { matchPath, NavLink, useLocation } from "react-router";
 
 import { ACCESS_LOGOUT } from "@/shared/account/AccountDeletedScreen";
+import { useCredentials } from "@/shared/api/credentials";
 import { useMe } from "@/shared/api/me";
 import { cn } from "@/shared/lib/cn";
 import { NavBadge } from "@/shared/layout/NavBadge";
 import { BrandIcon } from "@/shared/layout/BrandIcon";
-import { type NavGroup, type NavLeaf, type NavLinkItem, useNavigation } from "@/shared/layout/navItems";
+import { type NavGroup, type NavLeaf, type NavLinkItem, NOTIFICATIONS, useNavigation } from "@/shared/layout/navItems";
+import { DOT_TONE, useUnseenKinds } from "@/shared/layout/NotificationBell";
 import { useSidebarStore } from "@/shared/layout/sidebar-store";
 import { useBuildTag } from "@/shared/layout/useBuildTag";
 
@@ -31,7 +33,42 @@ function Label({ collapsed, children }: { collapsed: boolean; children: ReactNod
   return <span className={cn("min-w-0 flex-1 truncate", collapsed && "sr-only")}>{children}</span>;
 }
 
-function Leaf({ item, collapsed, onNavigate }: { item: NavLeaf } & Pick<BodyProps, "collapsed" | "onNavigate">) {
+/** A status dot on a row: what the item has for the user (sidebar-order S2). */
+interface Dot {
+  testId: string;
+  /** The background utility that colours it. */
+  tone: string;
+  kind?: string;
+  title?: string;
+}
+
+/**
+ * The dot sits in the column of the groups' chevrons, an 8 px dot 4 px in from the row's padding, so its centre is
+ * the 16 px chevron's (L3). Collapsed to icons there is no such column: it goes to the icon's corner, ringed in the
+ * panel's colour as the bell's is.
+ */
+function RowDot({ dot, collapsed }: { dot: Dot; collapsed: boolean }) {
+  return (
+    <i
+      aria-hidden="true"
+      data-testid={dot.testId}
+      data-kind={dot.kind}
+      title={dot.title}
+      className={cn(
+        "size-2 shrink-0 rounded-full",
+        dot.tone,
+        collapsed ? "absolute right-3 top-2 ring-2 ring-panel" : "mr-1",
+      )}
+    />
+  );
+}
+
+function Leaf({
+  item,
+  collapsed,
+  onNavigate,
+  dot,
+}: { item: NavLeaf; dot?: Dot | undefined } & Pick<BodyProps, "collapsed" | "onNavigate">) {
   const { t } = useTranslation();
   return (
     <NavLink
@@ -46,6 +83,7 @@ function Leaf({ item, collapsed, onNavigate }: { item: NavLeaf } & Pick<BodyProp
         <>
           <item.icon aria-hidden="true" className={cn("size-4 shrink-0", isActive && "text-gain")} />
           <Label collapsed={collapsed}>{t(`nav.${item.labelKey}`)}</Label>
+          {dot !== undefined && <RowDot dot={dot} collapsed={collapsed} />}
         </>
       )}
     </NavLink>
@@ -173,10 +211,19 @@ function BuildTag({ collapsed }: { collapsed: boolean }) {
 function SidebarBody({ collapsed, onNavigate, control }: BodyProps) {
   const { t } = useTranslation();
   const me = useMe().data;
-  const { main, admin } = useNavigation();
+  const { main, foot, admin } = useNavigation();
   const setCollapsed = useSidebarStore((state) => state.setCollapsed);
   const expandSidebar = () => setCollapsed(false);
   const signedInAs = me?.displayName ?? me?.email;
+  // The bell's dot, by the bell's own rule; and amber, the colour of what asks the user to act, while no exchange has
+  // a key. Nothing until the keys are read, so a slow answer never flashes it.
+  const firstNew = useUnseenKinds()[0];
+  const keys = useCredentials().data;
+  const noExchange = keys !== undefined && !keys.some((entry) => entry.status === "STORED");
+  const dotOf = (item: NavLeaf): Dot | undefined =>
+    item === NOTIFICATIONS && firstNew !== undefined
+      ? { testId: "nav-dot-notifications", tone: DOT_TONE[firstNew], kind: firstNew }
+      : undefined;
 
   return (
     <>
@@ -200,11 +247,17 @@ function SidebarBody({ collapsed, onNavigate, control }: BodyProps) {
               onExpandSidebar={expandSidebar}
             />
           ) : (
-            <Leaf key={entry.to} item={entry} collapsed={collapsed} onNavigate={onNavigate} />
+            <Leaf key={entry.to} item={entry} collapsed={collapsed} onNavigate={onNavigate} dot={dotOf(entry)} />
           ),
         )}
       </div>
       <div className="mt-auto flex flex-col gap-0.5 border-t border-rule pt-3">
+        <Leaf
+          item={foot}
+          collapsed={collapsed}
+          onNavigate={onNavigate}
+          dot={noExchange ? { testId: "nav-dot-exchanges", tone: "bg-decision", title: t("nav.noExchange") } : undefined}
+        />
         {admin !== null && (
           <Group group={admin} collapsed={collapsed} onNavigate={onNavigate} onExpandSidebar={expandSidebar} upward />
         )}

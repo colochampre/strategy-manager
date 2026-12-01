@@ -57,20 +57,21 @@ describe("what the navigation offers", () => {
     expect(within(nav()).getByRole("link", { name: "Users" })).toHaveAttribute("href", "/users");
   });
 
-  it("offers the admin every section, in order: the pages, the Strategies group, the Administration group, the account", async () => {
+  it("offers the admin every section, in order: the pages, the Strategies group, Link exchange, the Administration group, the account", async () => {
     asUser(true);
     sidebar();
 
     await screen.findByRole("button", { name: "Administration" });
+    // The order of sidebar-order S1: Link exchange opens the foot.
     expect(hrefs()).toEqual([
       "/",
-      "/notifications",
       "/trades",
       "/strategies/authored",
       "/strategies",
       "/strategies/explore",
-      "/exchanges",
+      "/notifications",
       "/guide",
+      "/exchanges",
       "/discrepancies",
       "/users",
       "/settings",
@@ -86,13 +87,13 @@ describe("what the navigation offers", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(hrefs()).toEqual([
       "/",
-      "/notifications",
       "/trades",
       "/strategies/authored",
       "/strategies",
       "/strategies/explore",
-      "/exchanges",
+      "/notifications",
       "/guide",
+      "/exchanges",
       "/settings",
       "/cdn-cgi/access/logout",
     ]);
