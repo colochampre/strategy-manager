@@ -409,6 +409,7 @@
         "verb_one": "did not happen",
         "verb_other": "did not happen",
         "capital": "Lack of available capital: {{n}}",
+        "belowMinimum": "Share below the minimum order: {{n}}",
         "overlap": "Overlap with another strategy: {{n}}",
         "other": "Other causes: {{n}}",
         "modes": "Counts openings in simulation and live."

@@ -8,14 +8,19 @@ function isCount(value: unknown): value is number {
 }
 
 /**
- * The five counts the panel reads. A body that is not five whole counts must read as an error: a zero drawn from a
+ * The six counts the panel reads. A body that is not six whole counts must read as an error: a zero drawn from a
  * failed read would say "no opening was skipped" about a pool whose data simply did not arrive.
  */
 function isPoolOpenings(value: unknown): value is PoolOpenings {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const body = value as Record<string, unknown>;
   return (
-    isCount(body.total) && isCount(body.skipped) && isCount(body.capital) && isCount(body.overlap) && isCount(body.other)
+    isCount(body.total) &&
+    isCount(body.skipped) &&
+    isCount(body.capital) &&
+    isCount(body.below_minimum) &&
+    isCount(body.overlap) &&
+    isCount(body.other)
   );
 }
 

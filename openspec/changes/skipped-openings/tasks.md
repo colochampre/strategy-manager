@@ -119,7 +119,7 @@ The owner's words are quoted as written.
       only strategy-level refusals.
     - Left as they are (L8): changing them would rewrite stored history to move the statistic from 8 of 43 to at
       most 15 of 52.
-- [ ] SO.4 (S1) A share too small for the pool's minimum order is its own cause, apart from the lack of capital (L7).
+- [x] SO.4 (S1) A share too small for the pool's minimum order is its own cause, apart from the lack of capital (L7).
   - `REQUEST_BELOW_MIN_ORDER_SIZE` is decided from the subscription's share of the pool's TOTAL
     (`decision.py` rule 1), before availability is read: it says nothing about other strategies. The other three
     capital codes are about what is available now.
@@ -127,6 +127,12 @@ The owner's words are quoted as written.
     the lack of capital no longer counts it. It still counts as skipped, in the percentage and the total. No
     migration: the route's answer gains one count. Rendered with headless Edge, then approved (L9).
   - The count is `below_minimum` in the route's answer; `capital` no longer includes it.
+  - Route: inline, by the parent. RED on assertions in the use case, the router, the client's shape check and the
+    tooltip, then GREEN. A body without `below_minimum` reads as an error, as one without any other count does.
+  - The Spanish line is joined to its number by a no-break space: rendered with long figures, "mínima:" and its
+    number had split across two lines.
+  - Gate: `ruff check` and `mypy src` clean; backend `pytest` exit 0; frontend `npm run lint` clean and `npm test`
+    green. Rendered on the fixture panel and compared with the approved ex1 tooltip.
 
 ## Log
 

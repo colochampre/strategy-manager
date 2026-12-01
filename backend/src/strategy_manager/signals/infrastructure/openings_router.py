@@ -35,11 +35,12 @@ SessionDep = Annotated[AsyncSession, Depends(get_session)]
 
 class OpeningCountsBody(BaseModel):
     """``total`` counts the decided openings; ``skipped`` is the refused ones, which
-    ``capital``, ``overlap`` and ``other`` split."""
+    ``capital``, ``below_minimum``, ``overlap`` and ``other`` split."""
 
     total: int
     skipped: int
     capital: int
+    below_minimum: int
     overlap: int
     other: int
 
@@ -49,6 +50,7 @@ class OpeningCountsBody(BaseModel):
             total=counts.total,
             skipped=counts.skipped,
             capital=counts.capital,
+            below_minimum=counts.below_minimum,
             overlap=counts.overlap,
             other=counts.other,
         )
