@@ -407,6 +407,13 @@ record: specs, tasks and the delivery log live in `openspec/`. Any local memory
 store is a per-machine cache, never the only copy of something needed to
 resume work.
 
+The repository is public so that anyone can audit how the app works and what
+its author decides. `openspec/` records requirements, decisions and their
+reasons, in neutral English, never the conversation that led to them: no
+verbatim quotes of the owner, no chat log, no "the assistant's answer", nothing
+personal. Older changes quote the owner; they stay as history and are not the
+model for new ones.
+
 **Delivery**
 - One branch per PR, cut from an up-to-date `main`. Multi-PR changes are
   sequential, not stacked. Small urgent fixes may go straight to `main`.
