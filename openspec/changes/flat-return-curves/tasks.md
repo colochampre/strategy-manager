@@ -30,6 +30,12 @@ The owner's words are quoted as written.
   - Gate: `npm run lint` clean; `npm test` 192 files, 4553 tests passed.
   - Rendered on the fixture panel, with closes removed at both ends of 7D in a throwaway copy of the fixture: flat at
     0% from the window's start, moving the day before the first close, flat to the right edge, as ex21.
+  - The feature commit is `b3840ba3` after the rebase onto `main` (it was `3f679da9` before it).
+  - PR #178 merged 2026-12-01 with a merge commit, `5c3cc0182bd8`.
+  - Deployed 2026-12-01 by the owner (`panel_5c3cc0182bd8.sh`), frontend only, no migration and no restart: the
+    checkout pulled as `strategy`, then the panel bundle published (pps.6), archive SHA-256
+    `61c33aa7d456106418b49d5aeb1d778f5bb89717f57f7bd6005976f356eb99fe`. The VPS printed `OK`, `readable`, and
+    `5c3cc0182bd8` for the bundle, the checkout and the served `build.txt`.
 
 ## Log
 
