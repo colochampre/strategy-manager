@@ -17,6 +17,7 @@
     "admin": "Administración",
     "account": "Mi cuenta",
     "exchanges": "Vincular exchange",
+    "noExchange": "Ningún exchange conectado",
     "guide": "Guía",
     "signOut": "Cerrar sesión",
     "collapse": "Contraer la barra lateral",

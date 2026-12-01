@@ -33,13 +33,13 @@ afterEach(async () => {
 });
 
 describe("the Notifications item of the sidebar (RD.5)", () => {
-  it("is the link to /notifications right after the Overview, in place of Safety events", async () => {
+  it("is the link to /notifications right after the Strategies' lists, in place of Safety events (sidebar-order S1)", async () => {
     await renderShell();
 
     const names = within(sidebar())
       .getAllByRole("link")
       .map((link) => link.textContent);
-    expect(names.indexOf("Notifications")).toBe(names.indexOf("Overview") + 1);
+    expect(names.indexOf("Notifications")).toBe(names.indexOf("Explore") + 1);
     expect(within(sidebar()).getByRole("link", { name: "Notifications" })).toHaveAttribute("href", "/notifications");
     expect(names).not.toContain("Safety events");
   });
@@ -53,12 +53,12 @@ describe("the Notifications item of the sidebar (RD.5)", () => {
 });
 
 describe("the My trades item of the sidebar (RD.4)", () => {
-  it("is the link to /trades right after Notifications, with the arrows icon", async () => {
+  it("is the link to /trades right after the Overview, with the arrows icon (sidebar-order S1)", async () => {
     await renderShell();
 
     const links = within(sidebar()).getAllByRole("link");
     const names = links.map((link) => link.textContent);
-    expect(names.indexOf("My trades")).toBe(names.indexOf("Notifications") + 1);
+    expect(names.indexOf("My trades")).toBe(names.indexOf("Overview") + 1);
     const item = within(sidebar()).getByRole("link", { name: "My trades" });
     expect(item).toHaveAttribute("href", "/trades");
     const icon = item.querySelector("svg");

@@ -143,11 +143,11 @@ describe("the sidebar", () => {
       .map((link) => link.getAttribute("href"));
     expect(hrefs.slice(0, 6)).toEqual([
       "/",
-      "/notifications",
       "/trades",
       "/strategies/authored",
       "/strategies",
       "/strategies/explore",
+      "/notifications",
     ]);
   });
 

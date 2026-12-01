@@ -67,6 +67,8 @@ function sourceFiles(dir: string): string[] {
  * `.btn.xb.soon`) is written in amber from 7 days before the date, in the one file
  * `features/strategies/alert-expiry.ts` that holds the tones; the column, the webhook button and the webhook
  * panel take them from there. The author has to renew the alert.
+ * The sidebar's Link exchange carries an amber dot while the user has no exchange connected (sidebar-order S2, the
+ * approved ex20 `.nd.need`): a keyless account cannot trade, and connecting one is the user's to do.
  */
 const AMBER_ALLOWED = [
   "features/positions/origin.ts",
@@ -76,6 +78,7 @@ const AMBER_ALLOWED = [
   "features/strategies/alert-expiry.ts",
   "shared/credentials/KeyMark.tsx",
   "shared/layout/ModeBadge.tsx",
+  "shared/layout/Sidebar.tsx",
 ];
 
 describe("the amber decision colour", () => {
@@ -91,7 +94,8 @@ describe("the amber decision colour", () => {
 
   it("lost the decision rail and gained nothing (spec 'The Amber Allow-List Gains Nothing')", () => {
     // Exactly the files below: the rail's file is not among them. The closed trades table left the list
-    // when its dry-run tag became the origin's dot (L31). The alert's expiry joined it with MT.1 (ex12, ex13, ex19, L18).
+    // when its dry-run tag became the origin's dot (L31). The alert's expiry joined it with MT.1 (ex12, ex13, ex19, L18),
+    // and the sidebar with the keyless exchange's dot (sidebar-order S2, ex20).
     expect(AMBER_ALLOWED).toEqual([
       "features/positions/origin.ts",
       "features/settings/ExchangeKeyCard.tsx",
@@ -100,6 +104,7 @@ describe("the amber decision colour", () => {
       "features/strategies/alert-expiry.ts",
       "shared/credentials/KeyMark.tsx",
       "shared/layout/ModeBadge.tsx",
+      "shared/layout/Sidebar.tsx",
     ]);
   });
 });
