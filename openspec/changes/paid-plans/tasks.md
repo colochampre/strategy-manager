@@ -36,7 +36,7 @@ The order is a first cut; each task is planned when it starts.
   `openspec/changes/panel-redesign/visual/project/Redesign.html`. Route: inline, by the parent. Rendered with headless
   Edge before the owner saw it, and the table's fit measured at a 1500 px window: 37 px to spare with a capped long
   name, against 106 for ex16. Approved 2026-12-01 (D3).
-- [ ] PP.1 (S1) The seat margin: a worker job and the Access seat adapter. Route: inline, by the parent (one unit,
+- [x] PP.1 (S1) The seat margin: a worker job and the Access seat adapter. Route: inline, by the parent (one unit,
   no writer reason). Risk: item 2 (a new API token, and a write to Cloudflare that frees users' seats), so an
   independent verifier runs after the gate. Plan:
   - `identity/domain/access_seats.py`: which seats to free, a pure rule (D4).
@@ -48,6 +48,13 @@ The order is a first cut; each task is planned when it starts.
     margin (2) and the interval. With no token or account the job frees nothing and says so in the log.
   - The privacy policy already says Cloudflare sees each user's e-mail and when they sign in; this job stores and
     shows nothing new, so the policy and its version stay as they are.
+
+  Done: RED seen on an assertion for the rule, the handler and the adapter; the guards proven by mutation. The
+  independent verifier found no blocker. Of its two advisories, one was fixed: Cloudflare answering `success: true`
+  proves nothing by itself, so the job reads the seats again after a free and logs an error, which reaches the
+  alerts, for any it asked to free that is still held. The other stays: the token is a plain `str` setting, like
+  every other secret in `Settings`, and nothing logs the settings. Not yet live: the token and the account id are
+  set on the VPS by the owner.
 - [ ] PP.2 (S2) The seat survey on `/users`, as the approved PP.0.
 - [ ] PP.3 (S3, S4) Plans and their limits on what is active.
 - [ ] PP.4 (S4, S5, S6) A plan that lapses: the grace period, out of plan, the default choice, the notices.

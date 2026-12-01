@@ -74,7 +74,9 @@ class SeatMarginHandler:
             held, limit=self._limit, margin=self._margin, freed_last=self._freed_last
         )
         if to_free:
-            await seats.free([seat.seat_uid for seat in to_free])
+            freed = [seat.seat_uid for seat in to_free]
+            await seats.free(freed)
+            await self._confirm_freed(seats, freed)
         logger.info(
             "access seat margin: %d of %d seats held, freed %d to keep %d free",
             len(held),
@@ -82,3 +84,16 @@ class SeatMarginHandler:
             len(to_free),
             self._margin,
         )
+
+    async def _confirm_freed(self, seats: AccessSeatsPort, freed: list[str]) -> None:
+        """A free answered ``success: true`` proves nothing by itself, so the seats
+        are read again. One still held is an error, which the alert bridge
+        forwards; the chain goes on, and the next run tries again."""
+        still_held = {seat.seat_uid for seat in await seats.held_seats()} & set(freed)
+        if still_held:
+            logger.error(
+                "access seat margin: Cloudflare accepted the free, but %d of the %d seats "
+                "it was asked to free are still held",
+                len(still_held),
+                len(freed),
+            )

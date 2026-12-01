@@ -40,21 +40,27 @@ class FakeSeats:
         *,
         read_fails: Exception | None = None,
         free_fails: Exception | None = None,
+        free_is_ignored: bool = False,
     ) -> None:
         self._held = held
         self._read_fails = read_fails
         self._free_fails = free_fails
+        self._free_is_ignored = free_is_ignored
         self.freed: list[list[str]] = []
+        self.reads = 0
 
     async def held_seats(self) -> list[HeldSeat]:
+        self.reads += 1
         if self._read_fails is not None:
             raise self._read_fails
-        return self._held
+        return list(self._held)
 
     async def free(self, seat_uids: Sequence[str]) -> None:
         if self._free_fails is not None:
             raise self._free_fails
         self.freed.append(list(seat_uids))
+        if not self._free_is_ignored:
+            self._held = [seat for seat in self._held if seat.seat_uid not in seat_uids]
 
 
 def _held(count: int) -> list[HeldSeat]:
@@ -158,6 +164,44 @@ async def test_without_cloudflare_settings_nothing_is_freed_and_the_log_says_so(
     assert len(warnings) == 1
     assert "CLOUDFLARE_API_TOKEN" in warnings[0].getMessage()
     assert len(queue.enqueued) == 1
+
+
+async def test_a_free_cloudflare_accepts_but_does_not_apply_is_logged_as_an_error(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A PATCH answered ``success: true`` proves nothing by itself; the seats are read
+    again, and a seat still held is an error the alert bridge forwards."""
+    handler, queue = _build(FakeSeats(_held(50), free_is_ignored=True))
+
+    with caplog.at_level(logging.INFO):
+        await handler.handle(_job())
+
+    errors = [r for r in caplog.records if r.levelno == logging.ERROR]
+    assert len(errors) == 1
+    assert "2 of the 2" in errors[0].getMessage()
+    assert "@" not in errors[0].getMessage()
+    assert "seat-" not in errors[0].getMessage()
+    assert len(queue.enqueued) == 1
+
+
+async def test_seats_freed_for_real_log_no_error(caplog: pytest.LogCaptureFixture) -> None:
+    seats = FakeSeats(_held(50))
+    handler, _ = _build(seats)
+
+    with caplog.at_level(logging.INFO):
+        await handler.handle(_job())
+
+    assert [r for r in caplog.records if r.levelno >= logging.WARNING] == []
+    assert seats.reads == 2
+
+
+async def test_with_nothing_to_free_the_seats_are_read_once() -> None:
+    seats = FakeSeats(_held(48))
+    handler, _ = _build(seats)
+
+    await handler.handle(_job())
+
+    assert seats.reads == 1
 
 
 async def test_the_log_counts_the_seats_and_names_no_one(caplog: pytest.LogCaptureFixture) -> None:
