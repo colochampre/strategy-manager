@@ -469,6 +469,12 @@ tr:last-child td{border-bottom:0}
 .xpop .acts{display:flex;justify-content:space-between;gap:8px}
 /* ex18, the discrepancies as tables; the foot's group opens upward */
 .side-foot .sub.up{margin:4px 0 2px 21px}
+/* ex20: a dot on a sidebar entry. Notificaciones takes the bell's own tone (.t-*); Vincular exchange takes
+   --decision, the colour of "this asks something of you", while no exchange is connected. */
+.nd{margin:0 4px 0 auto;width:8px;height:8px;border-radius:50%;background:var(--edge);flex:none} /* centred on the 16 px chevron column */
+.nd.need{background:var(--decision)}
+.side.collapsed .nav a,.side.collapsed .side-foot a{position:relative}
+.side.collapsed .nd{position:absolute;top:8px;right:12px;margin:0;box-shadow:0 0 0 2px var(--panel)}
 .tbl-w tr.grp th{background:var(--panel);padding-top:12px;padding-bottom:6px;font:500 11px var(--font-mono);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3)}
 .tbl-w tbody+tbody tr.grp th{border-top:1px solid var(--rule)}
 .tbl-w .qi{width:14px;height:14px;color:var(--ink-3);cursor:help;vertical-align:-2px;margin-left:4px}
@@ -2255,6 +2261,85 @@ tr:last-child td{border-bottom:0}
         <p class="note">Días UTC · depósitos y retiros excluidos</p>
       </div>
     </div>
+  </div></main>
+</div>
+</section>
+
+<!-- ============ ex20 ============ -->
+<section class="screen" id="ex20">
+<p class="cap">ex20 — PROPUESTA (barra lateral): el orden de la navegación y dos puntos. Arriba, lo de todos los días: Panel de control, Mis operaciones, Estrategias, Notificaciones y Guía, que es de consulta. Vincular exchange baja al pie, sobre el divisor que ya separa Administración, Mi cuenta y Cerrar sesión: es configuración, no navegación diaria. Notificaciones lleva el mismo punto que la campana, en el mismo color y por la misma razón (algo llegó desde que abrió la página), y se apaga junto con ella. Los dos puntos quedan centrados en la columna de las flechas de Estrategias y Administración. Vincular exchange lleva un punto ámbar, el color de lo que pide una acción, mientras el usuario no tiene ningún exchange conectado; con uno conectado, desaparece. Dibujado con los dos puntos encendidos: arriba la barra desplegada, abajo contraída a iconos (el punto pasa a la esquina del ícono). El menú del celular (ex3) usa la misma lista y el mismo orden. El contenido de la página no cambia (ex1).</p>
+<div class="frame">
+  <aside class="side">
+    <div class="side-top">
+      <div class="brand"><span class="mark"><i class="ic i-brand"></i></span><span class="brand-name">Strategy Manager</span></div>
+      <button class="icon-btn ghost" aria-label="Contraer la barra lateral"><i class="ic i-panel"></i></button>
+    </div>
+    <nav class="nav">
+      <a class="on"><i class="ic i-dash"></i><span>Panel de control</span></a>
+      <a><i class="ic i-ops"></i><span>Mis operaciones</span></a>
+      <div>
+        <a><i class="ic i-trend"></i><span>Estrategias</span><i class="ic i-up chev"></i></a>
+        <div class="sub"><a>Mis estrategias</a><a>Mis suscripciones</a><a>Explorar</a></div>
+      </div>
+      <a class="t-sf"><i class="ic i-bell"></i><span>Notificaciones</span><i class="nd" title="Hay notificaciones nuevas"></i></a>
+      <a><i class="ic i-book"></i><span>Guía</span></a>
+    </nav>
+    <div class="side-foot">
+      <a><i class="ic i-link"></i><span>Vincular exchange</span><i class="nd need" title="Ningún exchange conectado"></i></a>
+      <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-up chev"></i></a>
+      <a><i class="ic i-user"></i><span class="two"><b>Mi cuenta</b><small>María Gómez</small></span></a>
+      <a><i class="ic i-out"></i><span>Cerrar sesión</span></a>
+      <div class="build"><span class="lbl">build </span>cf95299<span class="lbl">ef7f7</span></div>
+    </div>
+  </aside>
+  <main class="main"><div class="wrap">
+    <div class="top end">
+      <div class="tools">
+        <span class="badge-live"><i></i>En vivo</span>
+        <button class="icon-btn" aria-label="Mi cuenta"><i class="ic i-user"></i></button>
+        <button class="icon-btn dotted t-sf" aria-label="Notificaciones: hay nuevas"><i class="ic i-bell"></i></button>
+        <button class="icon-btn" aria-label="Idioma: español"><span class="flag"></span></button>
+      </div>
+    </div>
+    <div class="crumb"><i class="ic i-home"></i><i class="ic i-right"></i><b>Panel de control</b></div>
+    <h1>Panel de control</h1>
+    <p class="sub-t">Revise el saldo, el rendimiento y las posiciones abiertas del exchange seleccionado.</p>
+  </div></main>
+</div>
+<div style="height:24px"></div>
+<div class="frame">
+  <aside class="side collapsed">
+    <div class="side-top">
+      <div class="brand"><span class="mark"><i class="ic i-brand"></i></span></div>
+      <button class="icon-btn ghost" aria-label="Expandir la barra lateral"><i class="ic i-panel"></i></button>
+    </div>
+    <nav class="nav">
+      <a class="on"><i class="ic i-dash"></i><span>Panel de control</span></a>
+      <a><i class="ic i-ops"></i><span>Mis operaciones</span></a>
+      <div><a><i class="ic i-trend"></i><span>Estrategias</span><i class="ic i-down chev"></i></a></div>
+      <a class="t-sf"><i class="ic i-bell"></i><span>Notificaciones</span><i class="nd" title="Hay notificaciones nuevas"></i></a>
+      <a><i class="ic i-book"></i><span>Guía</span></a>
+    </nav>
+    <div class="side-foot">
+      <a><i class="ic i-link"></i><span>Vincular exchange</span><i class="nd need" title="Ningún exchange conectado"></i></a>
+      <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-up chev"></i></a>
+      <a><i class="ic i-user"></i><span>Mi cuenta</span></a>
+      <a><i class="ic i-out"></i><span>Cerrar sesión</span></a>
+      <div class="build"><span class="lbl">build </span>cf95299<span class="lbl">ef7f7</span></div>
+    </div>
+  </aside>
+  <main class="main"><div class="wrap">
+    <div class="top end">
+      <div class="tools">
+        <span class="badge-live"><i></i>En vivo</span>
+        <button class="icon-btn" aria-label="Mi cuenta"><i class="ic i-user"></i></button>
+        <button class="icon-btn dotted t-sf" aria-label="Notificaciones: hay nuevas"><i class="ic i-bell"></i></button>
+        <button class="icon-btn" aria-label="Idioma: español"><span class="flag"></span></button>
+      </div>
+    </div>
+    <div class="crumb"><i class="ic i-home"></i><i class="ic i-right"></i><b>Panel de control</b></div>
+    <h1>Panel de control</h1>
+    <p class="sub-t">Revise el saldo, el rendimiento y las posiciones abiertas del exchange seleccionado.</p>
   </div></main>
 </div>
 </section>
