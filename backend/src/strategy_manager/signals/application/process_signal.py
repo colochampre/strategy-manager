@@ -72,6 +72,8 @@ from uuid import UUID
 from strategy_manager.allocation.application.allocate_capital import (
     ACCOUNT_SUSPENDED_SKIP_REASON,
     AUTHOR_SUSPENDED_SKIP_REASON,
+    STRATEGY_OUT_OF_PLAN_SKIP_REASON,
+    SUBSCRIPTION_OUT_OF_PLAN_SKIP_REASON,
     AllocateCapital,
     AllocateCommand,
 )
@@ -112,6 +114,7 @@ from strategy_manager.signals.application.ports import (
     DeliveryOutcomePort,
     PoolKey,
     RefreshStatus,
+    SubscriptionPlanPort,
     TradeCapabilityPort,
 )
 from strategy_manager.signals.domain.holding import HeldAllocation
@@ -151,6 +154,10 @@ def _releasing_side(prior_position_size: Decimal) -> OrderSide:
 _SUSPENSION_EVENT_KINDS = {
     ACCOUNT_SUSPENDED_SKIP_REASON: SafetyEventKind.OPENING_REFUSED_ACCOUNT_SUSPENDED,
     AUTHOR_SUSPENDED_SKIP_REASON: SafetyEventKind.OPENING_REFUSED_AUTHOR_SUSPENDED,
+    # Paid plans (PP.3b, S4): an opening past a plan is refused like a suspended one, and
+    # the subscriber reads it as a refusal in the panel.
+    STRATEGY_OUT_OF_PLAN_SKIP_REASON: SafetyEventKind.OPENING_REFUSED_STRATEGY_OUT_OF_PLAN,
+    SUBSCRIPTION_OUT_OF_PLAN_SKIP_REASON: SafetyEventKind.OPENING_REFUSED_SUBSCRIPTION_OUT_OF_PLAN,
 }
 
 
@@ -449,7 +456,9 @@ class ProcessDelivery:
         allocation_modes: AllocationModePort,
         close_after_open: CloseAfterOpenPort,
         safety_events: SafetyEventWriterPort,
+        plan_standing: SubscriptionPlanPort,
     ) -> None:
+        self._plan_standing = plan_standing
         self._safety_events = safety_events
         self._close_after_open = close_after_open
         self._deliveries = deliveries
@@ -686,6 +695,33 @@ class ProcessDelivery:
                 kind=SafetyEventKind.OPENING_REFUSED_AUTHOR_SUSPENDED,
                 reason=AUTHOR_SUSPENDED_SKIP_REASON,
                 why="the strategy's author is suspended",
+                close_executed=close_executed,
+            )
+        # Paid plans (PP.3b, S4): the same gate, on the opening effect only, for a strategy
+        # past its author's plan and for a subscription past its subscriber's. Asked after
+        # the suspensions so the reason a user reads is the suspension, and both again in
+        # the pool lock by ``AllocateCapital``. A close, and the close half of a REVERSE,
+        # never reach this method.
+        if policy.strategy_out_of_plan:
+            return await self._refuse_suspension(
+                delivery,
+                context,
+                transition,
+                policy,
+                kind=SafetyEventKind.OPENING_REFUSED_STRATEGY_OUT_OF_PLAN,
+                reason=STRATEGY_OUT_OF_PLAN_SKIP_REASON,
+                why="the strategy ranks past its author's plan",
+                close_executed=close_executed,
+            )
+        if await self._plan_standing.subscription_out_of_plan(delivery.subscription_id):
+            return await self._refuse_suspension(
+                delivery,
+                context,
+                transition,
+                policy,
+                kind=SafetyEventKind.OPENING_REFUSED_SUBSCRIPTION_OUT_OF_PLAN,
+                reason=SUBSCRIPTION_OUT_OF_PLAN_SKIP_REASON,
+                why="the subscription ranks past its subscriber's plan",
                 close_executed=close_executed,
             )
 

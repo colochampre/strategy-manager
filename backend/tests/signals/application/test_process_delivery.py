@@ -61,7 +61,12 @@ from tests.signals.application.test_process_signal import (
     _open_long_context,
     _snapshot,
 )
-from tests.signals.fakes import FakeTradeCapability, RecordingSignalOutcomes, in_both_modes
+from tests.signals.fakes import (
+    FakeTradeCapability,
+    RecordingSignalOutcomes,
+    ScriptedSubscriptionPlan,
+    in_both_modes,
+)
 
 AUTHOR = OWNER_ID
 SUBSCRIBER = UUID("5b5b5b5b-0000-4000-8000-0000000000c1")
@@ -127,6 +132,7 @@ def _rig(
     leverage: Leverage = SUBSCRIPTION_LEVERAGE,
     mode: Mode = Mode.LIVE,
     account_suspended: bool = False,
+    subscription_out_of_plan: bool = False,
 ) -> Rig:
     from strategy_manager.signals.application.holding_guard import HoldingGuard
 
@@ -184,6 +190,7 @@ def _rig(
         allocation_modes=RecordedModes(),
         close_after_open=OpeningsSettled(),
         safety_events=safety_events,
+        plan_standing=ScriptedSubscriptionPlan(out_of_plan=subscription_out_of_plan),
     )
     return Rig(
         handler,

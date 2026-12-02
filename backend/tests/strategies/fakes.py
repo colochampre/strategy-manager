@@ -54,12 +54,26 @@ class FixedExposure:
         return self.answer
 
 
+class NoPlanLimit:
+    """``PlanDoorPort`` of a user whose plan has room for everything, for the unit tests
+    that are about something other than the limit. The limit itself is proven on real
+    PostgreSQL (``test_plan_limit_enable.py``)."""
+
+    async def lock_user(self, user_id: UUID) -> None:
+        return None
+
+    async def strategies_at_limit(self, user_id: UUID) -> int | None:
+        return None
+
+
 class DisableGuard(TypedDict):
-    """The three keyword arguments ``UpdateStrategy`` takes for the disable guard."""
+    """The four keyword arguments ``UpdateStrategy`` takes besides its own stores: the
+    disable guard and the plan door."""
 
     pool_lock: RecordingPoolLock
     subscribers: "FakeSubscribers"
     exposure: FixedExposure
+    plan_door: NoPlanLimit
 
 
 def disable_guard(strategy: Strategy, answer: StrategyExposure | None = None) -> DisableGuard:
@@ -68,6 +82,7 @@ def disable_guard(strategy: Strategy, answer: StrategyExposure | None = None) ->
         "pool_lock": RecordingPoolLock(),
         "subscribers": FakeSubscribers.sole_author(strategy),
         "exposure": FixedExposure(answer),
+        "plan_door": NoPlanLimit(),
     }
 
 

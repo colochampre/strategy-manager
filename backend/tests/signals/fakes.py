@@ -15,6 +15,19 @@ def in_both_modes[T](value: T) -> dict[Mode, T]:
 
 
 @dataclass
+class ScriptedSubscriptionPlan:
+    """``SubscriptionPlanPort``: every subscription is within its subscriber's plan unless
+    ``out_of_plan`` says otherwise. ``asked`` records the subscription of each call."""
+
+    out_of_plan: bool = False
+    asked: list[UUID] = field(default_factory=list)
+
+    async def subscription_out_of_plan(self, subscription_id: UUID) -> bool:
+        self.asked.append(subscription_id)
+        return self.out_of_plan
+
+
+@dataclass
 class FakeTradeCapability:
     """Answers ``answer`` for every exchange and records which exchanges it
     was asked about, so a test can prove the handler consulted it (or, for a

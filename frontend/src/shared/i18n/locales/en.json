@@ -108,6 +108,8 @@
       "OPENING_REFUSED_LEVERAGE_CAP": "The leverage you chose (<num>{{requested}}x</num>) is above the <num>{{max}}x</num> that the strategy's stop allows. No capital was reserved. Lower the leverage in My subscriptions.",
       "OPENING_REFUSED_ACCOUNT_SUSPENDED": "Your account is suspended. No capital was reserved.",
       "OPENING_REFUSED_AUTHOR_SUSPENDED": "The strategy's author is suspended. No capital was reserved.",
+      "OPENING_REFUSED_STRATEGY_OUT_OF_PLAN": "The strategy is beyond its author's plan. No capital was reserved.",
+      "OPENING_REFUSED_SUBSCRIPTION_OUT_OF_PLAN": "This subscription is beyond your plan. No capital was reserved. Leave another subscription to keep this one.",
       "EXCHANGE_KEY_READ_ONLY": "Your {{exchange}} key is read-only, so it cannot trade live. No capital was reserved. Save a key that can trade.",
       "EXCHANGE_HAS_NO_KEY": "You have no key for {{exchange}}. No capital was reserved. Link a key that can trade.",
       "MARGIN_NOT_ISOLATED": "Your {{exchange}} account is not on isolated margin. No capital was reserved.",
@@ -558,7 +560,8 @@
       "enable": "Enable",
       "disable": "Disable",
       "pending": "Saving…",
-      "openPosition": "This strategy still has an open position or live capital, so it cannot be disabled yet. Close it first."
+      "openPosition": "This strategy still has an open position or live capital, so it cannot be disabled yet. Close it first.",
+      "planLimit": "Your plan already has as many active strategies as it allows. Disable another one first."
     },
     "leave": {
       "confirmTitle": "Leave {{name}}?",
@@ -664,6 +667,7 @@
         "already": "You are already subscribed to this strategy.",
         "archived": "This strategy is archived and takes no subscribers.",
         "paused": "This strategy is paused and takes no subscribers.",
+        "planLimit": "Your plan already has as many subscriptions as it allows. Leave another one first.",
         "gone": "This strategy no longer takes subscribers.",
         "failed": "The subscription was not saved. Try again."
       }

@@ -117,6 +117,24 @@ describe("EnableDialog, a disable refused for exposure", () => {
     expect(within(alert).queryAllByRole("listitem")).toHaveLength(0);
   });
 
+  it("says the plan allows no more active strategies when an enable is refused for it, in both locales (PP.3b)", async () => {
+    stubFetch(jsonResponse({ detail: { error: "PLAN_LIMIT_REACHED", message: "m" } }, 409));
+    renderToggle(strategy({ enabled: false }));
+
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("strategies.detail.enable") }));
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("strategies.enableDialog.enable") }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(
+      "Your plan already has as many active strategies as it allows. Disable another one first.",
+    );
+    expect(alert).not.toHaveTextContent(i18n.t("strategies.row.toggleError"));
+    await i18n.changeLanguage("es");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Su plan ya tiene activas todas las estrategias que permite. Desactive otra primero.",
+    );
+  });
+
   it("keeps the generic message for any other failure", async () => {
     stubFetch(jsonResponse({ detail: { error: "SUBSCRIBERS_CHANGED", message: "m" } }, 409));
     renderToggle(strategy());

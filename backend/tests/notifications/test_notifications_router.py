@@ -460,6 +460,8 @@ async def test_a_close_is_an_operation_or_a_safety_item_by_its_cause(
         "OPENING_REFUSED_LEVERAGE_CAP",
         "OPENING_REFUSED_ACCOUNT_SUSPENDED",
         "OPENING_REFUSED_AUTHOR_SUSPENDED",
+        "OPENING_REFUSED_STRATEGY_OUT_OF_PLAN",
+        "OPENING_REFUSED_SUBSCRIPTION_OUT_OF_PLAN",
     ],
 )
 async def test_a_refused_opening_event_is_a_safety_item(

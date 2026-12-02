@@ -39,7 +39,7 @@ from strategy_manager.signals.domain.position_transition import (
 )
 from tests.allocation.fakes import FixedUserMode, OpeningsSettled, RecordedModes
 from tests.execution.fakes import RecordingSafetyEvents
-from tests.signals.fakes import in_both_modes
+from tests.signals.fakes import ScriptedSubscriptionPlan, in_both_modes
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,5 +115,6 @@ def sole_subscriber_handler(**kwargs: Any) -> SoleSubscriberHandler:
     kwargs.setdefault("allocation_modes", RecordedModes())
     kwargs.setdefault("close_after_open", OpeningsSettled())
     kwargs.setdefault("safety_events", RecordingSafetyEvents())
+    kwargs.setdefault("plan_standing", ScriptedSubscriptionPlan())
     inner = ProcessDelivery(deliveries=deliveries, **kwargs)
     return SoleSubscriberHandler(inner, kwargs["signal_context"], deliveries)

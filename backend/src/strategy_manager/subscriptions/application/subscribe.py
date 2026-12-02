@@ -32,6 +32,7 @@ from strategy_manager.subscriptions.application.errors import (
     AlreadySubscribed,
     AuthorSuspended,
     NoPoolForMarket,
+    PlanLimitReached,
     StrategyArchived,
     StrategyNotFound,
 )
@@ -39,6 +40,7 @@ from strategy_manager.subscriptions.application.ports import (
     CommitPort,
     InviteCodeCheckPort,
     InviteCodeSpendPort,
+    PlanDoorPort,
     StrategyLookupPort,
     StrategyMarket,
     SubscriptionRepositoryPort,
@@ -59,7 +61,9 @@ class Subscribe:
         clock: ClockPort,
         codes: InviteCodeCheckPort,
         spend: InviteCodeSpendPort,
+        plan_door: PlanDoorPort,
     ) -> None:
+        self._plan_door = plan_door
         self._subscriptions = subscriptions
         self._strategies = strategies
         self._pools = pools
@@ -79,7 +83,8 @@ class Subscribe:
         code: str | None = None,
     ) -> Subscription:
         """Raises ``StrategyNotFound``, ``StrategyArchived``, ``AuthorSuspended``,
-        ``NoPoolForMarket`` or ``AlreadySubscribed``, each before anything is written.
+        ``PlanLimitReached`` (another author's strategy only), ``NoPoolForMarket`` or
+        ``AlreadySubscribed``, each before anything is written.
         A leverage above the cap of the strategy's stop level raises ``LeverageAboveStopCap``, also
         before anything is written. The last one is
         also what the repository raises when a concurrent request wins the race
@@ -101,6 +106,8 @@ class Subscribe:
             raise AuthorSuspended(
                 f"strategy {strategy_id} takes no new subscriber while its author is suspended"
             )
+        if strategy.author_id != user_id:
+            await self._refuse_past_the_plan(user_id, strategy_id)
         self._refuse_above_stop_cap(user_id, strategy, leverage)
 
         pool_id = await self._pools.pool_id(user_id, strategy.market)
@@ -143,6 +150,26 @@ class Subscribe:
                 subscription.id,
             )
         return subscription
+
+    async def _refuse_past_the_plan(self, user_id: UUID, strategy_id: UUID) -> None:
+        """The user's row ``FOR UPDATE`` first, then the count, in the seat's own
+        transaction: a second request of the same user waits here for the first to
+        commit and counts its seat, so two at the limit cannot both pass. The user row
+        comes before the seat's rows, as ``SuspendAccount`` orders them, and no pool
+        lock is taken here, so it never waits on one."""
+        await self._plan_door.lock_user(user_id)
+        limit = await self._plan_door.subscriptions_at_limit(user_id)
+        if limit is not None:
+            logger.warning(
+                "subscription refused, plan limit reached: user=%s strategy=%s limit=%d",
+                user_id,
+                strategy_id,
+                limit,
+            )
+            raise PlanLimitReached(
+                f"your plan allows {limit} subscriptions to other authors' strategies and you "
+                "have that many; leave one, or move to a plan with room, to take this one"
+            )
 
     @staticmethod
     def _refuse_above_stop_cap(user_id: UUID, strategy: StrategyMarket, leverage: Leverage) -> None:

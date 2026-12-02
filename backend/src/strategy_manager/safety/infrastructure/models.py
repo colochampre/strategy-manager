@@ -26,7 +26,9 @@ class SafetyEventRow(Base):
         CheckConstraint(
             "kind IN ('STOP_FIRED', 'STOP_FAILED_CLOSED', 'STRATEGY_STOPPED_CLOSED', "
             "'MANUAL_CLOSE', 'OPENING_REFUSED_LEVERAGE_CAP', "
-            "'OPENING_REFUSED_ACCOUNT_SUSPENDED', 'OPENING_REFUSED_AUTHOR_SUSPENDED')",
+            "'OPENING_REFUSED_ACCOUNT_SUSPENDED', 'OPENING_REFUSED_AUTHOR_SUSPENDED', "
+            "'OPENING_REFUSED_STRATEGY_OUT_OF_PLAN', "
+            "'OPENING_REFUSED_SUBSCRIPTION_OUT_OF_PLAN')",
             name="ck_safety_events_kind",
         ),
         CheckConstraint(

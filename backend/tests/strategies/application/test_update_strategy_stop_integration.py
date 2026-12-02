@@ -45,7 +45,7 @@ from strategy_manager.subscriptions.infrastructure.models import (
 )
 from tests.owner import ensure_author_subscription
 from tests.strategies.author_names import FixedAuthorNames
-from tests.strategies.wiring import real_subscribers
+from tests.strategies.wiring import real_plan_door, real_subscribers
 from tests.subscriptions.infrastructure import seeds
 
 pytestmark = pytest.mark.integration
@@ -84,6 +84,7 @@ def _update(session: AsyncSession, *, commit: object | None = None) -> UpdateStr
             reservations=SqlAlchemyReservationRepository(session),
             attempts=SqlAlchemyExecutionAttemptRepository(session),
         ),
+        plan_door=real_plan_door(session),
     )
 
 

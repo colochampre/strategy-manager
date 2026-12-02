@@ -46,6 +46,7 @@ function refusalText(error: unknown): string {
     if (error.code === "STRATEGY_ARCHIVED") return "strategies.subscribe.refused.archived";
     if (error.code === "AUTHOR_SUSPENDED") return "strategies.subscribe.refused.paused";
     if (error.code === "LEVERAGE_ABOVE_STOP_CAP") return "strategies.leverage.aboveCapRefused";
+    if (error.code === "PLAN_LIMIT_REACHED") return "strategies.subscribe.refused.planLimit";
   }
   return "strategies.subscribe.refused.failed";
 }

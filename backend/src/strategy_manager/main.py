@@ -72,6 +72,7 @@ from strategy_manager.allocation.infrastructure.advisory_lock import PgAdvisoryL
 from strategy_manager.allocation.infrastructure.allocation_mode import (
     SqlAlchemyAllocationMode,
 )
+from strategy_manager.allocation.infrastructure.delivery_plan import SqlAlchemyDeliveryPlan
 from strategy_manager.allocation.infrastructure.delivery_subscription import (
     SqlAlchemyDeliverySubscription,
 )
@@ -147,6 +148,8 @@ from strategy_manager.identity.infrastructure.identity_invariant import (
     assert_identity_configured,
 )
 from strategy_manager.identity.infrastructure.me_router import router as me_router
+from strategy_manager.identity.infrastructure.plan_limits import plan_limits
+from strategy_manager.identity.infrastructure.plan_standing import SqlAlchemyPlanStanding
 from strategy_manager.ledger.application.read_held_base import ReadHeldBase
 from strategy_manager.ledger.application.read_recorded_fill_ids import ReadRecordedFillIds
 from strategy_manager.ledger.application.read_symbol_holdings import ReadSymbolHoldings
@@ -365,6 +368,7 @@ from strategy_manager.signals.infrastructure.webhook_secret_invariant import (
     assert_webhook_secret_configured,
 )
 from strategy_manager.strategies.application.author_standing_policy import AuthorStandingPolicy
+from strategy_manager.strategies.application.plan_standing_policy import PlanStandingPolicy
 from strategy_manager.strategies.application.policy_adapter import StrategyPolicyAdapter
 from strategy_manager.strategies.infrastructure.author_standing import SqlAlchemyAuthorStanding
 from strategy_manager.strategies.infrastructure.invite_lookup_router import (
@@ -560,8 +564,20 @@ def _build_process_delivery(
         subscription_reservations=SqlAlchemySubscriptionReservations(session),
     )
 
-    strategy_policy = AuthorStandingPolicy(
-        StrategyPolicyAdapter(strategy_repository), SqlAlchemyAuthorStanding(session)
+    # Paid plans (PP.3b, S4): what a plan keeps active, from plain reads on this run's
+    # session. One instance serves the policy, the in-lock subscription check and the
+    # pre-lock one, so a strategy and a subscription are ranked the same way everywhere.
+    plan_standing = SqlAlchemyPlanStanding(
+        session, plan_limits(settings), settings.admin_email, SystemClock()
+    )
+    # Both wrappers fill a field that defaults to False, so a root that forgets one fails
+    # silently: ``test_out_of_plan_integration`` and ``test_suspension_integration`` go
+    # through this function for that reason.
+    strategy_policy = PlanStandingPolicy(
+        AuthorStandingPolicy(
+            StrategyPolicyAdapter(strategy_repository), SqlAlchemyAuthorStanding(session)
+        ),
+        plan_standing,
     )
     pool_balance = PoolBalanceAdapter(
         pools_by_key,
@@ -636,6 +652,7 @@ def _build_process_delivery(
         trade_capability=trade_capability,
         subscription_state=SqlAlchemyDeliverySubscription(session),
         market_holdings=SqlAlchemyMarketHoldings(session),
+        delivery_plan=SqlAlchemyDeliveryPlan(session, plan_standing),
     )
 
     place_order = PlaceOrder(
@@ -741,6 +758,7 @@ def _build_process_delivery(
         allocation_modes=allocation_modes,
         # SS.10: a refused opening writes its event on the refusal's own commit.
         safety_events=SqlAlchemySafetyEventWriter(session, SystemClock()),
+        plan_standing=plan_standing,
     )
     return handler, open_after_close
 
