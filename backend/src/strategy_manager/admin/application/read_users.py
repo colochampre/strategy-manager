@@ -6,6 +6,7 @@ from datetime import datetime
 from uuid import UUID
 
 from strategy_manager.admin.application.ports import UserExchange, UsersSourcePort
+from strategy_manager.identity.domain.plan import Plan
 from strategy_manager.identity.domain.profile import Profile
 from strategy_manager.shared.domain.mode import Mode
 
@@ -25,6 +26,10 @@ class UserState:
     identity: Profile | None
     #: When the admin suspended the account (public-site LS9), or ``None``.
     suspended_at: datetime | None
+    #: The plan as stored (paid-plans PP.3a), and the date a plan other than Free
+    #: runs until, ``None`` on Free. A date that has passed means it counts as Free.
+    plan: Plan
+    plan_until: datetime | None
 
 
 def _by_user(pairs: frozenset[UserExchange]) -> dict[UUID, list[str]]:
@@ -59,6 +64,8 @@ class ReadUsers:
                 last_seen_at=user.last_seen_at,
                 identity=user.profile,
                 suspended_at=user.suspended_at,
+                plan=user.plan,
+                plan_until=user.plan_until,
             )
             for user in users
         )

@@ -1572,6 +1572,7 @@
         "signals": "Cada señal que reciben sus suscripciones y qué resultó de ella: la posición que abrió o cerró, o por qué no se hizo. El Panel de control cuenta las aperturas que no se hicieron; solo usted lo ve.",
         "acceptances": "Cada aceptación de los términos y de esta política: qué versión aceptó y cuándo.",
         "suspension": "Si el administrador suspende su cuenta, la fecha de la suspensión.",
+        "plan": "Su plan y la fecha hasta la que rige, y cada plan que el administrador le asigne: cuál, hasta cuándo y cuándo se asignó.",
         "logs": "Un registro técnico de los pedidos que responde el servidor: cuándo ocurrió cada uno, qué se pidió y el resultado.",
         "messages": "Lo que nos escriba, y la dirección desde la que escribe.",
         "never": "La app nunca guarda contraseñas, imágenes de documentos de identidad ni datos de pago, y no usa herramientas de analítica, publicidad ni seguimiento."
@@ -1588,7 +1589,7 @@
         "body": "Su nombre público, junto a las estrategias que haga públicas. De cada estrategia pública: su nombre, su descripción, su historial calculado con sus operaciones reales (rendimiento, caída máxima, porcentaje de aciertos, operaciones cerradas), su cantidad de suscriptores y el capital con el que se opera, como una sola suma del autor y los suscriptores.",
         "subscribers": "Como suscriptor, su capital cuenta en esa suma, pero su nombre, su e-mail y sus cifras propias nunca se muestran al autor ni a nadie más.",
         "private": "Una estrategia privada solo la ven su autor y sus suscriptores; una compartida por link, también quien tenga el link.",
-        "admin": "El administrador del servicio ve la lista de usuarios: e-mail, nombre y apellido, CUIT, país, nombre público, modo, qué exchanges tienen key, cuántas suscripciones y posiciones abiertas, y el último inicio de sesión. Sin montos."
+        "admin": "El administrador del servicio ve la lista de usuarios: e-mail, nombre y apellido, CUIT, país, nombre público, modo, qué exchanges tienen key, cuántas suscripciones y posiciones abiertas, el último inicio de sesión, y el plan con su fecha. Sin montos."
       },
       "others": {
         "title": "Quién más interviene",

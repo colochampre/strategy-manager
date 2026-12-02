@@ -13,7 +13,8 @@ priority over free ones).
 ## Decided (2026-12-01)
 
 - A margin of two free seats, and a count of the seats taken, free and paid, on `/users`.
-- Three plans. Free: 1 own strategy and 1 subscription to someone else's. Pro: up to 10 and 10. Premium: 25 and 25.
+- Three plans. Free: 2 own strategies and 2 subscriptions to someone else's (changed from 1 and 1 on 2026-12-02,
+  tasks.md D5). Pro: up to 10 and 10. Premium: 25 and 25.
 - A plan that lapses must not leave its strategies running for good: one payment would otherwise buy a strategy that
   runs for years. A grace period, then only as many active as the plan allows.
 - Payment in USDT by on-chain transfer, on TRON and BNB Chain, verified by the system, never approved by hand.
@@ -28,7 +29,7 @@ priority over free ones).
    stays a user; they take a seat again on their next sign-in.
 2. **The seat survey on `/users`.** Above the table, the seats taken out of 50 and the margin, with one pill per plan;
    on each row, the user's plan and whether they hold a seat. Prototyped first.
-3. **Plans.** Free 1 + 1, Pro 10 + 10, Premium 25 + 25: own strategies, and subscriptions to strategies other users
+3. **Plans.** Free 2 + 2, Pro 10 + 10, Premium 25 + 25, each limit a setting: own strategies, and subscriptions to strategies other users
    author (a strategy's author trades it through their own subscription, which does not count). The limit is on what
    is ACTIVE, that is, what opens positions on a signal; an archived strategy counts for nothing. The admin has no
    limit. Prices: open.
@@ -61,7 +62,8 @@ priority over free ones).
 
 ## Open
 
-- The prices of Pro and Premium.
+- The prices of Pro and Premium, and whether each is also sold by the year at less than twelve months. A yearly
+  payment fits "a plan until a date" as it is: it extends the plan by twelve months instead of one.
 - Whether a deposit whose tag a fee broke may be credited by a written rule (for example, the only open charge in its
   time window), or waits for the admin.
 - For the lawyer: a balance that does not refund, against the consumer's right to withdraw from a contract made at a

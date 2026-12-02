@@ -10,15 +10,16 @@ One branch per PR, cut from an up-to-date `main`. Runners: backend `uv run pytes
   paying ones', the oldest sign-in first.
 - **S2 The seat survey.** `/users` shows the seats taken out of 50, the margin, how many are held by each plan, and on
   each row the user's plan and whether they hold a seat.
-- **S3 The plans.** Free: 1 own strategy and 1 subscription to another author's. Pro: 10 and 10. Premium: 25 and 25.
-  A strategy's author trades it through their own subscription, which does not count. The admin has no limit.
+- **S3 The plans.** Free: 2 own strategies and 2 subscriptions to other authors' (D5). Pro: 10 and 10. Premium: 25
+  and 25. A strategy's author trades it through their own subscription, which does not count. The admin has no
+  limit. Each plan's two limits are settings, so they change without a release (D5).
 - **S4 The limit is on what is active.** A strategy or subscription beyond the plan is out of plan: it opens nothing
   new, its closes keep running (as public-site LS9), and it cannot be made active again while the plan does not allow
   it. Freezing what a lapsed plan had was rejected: one payment would buy a strategy that runs for years.
 - **S5 The grace period.** A plan runs until a date; a payment extends it from that date, so paying late gains
   nothing. After the date, 7 days of grace, with a notice when it starts and a day before it ends.
 - **S6 What stays active by default.** If the user chose nothing when the grace ends, the oldest stay active,
-  strategies and subscriptions alike, up to the plan's limit (on Free, the oldest one).
+  strategies and subscriptions alike, up to the plan's limit (on Free, the two oldest of each).
 - **S7 Payment in USDT, verified on-chain.** On TRON (TRC20) and BNB Chain (BEP20), both offered, since which is
   cheaper changes over time. The system verifies a payment; the admin never approves one by hand. A tagged amount per
   charge, not a hash the user types, ties a transfer to its user.
@@ -61,7 +62,27 @@ The order is a first cut; each task is planned when it starts.
   IPv6. A read-only check from the VPS showed the listing answered 200 over IPv4 and 401 over IPv6; adding the VPS's
   IPv6 /64 to the filter fixed it with no restart. First run after that: 4 of 50 seats held, none freed.
 - [ ] PP.2 (S2) The seat survey on `/users`, as the approved PP.0.
-- [ ] PP.3 (S3, S4) Plans and their limits on what is active.
+- [ ] PP.3 (S3, S4) Plans and their limits on what is active. Route: inline, by the parent. Two PRs, in order:
+  - [ ] PP.3a The plan of a user. `users.plan` (`FREE` by default) and `users.plan_until`; a plan whose date has
+    passed counts as Free (PP.4 adds the grace). The admin assigns a plan with an end date
+    (`PUT /admin/users/{id}/plan`), recorded in `plan_assignments`, and `/admin/users` reads the plan. The six limits
+    are settings. The privacy policy names the plan and the record, and its version is bumped. Risk: item 1 (a
+    migration on `users`), rehearsed on a restored backup before production migrates.
+
+    Built: RED seen on an assertion for the migration, the plan rule, the endpoint, the limits and the policy; the
+    deleted-user filter proven by mutation. Backend and frontend gates green. The independent verifier found no
+    blocker. Its advisories: a deleted account keeps its plan and its records, which PP.3b and PP.4 must skip; the
+    record also keeps which admin assigned a plan, which says nothing about the user; a successful assignment logs
+    nothing, the record being its trace.
+  - [ ] PP.3b The limits. Enabling an own strategy, or subscribing to another author's, beyond the plan is refused at
+    the door. "Out of plan" is computed, never stored: an author's active strategies and a user's active subscriptions
+    to others are ranked by creation, and the ones past the limit open nothing on a signal while their closes keep
+    running, checked where the author suspension is (LS9) and again inside the pool lock, with a safety event the
+    subscriber is notified by. A user picks what stays in plan by disabling a strategy or leaving a subscription. The
+    admin has no limit. Risk: item 4 (a check inside the pool lock). The admin's screen to assign a plan goes with
+    PP.2, after its prototype.
+  A survey of production on 2026-12-02 found no user other than the admin with an active strategy or subscription,
+  so deploying the limits stops nothing that runs today.
 - [ ] PP.4 (S4, S5, S6) A plan that lapses: the grace period, out of plan, the default choice, the notices.
 - [ ] PP.5 (S7, S8) Charges, the network adapters, the balance.
 - [ ] PP.6 (S8, S9) The guide, the terms and the privacy policy, with its version bumped.
@@ -82,3 +103,12 @@ The order is a first cut; each task is planned when it starts.
   seat never signed into counting as the oldest. The admin's seat is freed last, since the admin has no limit (S3).
   Until plans exist (PP.3) every other user is free, so PP.1 orders by sign-in alone; PP.3 puts paying users between
   free users and the admin. A margin not below the limit is refused: it would free every seat.
+- D5 (2026-12-02) Free allows 2 own strategies and 2 subscriptions, not 1 and 1: one of each leaves a new user
+  unable to compare two strategies or try two authors before choosing, and the step to Pro's 10 and 10 still gives a
+  reason to pay. Every plan's limits are settings, so a limit that proves too tight or too loose changes on the server
+  without a release.
+- D6 (2026-12-02) Until payment exists (PP.5) the admin can assign a plan by hand, always with an end date, and every
+  assignment is recorded (who, when, which plan, until when). It is the same "plan until a date" a payment buys, so
+  PP.4's grace and PP.5's extension apply to it unchanged; a plan with no end date was rejected, since it would need a
+  state of its own that every later rule must skip. The code shows the admin can assign plans and under which rules;
+  the record keeps each assignment traceable.

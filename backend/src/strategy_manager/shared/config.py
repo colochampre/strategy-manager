@@ -180,6 +180,16 @@ class Settings(BaseSettings):
     cloudflare_timeout_seconds: float = Field(default=15.0, gt=0)
     access_seat_limit: int = Field(default=50, ge=1)
     access_seat_margin: int = Field(default=2, ge=0)
+    # Each plan's limits (paid-plans S3, D5): how many own strategies, and how many
+    # subscriptions to other authors' strategies, a user keeps active at once. The
+    # admin has no limit. Settings, so a limit that proves too tight or too loose
+    # changes on the server without a release.
+    plan_free_strategies: int = Field(default=2, ge=0)
+    plan_free_subscriptions: int = Field(default=2, ge=0)
+    plan_pro_strategies: int = Field(default=10, ge=0)
+    plan_pro_subscriptions: int = Field(default=10, ge=0)
+    plan_premium_strategies: int = Field(default=25, ge=0)
+    plan_premium_subscriptions: int = Field(default=25, ge=0)
     # Ten minutes: each sign-in takes a seat, so a margin of two lasts two
     # sign-ins, and one read a run is nothing against Cloudflare's rate limit.
     access_seat_margin_interval_seconds: float = Field(default=600.0, gt=0)

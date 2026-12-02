@@ -16,6 +16,10 @@ country, as the privacy policy says the admin sees them (public-site LS3). It is
 ``null`` until the user signs up. Neither the declarations nor the acceptance
 record are part of it.
 
+**The plan** is the one stored and the date it runs until (paid-plans PP.3a); a
+date that has passed means the user counts as Free. ``PUT /admin/users/{id}/plan``
+assigns one, always recorded (D6).
+
 **A deleted account is not listed** (account-deletion S6): its row names nobody.
 ``GET /admin/users/deleted-count`` says how many there are, a route of its own so
 the list's body stays the list it was.
@@ -29,22 +33,28 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, StrictBool
+from pydantic import AwareDatetime, BaseModel, ConfigDict, StrictBool
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from strategy_manager.admin.application.read_users import ReadUsers, UserState
 from strategy_manager.admin.infrastructure.users_source import SqlAlchemyUsersSource
+from strategy_manager.identity.application.assign_plan import (
+    AssignPlan,
+    PlanAssignmentRefusedError,
+)
 from strategy_manager.identity.application.suspend_account import (
     SuspendAccount,
     SuspensionRefusal,
     SuspensionRefusedError,
 )
+from strategy_manager.identity.domain.plan import InvalidPlanAssignmentError, Plan
 from strategy_manager.identity.domain.profile import Profile
 from strategy_manager.identity.domain.user import User
 from strategy_manager.identity.infrastructure.account_deletion import (
     SqlAlchemyAuthoredStrategies,
 )
 from strategy_manager.identity.infrastructure.dependencies import current_user, require_admin
+from strategy_manager.identity.infrastructure.plan_assignments import SqlAlchemyPlanAssignments
 from strategy_manager.identity.infrastructure.user_repository import SqlAlchemyUserRepository
 from strategy_manager.performance.infrastructure.open_positions_router import (
     SnapshotSessionDep,
@@ -79,6 +89,8 @@ class AdminUserBody(BaseModel):
     last_seen_at: Instant
     identity: AdminIdentityBody | None
     suspended_at: Instant | None
+    plan: str
+    plan_until: Instant | None
 
 
 def _identity(profile: Profile | None) -> AdminIdentityBody | None:
@@ -105,6 +117,8 @@ def _body(state: UserState) -> AdminUserBody:
         last_seen_at=state.last_seen_at,
         identity=_identity(state.identity),
         suspended_at=state.suspended_at,
+        plan=state.plan.value,
+        plan_until=state.plan_until,
     )
 
 
@@ -157,3 +171,40 @@ async def set_suspension(
         await session.rollback()
         status = 404 if refused.refusal is SuspensionRefusal.USER_NOT_FOUND else 409
         raise HTTPException(status_code=status, detail={"error": refused.refusal.value}) from None
+
+
+class PlanRequest(BaseModel):
+    """``{"plan": "PRO", "until": "<an instant with its zone>"}``, or ``{"plan":
+    "FREE", "until": null}``. Both keys are required and nothing else is taken: no
+    reason is stored, so one sent along is refused rather than dropped."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    plan: Plan
+    until: AwareDatetime | None
+
+
+@router.put("/{user_id}/plan", status_code=204)
+async def set_plan(
+    user_id: UUID,
+    body: PlanRequest,
+    admin: Annotated[User, Depends(current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> None:
+    """Assigns a plan until a date, or moves the user back to Free, and records it
+    (paid-plans PP.3a, D6)."""
+    use_case = AssignPlan(SqlAlchemyPlanAssignments(session), session)
+    try:
+        await use_case.execute(
+            admin_id=admin.id,
+            user_id=user_id,
+            plan=body.plan,
+            until=body.until,
+            now=datetime.now(UTC),
+        )
+    except InvalidPlanAssignmentError as invalid:
+        await session.rollback()
+        raise HTTPException(status_code=422, detail={"error": invalid.reason}) from None
+    except PlanAssignmentRefusedError as refused:
+        await session.rollback()
+        raise HTTPException(status_code=404, detail={"error": refused.refusal.value}) from None

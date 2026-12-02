@@ -118,6 +118,9 @@ async def test_the_table_holds_an_id_an_email_two_timestamps_the_mode_and_a_name
         "truthful_declared_at": ("timestamp with time zone", "YES"),
         # Added by 0047: when the admin suspended the account (public-site LS9).
         "suspended_at": ("timestamp with time zone", "YES"),
+        # Migration 0053 (paid-plans PP.3a).
+        "plan": ("text", "NO"),
+        "plan_until": ("timestamp with time zone", "YES"),
     }
 
 

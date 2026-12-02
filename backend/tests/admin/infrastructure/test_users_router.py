@@ -53,6 +53,8 @@ BODY_KEYS = {
     "identity",
     "id",
     "suspended_at",
+    "plan",
+    "plan_until",
 }
 
 #: The identity the sign-up form gave, as the privacy policy says the admin sees it

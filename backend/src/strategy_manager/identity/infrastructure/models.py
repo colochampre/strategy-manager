@@ -24,6 +24,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from strategy_manager.shared.db import Base
 
+PLAN_CHECK = "plan IN ('FREE', 'PRO', 'PREMIUM')"
+# Free has no end date; any other plan has one.
+PLAN_UNTIL_CHECK = "(plan = 'FREE') = (plan_until IS NULL)"
+
 
 class UserRow(Base):
     __tablename__ = "users"
@@ -55,6 +59,8 @@ class UserRow(Base):
         ),
         CheckConstraint("cuit ~ '^[0-9]{11}$'", name="ck_users_cuit_shape"),
         CheckConstraint("country = 'AR'", name="ck_users_country_served"),
+        CheckConstraint(PLAN_CHECK, name="ck_users_plan"),
+        CheckConstraint(PLAN_UNTIL_CHECK, name="ck_users_plan_until"),
     )
 
     id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
@@ -87,6 +93,39 @@ class UserRow(Base):
     # Added by migration 0047: when the admin suspended the account (public-site
     # LS9). The date alone; None while the account is not suspended.
     suspended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Added by migration 0053 (paid-plans PP.3a): the plan, and the date a plan other
+    # than Free runs until. Free has no date.
+    plan: Mapped[str] = mapped_column(Text, nullable=False, server_default="FREE")
+    plan_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class PlanAssignmentRow(Base):
+    """One plan the admin assigned by hand (migration 0053, paid-plans D6): to whom,
+    which plan, until when, by whom and when. A move back to Free has no date."""
+
+    __tablename__ = "plan_assignments"
+    __table_args__ = (
+        CheckConstraint(PLAN_CHECK, name="ck_plan_assignments_plan"),
+        CheckConstraint(PLAN_UNTIL_CHECK, name="ck_plan_assignments_plan_until"),
+        Index("ix_plan_assignments_user_assigned_at", "user_id", "assigned_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("users.id", name="fk_plan_assignments_user"),
+        nullable=False,
+    )
+    plan: Mapped[str] = mapped_column(Text, nullable=False)
+    plan_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    assigned_by: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("users.id", name="fk_plan_assignments_assigned_by"),
+        nullable=False,
+    )
+    assigned_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
 
 
 class LegalAcceptanceRow(Base):
