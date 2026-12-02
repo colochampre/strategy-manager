@@ -68,6 +68,12 @@ The order is a first cut; each task is planned when it starts.
     (`PUT /admin/users/{id}/plan`), recorded in `plan_assignments`, and `/admin/users` reads the plan. The six limits
     are settings. The privacy policy names the plan and the record, and its version is bumped. Risk: item 1 (a
     migration on `users`), rehearsed on a restored backup before production migrates.
+
+    Built: RED seen on an assertion for the migration, the plan rule, the endpoint, the limits and the policy; the
+    deleted-user filter proven by mutation. Backend and frontend gates green. The independent verifier found no
+    blocker. Its advisories: a deleted account keeps its plan and its records, which PP.3b and PP.4 must skip; the
+    record also keeps which admin assigned a plan, which says nothing about the user; a successful assignment logs
+    nothing, the record being its trace.
   - [ ] PP.3b The limits. Enabling an own strategy, or subscribing to another author's, beyond the plan is refused at
     the door. "Out of plan" is computed, never stored: an author's active strategies and a user's active subscriptions
     to others are ranked by creation, and the ones past the limit open nothing on a signal while their closes keep
