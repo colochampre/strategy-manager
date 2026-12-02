@@ -55,6 +55,7 @@ BODY_KEYS = {
     "suspended_at",
     "plan",
     "plan_until",
+    "seat",
 }
 
 #: The identity the sign-up form gave, as the privacy policy says the admin sees it
@@ -620,4 +621,6 @@ async def test_the_read_runs_in_one_read_only_snapshot(
     transaction = [each for each in statements if "SET TRANSACTION" in each]
     assert transaction == ["SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"]
     read = statements[statements.index(transaction[0]) :]
-    assert len(read) == 5, "the snapshot, the users, the coverage, the subscriptions, the ledger"
+    assert len(read) == 6, (
+        "the snapshot, the users, the coverage, the subscriptions, the ledger, the seats"
+    )

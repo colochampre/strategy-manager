@@ -85,3 +85,75 @@ def test_a_margin_not_below_the_limit_is_refused(margin: int) -> None:
 def test_a_negative_margin_is_refused() -> None:
     with pytest.raises(InvalidSeatMarginError):
         seats_to_free(_held(3), limit=50, margin=-1, freed_last=frozenset())
+
+
+# --- the plan comes before the sign-in (paid-plans PP.2, D4) -----------------------
+
+
+def test_a_free_seat_is_freed_before_a_paying_one_with_an_older_sign_in() -> None:
+    """The Pro holder signed in longest ago, but pays: the Free holders go first."""
+    held = [_seat(n, days_ago=n + 1) for n in range(47)]
+    held.append(_seat(98, days_ago=300, email="pro@example.com"))
+    held.append(_seat(99, days_ago=2, email="free@example.com"))
+    held.append(_seat(100, days_ago=1, email="free2@example.com"))
+
+    freed = seats_to_free(
+        held,
+        limit=50,
+        margin=2,
+        freed_last=frozenset(),
+        ranks={"pro@example.com": 1},
+    )
+
+    assert _uids(freed) == ["seat-46", "seat-45"]
+
+
+def test_within_a_plan_the_oldest_sign_in_goes_first_and_a_never_signed_in_seat_leads() -> None:
+    held = [
+        _seat(1, days_ago=5, email="a@example.com"),
+        _seat(2, days_ago=50, email="b@example.com"),
+        _seat(3, days_ago=None, email="c@example.com"),
+        _seat(4, days_ago=1, email="d@example.com"),
+    ]
+
+    freed = seats_to_free(
+        held,
+        limit=4,
+        margin=3,
+        freed_last=frozenset(),
+        ranks={"a@example.com": 1, "b@example.com": 1, "c@example.com": 1},
+    )
+
+    # one seat may stay: the Free user d is freed first, then the paying ones, never-signed-in first
+    assert _uids(freed) == ["seat-4", "seat-3", "seat-2"]
+
+
+def test_the_admin_is_freed_after_the_paying_users() -> None:
+    held = [
+        _seat(1, days_ago=1, email="pro@example.com"),
+        _seat(2, days_ago=400, email="admin@example.com"),
+        _seat(3, days_ago=2, email="premium@example.com"),
+    ]
+
+    freed = seats_to_free(
+        held,
+        limit=4,
+        margin=3,
+        freed_last=frozenset({"admin@example.com"}),
+        ranks={"pro@example.com": 1, "premium@example.com": 2},
+    )
+
+    assert _uids(freed) == ["seat-1", "seat-3"]
+
+
+def test_a_seat_whose_email_matches_no_rank_counts_as_free() -> None:
+    held = [
+        _seat(1, days_ago=100, email="Known@Example.com"),
+        _seat(2, days_ago=1, email="stranger@example.com"),
+    ]
+
+    freed = seats_to_free(
+        held, limit=2, margin=1, freed_last=frozenset(), ranks={"known@example.com": 1}
+    )
+
+    assert _uids(freed) == ["seat-2"]

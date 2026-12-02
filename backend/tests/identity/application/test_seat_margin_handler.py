@@ -12,7 +12,7 @@ from uuid import uuid4
 import pytest
 
 from strategy_manager.identity.application.seat_margin_handler import SeatMarginHandler
-from strategy_manager.identity.domain.access_seats import HeldSeat
+from strategy_manager.identity.domain.access_seats import HeldSeat, SeatLostReason
 from strategy_manager.shared.application.job import ClaimedJob, Job, JobKind
 
 NOW = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
@@ -63,6 +63,33 @@ class FakeSeats:
             self._held = [seat for seat in self._held if seat.seat_uid not in seat_uids]
 
 
+class FakeSurvey:
+    """The stored survey: who held a seat at the previous run, the plan ranks, and what
+    the handler recorded."""
+
+    def __init__(
+        self, *, ranks: dict[str, int] | None = None, previously: frozenset[str] = frozenset()
+    ) -> None:
+        self._ranks = ranks or {}
+        self._previously = previously
+        self.recorded: list[tuple[datetime, list[HeldSeat], dict[str, SeatLostReason]]] = []
+
+    async def plan_ranks(self, now: datetime) -> dict[str, int]:
+        return dict(self._ranks)
+
+    async def previously_held(self) -> frozenset[str]:
+        return self._previously
+
+    async def record(
+        self,
+        *,
+        observed_at: datetime,
+        held: Sequence[HeldSeat],
+        lost: dict[str, SeatLostReason],
+    ) -> None:
+        self.recorded.append((observed_at, list(held), dict(lost)))
+
+
 def _held(count: int) -> list[HeldSeat]:
     return [
         HeldSeat(
@@ -81,11 +108,14 @@ def _job() -> ClaimedJob:
 
 
 def _build(
-    seats: FakeSeats | None, freed_last: frozenset[str] = frozenset()
+    seats: FakeSeats | None,
+    freed_last: frozenset[str] = frozenset(),
+    survey: FakeSurvey | None = None,
 ) -> tuple[SeatMarginHandler, SpyQueue]:
     queue = SpyQueue()
     handler = SeatMarginHandler(
         seats=seats,
+        survey=survey or FakeSurvey(),
         queue=queue,
         clock=FrozenClock(),
         interval_seconds=INTERVAL,
@@ -215,3 +245,114 @@ async def test_the_log_counts_the_seats_and_names_no_one(caplog: pytest.LogCaptu
     assert "freed 2" in text
     assert "@" not in text
     assert "seat-" not in text
+
+
+# --- the survey (paid-plans PP.2, D8) ----------------------------------------------
+
+
+async def test_the_seats_held_after_the_run_are_recorded_with_the_runs_time() -> None:
+    survey = FakeSurvey()
+    handler, _ = _build(FakeSeats(_held(10)), survey=survey)
+
+    await handler.handle(_job())
+
+    [(observed_at, held, lost)] = survey.recorded
+    assert observed_at == NOW
+    assert [seat.seat_uid for seat in held] == [f"seat-{n}" for n in range(10)]
+    assert lost == {}
+
+
+async def test_what_the_job_freed_is_not_recorded_as_held_and_is_lost_by_margin() -> None:
+    survey = FakeSurvey(previously=frozenset(f"user{n}@example.com" for n in range(50)))
+    handler, _ = _build(FakeSeats(_held(50)), survey=survey)
+
+    await handler.handle(_job())
+
+    [(_, held, lost)] = survey.recorded
+    assert len(held) == 48
+    assert lost == {
+        "user49@example.com": SeatLostReason.MARGIN,
+        "user48@example.com": SeatLostReason.MARGIN,
+    }
+
+
+async def test_a_seat_gone_without_the_job_freeing_it_is_lost_as_expired() -> None:
+    survey = FakeSurvey(previously=frozenset({"user0@example.com", "gone@example.com"}))
+    handler, _ = _build(FakeSeats(_held(3)), survey=survey)
+
+    await handler.handle(_job())
+
+    [(_, _, lost)] = survey.recorded
+    assert lost == {"gone@example.com": SeatLostReason.EXPIRED}
+
+
+async def test_matching_the_survey_ignores_the_case_of_the_email() -> None:
+    survey = FakeSurvey(previously=frozenset({"user0@example.com"}))
+    seats = FakeSeats(
+        [HeldSeat(seat_uid="s", email="User0@Example.com", last_sign_in=NOW)]
+    )
+    handler, _ = _build(seats, survey=survey)
+
+    await handler.handle(_job())
+
+    [(_, _, lost)] = survey.recorded
+    assert lost == {}
+
+
+async def test_a_free_the_cloudflare_ignored_is_recorded_as_still_held() -> None:
+    survey = FakeSurvey(previously=frozenset(f"user{n}@example.com" for n in range(50)))
+    handler, _ = _build(FakeSeats(_held(50), free_is_ignored=True), survey=survey)
+
+    await handler.handle(_job())
+
+    [(_, held, lost)] = survey.recorded
+    assert len(held) == 50
+    assert lost == {}
+
+
+async def test_a_failed_read_records_nothing_and_still_raises() -> None:
+    survey = FakeSurvey(previously=frozenset({"user0@example.com"}))
+    seats = FakeSeats(_held(3), read_fails=RuntimeError("cloudflare unavailable"))
+    handler, queue = _build(seats, survey=survey)
+
+    with pytest.raises(RuntimeError):
+        await handler.handle(_job())
+
+    assert survey.recorded == []
+    assert queue.enqueued == []
+
+
+async def test_without_cloudflare_settings_nothing_is_recorded() -> None:
+    survey = FakeSurvey()
+    handler, _ = _build(None, survey=survey)
+
+    await handler.handle(_job())
+
+    assert survey.recorded == []
+
+
+async def test_a_free_users_seat_is_freed_before_a_paying_users_with_an_older_sign_in() -> None:
+    held = _held(49)
+    held.append(
+        HeldSeat(seat_uid="pro", email="pro@example.com", last_sign_in=NOW - timedelta(days=900))
+    )
+    seats = FakeSeats(held)
+    survey = FakeSurvey(ranks={"pro@example.com": 1})
+    handler, _ = _build(seats, survey=survey)
+
+    await handler.handle(_job())
+
+    assert seats.freed == [["seat-48", "seat-47"]]
+
+
+async def test_the_admin_is_freed_after_a_paying_user() -> None:
+    held = _held(48)
+    held.append(HeldSeat(seat_uid="admin", email="admin@example.com", last_sign_in=None))
+    held.append(HeldSeat(seat_uid="pro", email="pro@example.com", last_sign_in=None))
+    seats = FakeSeats(held)
+    survey = FakeSurvey(ranks={"pro@example.com": 1})
+    handler, _ = _build(seats, freed_last=frozenset({"admin@example.com"}), survey=survey)
+
+    await handler.handle(_job())
+
+    assert seats.freed == [["seat-47", "seat-46"]]

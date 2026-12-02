@@ -45,6 +45,7 @@ def test_the_handler_is_built_from_the_settings_with_the_admin_freed_last() -> N
     body = body[: body.index("handlers: Mapping")]
 
     assert "seats=access_seats_from_settings(settings)" in body
+    assert "survey=SqlAlchemySeatSurvey(session)" in body
     assert "limit=settings.access_seat_limit" in body
     assert "margin=settings.access_seat_margin" in body
     assert "freed_last=frozenset({settings.admin_email})" in body

@@ -220,7 +220,7 @@ describe("Users", () => {
     expect(within(row).getByTestId("admin-user-email")).toHaveTextContent("ana@example.com");
     // The name the user chose is the e-mail's tip: the table has no Name column (L51).
     expect(tipOf(within(row).getByTestId("admin-user-email"))).toBe("Name: Ana");
-    expect(within(row).getByTestId("admin-user-mode")).toHaveTextContent("Live");
+    expect(within(row).getByTestId("admin-user-mode")).toHaveAccessibleName("Live");
     expect(within(row).getByTestId("admin-user-keys")).toHaveTextContent("Bybit");
     expect(within(row).getByTestId("admin-user-subscriptions")).toHaveTextContent("3");
     expect(within(row).getByTestId("admin-user-positions")).toHaveTextContent("2");
@@ -234,7 +234,7 @@ describe("Users", () => {
     expect(within(table).getAllByRole("columnheader").map((head) => head.textContent)).toEqual([
       "User",
       "Identity",
-      "Mode",
+      "Plan",
       "Keys",
       "Subs.",
       "Positions",
@@ -251,7 +251,7 @@ describe("Users", () => {
     const identity = within(row).getByTestId("admin-user-identity");
     expect(identity).toHaveTextContent("Ana María Pérez");
     expect(row).not.toHaveTextContent("20-12345678-6");
-    expect(tipOf(identity)).toBe("CUIT 20-12345678-6 · Argentina");
+    expect(tipOf(identity)).toBe("Ana María Pérez · CUIT 20-12345678-6 · Argentina");
   });
 
   it("says a user has not signed up yet, the whole sentence in the tip", async () => {
@@ -277,7 +277,7 @@ describe("Users", () => {
 
     const identity = within(row).getByTestId("admin-user-identity");
     expect(identity).toHaveTextContent("Ana María Pérez");
-    expect(tipOf(identity)).toBe("CUIT 20-12345678-6 · Argentina");
+    expect(tipOf(identity)).toBe("Ana María Pérez · CUIT 20-12345678-6 · Argentina");
   });
 
   it("draws one row per user, in the order the server gave", async () => {
@@ -293,7 +293,7 @@ describe("Users", () => {
   it("says simulation in words", async () => {
     const row = await rowOf(adminUser({ mode: "SIMULATION" }));
 
-    expect(within(row).getByTestId("admin-user-mode")).toHaveTextContent("Simulation");
+    expect(within(row).getByTestId("admin-user-mode")).toHaveAccessibleName("Simulation");
   });
 
   it("says a user has chosen no name", async () => {
@@ -343,14 +343,14 @@ describe("Users", () => {
     expect(within(row).queryByTestId("admin-user-no-key")).not.toBeInTheDocument();
   });
 
-  it("says the brake forces simulation over the modes shown, in an (i) beside Mode (L47)", async () => {
+  it("says the brake forces simulation over the modes shown, in an (i) beside Positions (ex22, L47)", async () => {
     serve(() => Promise.resolve(jsonResponse([adminUser()])), { dry_run_brake: true, ...SIGNED_UP });
     open();
     await screen.findByTestId("admin-user-row");
 
     const info = await screen.findByRole("img", { name: "Brake on" });
-    expect(within(screen.getByRole("table")).getAllByRole("columnheader")[2]).toContainElement(info);
-    expect(tipOf(info.parentElement as HTMLElement)).toBe(i18n.t("users.brake"));
+    expect(within(screen.getByRole("table")).getAllByRole("columnheader")[5]).toContainElement(info);
+    expect(tipOf(info.parentElement as HTMLElement)).toBe(i18n.t("users.positionsNote"));
   });
 
   it("lets the brake's tip leave the table's box, which clips nothing: a short list would scroll under it (L50)", async () => {
@@ -395,7 +395,7 @@ describe("Users", () => {
     const row = await rowOf(adminUser({ mode: "SIMULATION", exchanges_with_key: [], exchanges_with_no_key: ["bybit"], display_name: null }));
 
     expect(screen.getByRole("heading", { level: 1, name: "Usuarios" })).toBeInTheDocument();
-    expect(within(row).getByTestId("admin-user-mode")).toHaveTextContent("Simulación");
+    expect(within(row).getByTestId("admin-user-mode")).toHaveAccessibleName("Simulación");
     expect(tipOf(within(row).getByTestId("admin-user-email"))).toBe("Sin nombre");
     expect(within(row).getByTestId("admin-user-keys")).toHaveTextContent("Ninguna");
     expect(within(row).getByTestId("admin-user-no-key")).toHaveAccessibleName("Pool habilitado sin clave activa: Bybit");

@@ -38,9 +38,9 @@ def test_the_versions_in_force_are_named() -> None:
     assert CURRENT_VERSIONS.privacy
 
 
-def test_the_privacy_version_names_the_plan_and_its_record() -> None:
-    """Paid plans PP.3a: the policy now says a user's plan, the date it runs until and
-    every plan the administrator assigns are stored, and that the administrator sees
-    the plan, so every user accepts it again. (draft-9 named the skipped-openings
-    statistic; draft-8 the author's TradingView alert expiry date.)"""
-    assert CURRENT_VERSIONS.privacy == "2026-12-02-draft-10"
+def test_the_privacy_version_names_the_access_seat_survey() -> None:
+    """Paid plans PP.2 (D8): the policy now says whether a user holds an access seat,
+    the last sign-in Cloudflare reports and a lost seat's date and cause are stored,
+    and that the administrator sees the seat, so every user accepts it again.
+    (draft-10 named the plan and its record; draft-9 the skipped-openings statistic.)"""
+    assert CURRENT_VERSIONS.privacy == "2026-12-02-draft-11"

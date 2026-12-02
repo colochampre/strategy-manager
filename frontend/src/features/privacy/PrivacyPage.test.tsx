@@ -122,9 +122,6 @@ describe("privacy policy page", () => {
       "Your plan and the date it runs until, and every plan the administrator assigns you: which plan, until when and when it was assigned.",
     );
     expect(itemEn.previousElementSibling).toHaveTextContent(/^If the administrator suspends your account/);
-    expect(screen.getByText(/^The administrator of the service sees the list of users:/)).toHaveTextContent(
-      /the last sign-in, and the plan with its date\. No amounts\.$/,
-    );
     unmount();
 
     await i18n.changeLanguage("es");
@@ -132,8 +129,27 @@ describe("privacy policy page", () => {
     expect(screen.getByText(/^Su plan y la fecha hasta la que rige/)).toHaveTextContent(
       "Su plan y la fecha hasta la que rige, y cada plan que el administrador le asigne: cuál, hasta cuándo y cuándo se asignó.",
     );
+  });
+
+  it("says the access seat survey is stored, right after the plan, and that the administrator sees it, in both locales (PP.2, D8)", async () => {
+    const { unmount } = renderAt(<PrivacyPage />);
+    const itemEn = screen.getByText(/^Whether you hold one of the service's access seats/);
+    expect(itemEn).toHaveTextContent(
+      "Whether you hold one of the service's access seats, the last sign-in Cloudflare Access reports, and, if you lose the seat, when and why. It is checked every ten minutes.",
+    );
+    expect(itemEn.previousElementSibling).toHaveTextContent(/^Your plan and the date it runs until/);
+    expect(screen.getByText(/^The administrator of the service sees the list of users:/)).toHaveTextContent(
+      /the last sign-in, the plan with its date, and the access seat\. No amounts\.$/,
+    );
+    unmount();
+
+    await i18n.changeLanguage("es");
+    renderAt(<PrivacyPage />);
+    expect(screen.getByText(/^Si usted ocupa uno de los asientos de acceso/)).toHaveTextContent(
+      "Si usted ocupa uno de los asientos de acceso del servicio, el último inicio de sesión que informa Cloudflare Access y, si pierde el asiento, cuándo y por qué. Se revisa cada diez minutos.",
+    );
     expect(screen.getByText(/^El administrador del servicio ve la lista de usuarios:/)).toHaveTextContent(
-      /el último inicio de sesión, y el plan con su fecha\. Sin montos\.$/,
+      /el último inicio de sesión, el plan con su fecha y el asiento de acceso\. Sin montos\.$/,
     );
   });
 

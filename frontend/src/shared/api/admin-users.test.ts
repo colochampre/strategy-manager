@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { fetchAdminUsers, setSuspension } from "@/shared/api/admin-users";
-import { adminUser, jsonResponse, stubApi, unlock } from "@/test/harness";
+import { assignPlan, fetchAdminUsers, fetchSeatSurvey, setSuspension } from "@/shared/api/admin-users";
+import { adminUser, jsonResponse, seatSurvey, stubApi, unlock } from "@/test/harness";
 
 function serve(body: unknown) {
   return stubApi({ kind: "ok", body: {} }, [], { kind: "ok", body: [] }, {}, (url) =>
@@ -124,6 +124,75 @@ describe("GET /api/admin/users", () => {
   ])("refuses %s", async (_name, body) => {
     serve(body);
 
+    await expect(fetchAdminUsers()).rejects.toThrow("Unexpected response shape");
+  });
+});
+
+describe("PUT /api/admin/users/{id}/plan", () => {
+  function put(response: Response) {
+    const fetchMock = vi.fn().mockResolvedValue(response);
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+
+  it("sends exactly {plan, until} to the user's id", async () => {
+    const fetchMock = put(jsonResponse(null, 204));
+
+    await expect(assignPlan("u-1", "PRO", "2027-01-05T00:00:00Z")).resolves.toEqual({ kind: "changed" });
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toMatch(/\/api\/admin\/users\/u-1\/plan$/);
+    expect(init.method).toBe("PUT");
+    expect(JSON.parse(String(init.body))).toEqual({ plan: "PRO", until: "2027-01-05T00:00:00Z" });
+  });
+
+  it.each([
+    [422, { error: "PLAN_NEEDS_AN_END_DATE" }, { kind: "needsEndDate" }],
+    [422, { error: "PLAN_END_DATE_PASSED" }, { kind: "endDatePassed" }],
+    [422, { error: "FREE_HAS_NO_END_DATE" }, { kind: "freeHasNoEndDate" }],
+    [404, { error: "USER_NOT_FOUND" }, { kind: "notFound" }],
+    [403, "forbidden", { kind: "unknown" }],
+    [422, { error: "SOMETHING_ELSE" }, { kind: "unknown" }],
+  ])("maps a %s refusal to its result", async (status, detail, expected) => {
+    put(jsonResponse({ detail }, status));
+
+    await expect(assignPlan("u-1", "FREE", null)).resolves.toEqual(expected);
+  });
+});
+
+describe("GET /api/admin/users/seats", () => {
+  it("answers the survey as the server wrote it, and refuses a body that is not one", async () => {
+    stubApi({ kind: "ok", body: {} }, [], { kind: "ok", body: [] }, {}, (url) =>
+      url.endsWith("/api/admin/users/seats") ? Promise.resolve(jsonResponse(seatSurvey())) : undefined,
+    );
+    await expect(fetchSeatSurvey()).resolves.toMatchObject({
+      limit: 50,
+      margin: 2,
+      held: 38,
+      free_limits: { strategies: 2, subscriptions: 2 },
+    });
+
+    stubApi({ kind: "ok", body: {} }, [], { kind: "ok", body: [] }, {}, (url) =>
+      url.endsWith("/api/admin/users/seats") ? Promise.resolve(jsonResponse({ limit: 50 })) : undefined,
+    );
+    await expect(fetchSeatSurvey()).rejects.toThrow("Unexpected response shape");
+  });
+
+  it("refuses a survey whose Free limits are missing or not counts", async () => {
+    for (const free_limits of [undefined, { strategies: 2 }, { strategies: "2", subscriptions: 2 }]) {
+      stubApi({ kind: "ok", body: {} }, [], { kind: "ok", body: [] }, {}, (url) =>
+        url.endsWith("/api/admin/users/seats") ? Promise.resolve(jsonResponse(seatSurvey({ free_limits }))) : undefined,
+      );
+      await expect(fetchSeatSurvey()).rejects.toThrow("Unexpected response shape");
+    }
+  });
+});
+
+describe("GET /api/admin/users: plan and seat", () => {
+  it("refuses a user whose plan is unknown or whose seat is malformed", async () => {
+    serve([adminUser({ plan: "GOLD" })]);
+    await expect(fetchAdminUsers()).rejects.toThrow("Unexpected response shape");
+    serve([adminUser({ seat: { held: "yes" } })]);
     await expect(fetchAdminUsers()).rejects.toThrow("Unexpected response shape");
   });
 });

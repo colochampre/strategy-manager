@@ -191,6 +191,7 @@
       "user": "Usuario",
       "name": "Nombre",
       "identity": "Identidad",
+      "plan": "Plan",
       "subscriptions": "Subs.",
       "positions": "Posiciones",
       "actions": "Acciones"
@@ -226,7 +227,59 @@
     "liftBody": "Podrá volver a abrir posiciones y suscribirse.",
     "failed": "No se pudo cambiar la suspensión.",
     "yourself": "No puede suspender su propia cuenta.",
-    "accountChanged": "La cuenta cambió mientras se la suspendía. Inténtelo de nuevo."
+    "accountChanged": "La cuenta cambió mientras se la suspendía. Inténtelo de nuevo.",
+    "positionsNote": "El punto es el modo que eligió el usuario: turquesa en vivo, gris en simulación. El freno está activo: todos operan en simulación, sea cual sea el modo que eligieron.",
+    "seats": {
+      "title": "Asientos de acceso",
+      "held": "{{held}} de {{limit}} asientos ocupados",
+      "without_one": "{{count}} usuario sin asiento",
+      "without_other": "{{count}} usuarios sin asiento",
+      "withoutTip": "Cloudflare Access libera el asiento de quien pasa un mes sin ingresar. Lo recupera solo al volver a ingresar, si hay asientos libres.",
+      "legend": "Asientos por plan",
+      "admin": "Admin",
+      "premium": "Premium",
+      "pro": "Pro",
+      "free": "Free",
+      "empty": "Libres",
+      "margin": "Margen",
+      "marginTip": "El sistema mantiene al menos {{margin}} asientos libres. Cuando quedan menos, libera el de quien hace más tiempo que no ingresa, empezando por Free."
+    },
+    "plan": {
+      "free": "Free",
+      "pro": "Pro",
+      "premium": "Premium",
+      "noLimit": "Sin límite",
+      "change": "Cambiar el plan",
+      "until": "{{plan}} hasta el {{date}}.",
+      "noSeat": "Sin asiento.",
+      "noSeatSince": "Sin asiento desde el {{date}}: {{reason}}.",
+      "MARGIN": "se liberó para mantener el margen",
+      "EXPIRED": "un mes sin ingresar",
+      "getsItBack": "Lo recupera al volver a ingresar."
+    },
+    "planPanel": {
+      "title": "Plan de {{name}}",
+      "today": "Hoy: {{plan}}.",
+      "todayUntil": "Hoy: {{plan}} hasta el {{date}}.",
+      "group": "Plan",
+      "until": "Hasta",
+      "plusMonth": "+1 mes",
+      "plusYear": "+1 año",
+      "fromDate": "Se cuenta desde el {{date}}, la fecha en curso.",
+      "fromToday": "Se cuenta desde hoy.",
+      "recorded": "Cada cambio queda registrado.",
+      "toFree": "Pasa a Free ahora, sin fecha. Lo que exceda {{strategies}} estrategias y {{subscriptions}} suscripciones deja de abrir posiciones, empezando por lo más nuevo; sus cierres siguen.",
+      "toFreeUnknown": "Pasa a Free ahora, sin fecha. Lo que exceda los límites de Free deja de abrir posiciones, empezando por lo más nuevo; sus cierres siguen.",
+      "past": "La fecha tiene que ser posterior a hoy.",
+      "cancel": "Cancelar",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "needsEndDate": "Un plan pago necesita una fecha de fin.",
+      "endDatePassed": "La fecha tiene que ser posterior a hoy.",
+      "freeHasNoEndDate": "Free no lleva fecha de fin.",
+      "notFound": "Ese usuario ya no existe.",
+      "failed": "No se pudo cambiar el plan."
+    }
   },
   "suspension": {
     "title": "Su cuenta está suspendida",
@@ -1577,6 +1630,7 @@
         "acceptances": "Cada aceptación de los términos y de esta política: qué versión aceptó y cuándo.",
         "suspension": "Si el administrador suspende su cuenta, la fecha de la suspensión.",
         "plan": "Su plan y la fecha hasta la que rige, y cada plan que el administrador le asigne: cuál, hasta cuándo y cuándo se asignó.",
+        "seat": "Si usted ocupa uno de los asientos de acceso del servicio, el último inicio de sesión que informa Cloudflare Access y, si pierde el asiento, cuándo y por qué. Se revisa cada diez minutos.",
         "logs": "Un registro técnico de los pedidos que responde el servidor: cuándo ocurrió cada uno, qué se pidió y el resultado.",
         "messages": "Lo que nos escriba, y la dirección desde la que escribe.",
         "never": "La app nunca guarda contraseñas, imágenes de documentos de identidad ni datos de pago, y no usa herramientas de analítica, publicidad ni seguimiento."
@@ -1593,7 +1647,7 @@
         "body": "Su nombre público, junto a las estrategias que haga públicas. De cada estrategia pública: su nombre, su descripción, su historial calculado con sus operaciones reales (rendimiento, caída máxima, porcentaje de aciertos, operaciones cerradas), su cantidad de suscriptores y el capital con el que se opera, como una sola suma del autor y los suscriptores.",
         "subscribers": "Como suscriptor, su capital cuenta en esa suma, pero su nombre, su e-mail y sus cifras propias nunca se muestran al autor ni a nadie más.",
         "private": "Una estrategia privada solo la ven su autor y sus suscriptores; una compartida por link, también quien tenga el link.",
-        "admin": "El administrador del servicio ve la lista de usuarios: e-mail, nombre y apellido, CUIT, país, nombre público, modo, qué exchanges tienen key, cuántas suscripciones y posiciones abiertas, el último inicio de sesión, y el plan con su fecha. Sin montos."
+        "admin": "El administrador del servicio ve la lista de usuarios: e-mail, nombre y apellido, CUIT, país, nombre público, modo, qué exchanges tienen key, cuántas suscripciones y posiciones abiertas, el último inicio de sesión, el plan con su fecha y el asiento de acceso. Sin montos."
       },
       "others": {
         "title": "Quién más interviene",

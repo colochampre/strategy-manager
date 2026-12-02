@@ -62,7 +62,44 @@ The order is a first cut; each task is planned when it starts.
   IPv6. A read-only check from the VPS showed the listing answered 200 over IPv4 and 401 over IPv6; adding the VPS's
   IPv6 /64 to the filter fixed it with no restart. First run after that: 4 of 50 seats held, none freed.
 - [ ] PP.2 (S2) The seat survey on `/users`, as the approved PP.0, and assigning a plan from the same table, as the
-  approved ex23 (D7).
+  approved ex23 (D7). Plan, in units:
+  - The backend (a writer, in parallel with the next). Migration 0055 stores the survey (D8); the seat margin job
+    writes it on every run and frees Free users' seats before paying users', the admin's last (D4: PP.1 ordered by
+    sign-in alone). `GET /api/admin/users` gains each user's `seat`; `GET /api/admin/users/seats` answers the
+    strip: seats held out of the limit, by plan in force, the margin, and how many users hold none. Risk: item 1 (a
+    migration), rehearsed before production migrates.
+  - The panel (a writer): the Users page as ex22 (the strip, the Plan column, the mode as a dot before Positions,
+    Identity capped at 140 px) and the plan panel as ex23, against the contract above.
+  - The privacy policy and its version, inline by the parent at the end, since both locale files are the panel
+    writer's until then.
+
+  Built (both writers, then the parent):
+  - Storage: `user_seats` (one row per user: held, last sign-in, `lost_at` and `lost_reason` together, observed)
+    and `seat_surveys` (a single row: when, how many held). A seat whose e-mail matches no user counts in the total
+    and is stored for no one. Deleting an account deletes its seat row, since the last sign-in is about someone the
+    row no longer names.
+  - The job records what its last read found: after a free it reads again, so a free Cloudflare ignored is
+    recorded as still held. A failed read, or no Cloudflare settings, records nothing.
+  - The panel sends an end date as the last second of that day in UTC, so a plan "until Dec 14" runs through the
+    day the table shows; its start would end it the evening before in Argentina.
+  - Free's limits in the "back to Free" sentence come from the server: `GET /admin/users/seats` carries
+    `free_limits`, read from the settings the limits are enforced with. A copy kept in the panel would fall behind
+    a changed setting without anything saying so. If the seats cannot be read, the sentence names no numbers.
+  - Save is an outline in the gain colour, not ex23's filled button: every green button in the app is one (L26).
+
+  Verification: the full gates green (backend in three batches and again in its real order; frontend 4621 tests).
+  The independent verifier found no blocker: migration 0055 round-trips on a throwaway database with the `users`
+  rows unchanged, and every named check refuses its bad row. Advisories, accepted:
+  - A seat whose e-mail matches no user (an e-mail changed at Cloudflare's side, say) counts under Free and is
+    stored for no one, with no log line: the strip shows a seat the table cannot place.
+  - A user created after the last survey reads `seat: null` and is not counted among those without a seat until
+    the next run, at most the job's interval later.
+  - Not this change: `test_open_positions_read_only.py` expects a vault with no credential, and fails when the
+    suite is run in batches that put `accounts` or `execution` right before `performance`. It passes in the real
+    order, where a folder in between cleans them up. The test depends on order; worth isolating some day.
+  - The "Until" field is the native date input, as the alert expiry's is, not ex23's formatted text.
+  - Privacy version `2026-12-02-draft-11`: a `seat` item after the plan, and the administrator's sentence names
+    the access seat.
 - [x] PP.3 (S3, S4) Plans and their limits on what is active. Route: inline, by the parent. Two PRs, in order:
   - [x] PP.3a The plan of a user. `users.plan` (`FREE` by default) and `users.plan_until`; a plan whose date has
     passed counts as Free (PP.4 adds the grace). The admin assigns a plan with an end date
@@ -164,3 +201,9 @@ The order is a first cut; each task is planned when it starts.
   "+1 year", which count from the date in force while the plan runs and from today otherwise, as a payment would.
   Going back to Free says what stops opening; a date that has passed is marked and cannot be saved. The admin's row
   keeps "No limit" and no button. The record of assignments is not shown in the panel.
+- D8 (2026-12-02) The seat survey is stored, not read live. The seat margin job, which already reads the seats every
+  10 minutes, keeps what it read: per user, whether they hold a seat and the last sign-in Cloudflare reports, and,
+  for a seat lost, when and why: `MARGIN` when the job freed it, `EXPIRED` when it went without the job freeing it.
+  `/users` reads that, so the API never calls Cloudflare and the tooltip can say since when and why. Reading live
+  was rejected: the API would need the Cloudflare token, every load would wait on Cloudflare, and no date or cause
+  could be told. It stores something new about each user, so the privacy policy says so and its version is bumped.
