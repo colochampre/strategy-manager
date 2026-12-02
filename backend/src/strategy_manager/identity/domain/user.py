@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
+from strategy_manager.identity.domain.plan import Plan
 from strategy_manager.identity.domain.profile import Profile
 from strategy_manager.shared.domain.mode import Mode
 
@@ -45,6 +46,10 @@ class User:
     # When the admin suspended the account, None while it is not (migration
     # ``0047``, public-site LS9).
     suspended_at: datetime | None = None
+    # The plan as stored and the date a plan other than Free runs until (migration
+    # ``0053``, paid-plans PP.3a). ``effective_plan`` says which one is in force.
+    plan: Plan = Plan.FREE
+    plan_until: datetime | None = None
 
     @property
     def suspended(self) -> bool:

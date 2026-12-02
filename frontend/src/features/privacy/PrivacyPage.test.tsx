@@ -115,6 +115,28 @@ describe("privacy policy page", () => {
     expect(document.body).toHaveTextContent("Si el administrador suspende su cuenta, la fecha de la suspensión.");
   });
 
+  it("says the plan, its date and every plan the administrator assigns are stored, right after the suspension, in both locales (PP.3a)", async () => {
+    const { unmount } = renderAt(<PrivacyPage />);
+    const itemEn = screen.getByText(/^Your plan and the date it runs until/);
+    expect(itemEn).toHaveTextContent(
+      "Your plan and the date it runs until, and every plan the administrator assigns you: which plan, until when and when it was assigned.",
+    );
+    expect(itemEn.previousElementSibling).toHaveTextContent(/^If the administrator suspends your account/);
+    expect(screen.getByText(/^The administrator of the service sees the list of users:/)).toHaveTextContent(
+      /the last sign-in, and the plan with its date\. No amounts\.$/,
+    );
+    unmount();
+
+    await i18n.changeLanguage("es");
+    renderAt(<PrivacyPage />);
+    expect(screen.getByText(/^Su plan y la fecha hasta la que rige/)).toHaveTextContent(
+      "Su plan y la fecha hasta la que rige, y cada plan que el administrador le asigne: cuál, hasta cuándo y cuándo se asignó.",
+    );
+    expect(screen.getByText(/^El administrador del servicio ve la lista de usuarios:/)).toHaveTextContent(
+      /el último inicio de sesión, y el plan con su fecha\. Sin montos\.$/,
+    );
+  });
+
   it("lists the signals the subscriptions receive and what became of them, right after the orders, in both locales (SO.1)", async () => {
     const { unmount } = renderAt(<PrivacyPage />);
     const itemEn = screen.getByText(/^Every signal your subscriptions receive and what became of it:/);

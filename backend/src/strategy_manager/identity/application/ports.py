@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
+from strategy_manager.identity.domain.plan import Plan
 from strategy_manager.identity.domain.user import User
 from strategy_manager.shared.domain.mode import Mode
 
@@ -75,6 +76,24 @@ class LiveExposurePort(Protocol):
 
 class CommitPort(Protocol):
     async def commit(self) -> None: ...
+
+
+class PlanAssignmentPort(Protocol):
+    """The plan of a user and the record of every assignment (paid-plans PP.3a, D6)."""
+
+    async def set_plan(self, user_id: UUID, plan: Plan, until: datetime | None) -> bool:
+        """Stores the plan on a live user; ``False`` when there is none to store it on
+        (unknown, or deleted)."""
+        ...
+
+    async def record(
+        self,
+        user_id: UUID,
+        plan: Plan,
+        until: datetime | None,
+        assigned_by: UUID,
+        now: datetime,
+    ) -> None: ...
 
 
 class SuspensionUsersPort(Protocol):

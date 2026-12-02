@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from strategy_manager.identity.application.ports import DisplayNameTakenError
 from strategy_manager.identity.domain.legal import LegalVersions
+from strategy_manager.identity.domain.plan import Plan
 from strategy_manager.identity.domain.profile import Profile
 from strategy_manager.identity.domain.user import User
 from strategy_manager.identity.infrastructure.models import LegalAcceptanceRow, UserRow
@@ -204,4 +205,6 @@ def _to_domain(row: UserRow) -> User:
         display_name=row.display_name,
         profile=profile,
         suspended_at=row.suspended_at,
+        plan=Plan(row.plan),
+        plan_until=row.plan_until,
     )

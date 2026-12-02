@@ -38,8 +38,9 @@ def test_the_versions_in_force_are_named() -> None:
     assert CURRENT_VERSIONS.privacy
 
 
-def test_the_privacy_version_names_the_skipped_openings_statistic() -> None:
-    """Skipped-openings SO.1 (L6): the policy now says the signals a user's subscriptions
-    receive, and what became of them, are kept and counted for that user alone, so every
-    user accepts it again. (draft-8 added the author's TradingView alert expiry date.)"""
-    assert CURRENT_VERSIONS.privacy == "2026-11-30-draft-9"
+def test_the_privacy_version_names_the_plan_and_its_record() -> None:
+    """Paid plans PP.3a: the policy now says a user's plan, the date it runs until and
+    every plan the administrator assigns are stored, and that the administrator sees
+    the plan, so every user accepts it again. (draft-9 named the skipped-openings
+    statistic; draft-8 the author's TradingView alert expiry date.)"""
+    assert CURRENT_VERSIONS.privacy == "2026-12-02-draft-10"
