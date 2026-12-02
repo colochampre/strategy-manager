@@ -63,7 +63,7 @@ The order is a first cut; each task is planned when it starts.
   IPv6 /64 to the filter fixed it with no restart. First run after that: 4 of 50 seats held, none freed.
 - [ ] PP.2 (S2) The seat survey on `/users`, as the approved PP.0.
 - [ ] PP.3 (S3, S4) Plans and their limits on what is active. Route: inline, by the parent. Two PRs, in order:
-  - [ ] PP.3a The plan of a user. `users.plan` (`FREE` by default) and `users.plan_until`; a plan whose date has
+  - [x] PP.3a The plan of a user. `users.plan` (`FREE` by default) and `users.plan_until`; a plan whose date has
     passed counts as Free (PP.4 adds the grace). The admin assigns a plan with an end date
     (`PUT /admin/users/{id}/plan`), recorded in `plan_assignments`, and `/admin/users` reads the plan. The six limits
     are settings. The privacy policy names the plan and the record, and its version is bumped. Risk: item 1 (a
@@ -74,6 +74,16 @@ The order is a first cut; each task is planned when it starts.
     blocker. Its advisories: a deleted account keeps its plan and its records, which PP.3b and PP.4 must skip; the
     record also keeps which admin assigned a plan, which says nothing about the user; a successful assignment logs
     nothing, the record being its trace.
+
+    Delivered: PR #185, merged as `a07fe8a5703d`.
+    - Rehearsed on 2026-12-02 on a copy restored from a fresh backup (4 users, none deleted). The upgrade took
+      596 ms; every existing row was unchanged; all 4 users on Free, no date, no assignment, the 4 checks present.
+      Downgrade and upgrade again left the rows unchanged. Copy dropped.
+    - Deployed on 2026-12-02 at 04:23 UTC: a fresh backup, then 0052 to 0053 with the rehearsal's counts; both
+      services restarted and active; the panel bundle `a07fe8a5703d` published (pps.6). Afterwards the panel answered
+      200, `GET /api/admin/users` and the plan route 401 without identity, and no ERROR, CRITICAL or Traceback line
+      was logged since the restart. The privacy version is now `2026-12-02-draft-10`, so every user accepts the
+      policy again.
   - [ ] PP.3b The limits. Enabling an own strategy, or subscribing to another author's, beyond the plan is refused at
     the door. "Out of plan" is computed, never stored: an author's active strategies and a user's active subscriptions
     to others are ranked by creation, and the ones past the limit open nothing on a signal while their closes keep
