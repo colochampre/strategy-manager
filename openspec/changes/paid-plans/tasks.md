@@ -53,8 +53,13 @@ The order is a first cut; each task is planned when it starts.
   independent verifier found no blocker. Of its two advisories, one was fixed: Cloudflare answering `success: true`
   proves nothing by itself, so the job reads the seats again after a free and logs an error, which reaches the
   alerts, for any it asked to free that is still held. The other stays: the token is a plain `str` setting, like
-  every other secret in `Settings`, and nothing logs the settings. Not yet live: the token and the account id are
-  set on the VPS by the owner.
+  every other secret in `Settings`, and nothing logs the settings.
+
+  Delivered: PR #183, merged as `aea73be3` and deployed on 2026-12-02 (backend only, no panel build). The token is a
+  user token holding the two permissions, restricted to the VPS's addresses. Its first runs were refused with HTTP
+  401 (`10000 Authentication error`): the filter held only the IPv4 address, and the worker reaches Cloudflare over
+  IPv6. A read-only check from the VPS showed the listing answered 200 over IPv4 and 401 over IPv6; adding the VPS's
+  IPv6 /64 to the filter fixed it with no restart. First run after that: 4 of 50 seats held, none freed.
 - [ ] PP.2 (S2) The seat survey on `/users`, as the approved PP.0.
 - [ ] PP.3 (S3, S4) Plans and their limits on what is active.
 - [ ] PP.4 (S4, S5, S6) A plan that lapses: the grace period, out of plan, the default choice, the notices.
