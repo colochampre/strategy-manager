@@ -61,7 +61,8 @@ The order is a first cut; each task is planned when it starts.
   401 (`10000 Authentication error`): the filter held only the IPv4 address, and the worker reaches Cloudflare over
   IPv6. A read-only check from the VPS showed the listing answered 200 over IPv4 and 401 over IPv6; adding the VPS's
   IPv6 /64 to the filter fixed it with no restart. First run after that: 4 of 50 seats held, none freed.
-- [ ] PP.2 (S2) The seat survey on `/users`, as the approved PP.0.
+- [ ] PP.2 (S2) The seat survey on `/users`, as the approved PP.0, and assigning a plan from the same table, as the
+  approved ex23 (D7).
 - [x] PP.3 (S3, S4) Plans and their limits on what is active. Route: inline, by the parent. Two PRs, in order:
   - [x] PP.3a The plan of a user. `users.plan` (`FREE` by default) and `users.plan_until`; a plan whose date has
     passed counts as Free (PP.4 adds the grace). The admin assigns a plan with an end date
@@ -156,3 +157,10 @@ The order is a first cut; each task is planned when it starts.
   PP.4's grace and PP.5's extension apply to it unchanged; a plan with no end date was rejected, since it would need a
   state of its own that every later rule must skip. The code shows the admin can assign plans and under which rules;
   the record keeps each assignment traceable.
+- D7 (2026-12-02) ex23 of `openspec/changes/panel-redesign/visual/project/Redesign.html` is the spec for assigning a
+  plan, styles included. It lives in the Users table of ex22, with no view of its own: the plan pill is the button,
+  adding no width to the table, and it opens a panel under the cell, as the alert expiry's does (ex13). The panel
+  shows the plan of today, Free, Pro or Premium, the end date a paid plan needs (after today), and "+1 month" and
+  "+1 year", which count from the date in force while the plan runs and from today otherwise, as a payment would.
+  Going back to Free says what stops opening; a date that has passed is marked and cannot be saved. The admin's row
+  keeps "No limit" and no button. The record of assignments is not shown in the panel.
