@@ -166,6 +166,24 @@ class Settings(BaseSettings):
     access_team_domain: str = Field(default="")
     access_aud: str = Field(default="")
 
+    # The margin of free Access seats (paid-plans PP.1). Access admits
+    # ``access_seat_limit`` seats and blocks a sign-in on a full count before it
+    # reaches the app, so the ``access.seat_margin`` job frees the oldest
+    # sign-ins until ``access_seat_margin`` are free. It reads and frees seats
+    # through Cloudflare's API with a token holding "Access: Audit Logs" Read and
+    # "Zero Trust: Seats" Edit. The token is a credential: never logged, never
+    # printed. With no account or no token the job frees nothing and logs a
+    # warning on every run.
+    cloudflare_account_id: str = Field(default="")
+    cloudflare_api_token: str = Field(default="")
+    cloudflare_api_base_url: str = Field(default="https://api.cloudflare.com/client/v4")
+    cloudflare_timeout_seconds: float = Field(default=15.0, gt=0)
+    access_seat_limit: int = Field(default=50, ge=1)
+    access_seat_margin: int = Field(default=2, ge=0)
+    # Ten minutes: each sign-in takes a seat, so a margin of two lasts two
+    # sign-ins, and one read a run is nothing against Cloudflare's rate limit.
+    access_seat_margin_interval_seconds: float = Field(default=600.0, gt=0)
+
     # The admin is the user whose e-mail is this one, compared after folding
     # case. Computed on every request, never stored, so the admin is recovered by
     # editing ``.env``, never the database. Required: the API refuses to start
