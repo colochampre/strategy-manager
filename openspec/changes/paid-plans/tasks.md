@@ -62,7 +62,7 @@ The order is a first cut; each task is planned when it starts.
   IPv6. A read-only check from the VPS showed the listing answered 200 over IPv4 and 401 over IPv6; adding the VPS's
   IPv6 /64 to the filter fixed it with no restart. First run after that: 4 of 50 seats held, none freed.
 - [ ] PP.2 (S2) The seat survey on `/users`, as the approved PP.0.
-- [ ] PP.3 (S3, S4) Plans and their limits on what is active. Route: inline, by the parent. Two PRs, in order:
+- [x] PP.3 (S3, S4) Plans and their limits on what is active. Route: inline, by the parent. Two PRs, in order:
   - [x] PP.3a The plan of a user. `users.plan` (`FREE` by default) and `users.plan_until`; a plan whose date has
     passed counts as Free (PP.4 adds the grace). The admin assigns a plan with an end date
     (`PUT /admin/users/{id}/plan`), recorded in `plan_assignments`, and `/admin/users` reads the plan. The six limits
