@@ -105,6 +105,16 @@ The order is a first cut; each task is planned when it starts.
     - The panel, inline by the parent: the refusal in the enable dialog and the subscribe panel, and the two
       notification sentences, in both locales.
     - Nothing new is stored about a user, so the privacy policy stays as it is.
+
+    Built: the core and the panel inline; the door and the signal path by two writers in parallel, each diff inside
+    its declared surface. RED seen on an assertion for every refusing rule; the tests that guard against refusing
+    too much (the admin, an update that leaves `enabled` alone) proven by mutation; the composition test turns red
+    when the policy wrap or the admin's e-mail is broken. The door locks the user row before the strategy row, as
+    `SuspendAccount` does, and the concurrency tests show the second request waiting, then refused. Backend and
+    frontend gates green. The independent verifier found no blocker. Its advisories: `AllocateCapital`'s
+    `delivery_plan` and the snapshot's flag default to "in plan", so a composition that forgets them fails
+    silently (only `main`'s does, and the composition test pins it); fan-out reads the unwrapped policy, which is
+    harmless since it decides no opening.
   A survey of production on 2026-12-02 found no user other than the admin with an active strategy or subscription,
   so deploying the limits stops nothing that runs today.
 - [ ] PP.4 (S4, S5, S6) A plan that lapses: the grace period, out of plan, the default choice, the notices.
