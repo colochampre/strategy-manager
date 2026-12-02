@@ -62,7 +62,7 @@ The order is a first cut; each task is planned when it starts.
   IPv6. A read-only check from the VPS showed the listing answered 200 over IPv4 and 401 over IPv6; adding the VPS's
   IPv6 /64 to the filter fixed it with no restart. First run after that: 4 of 50 seats held, none freed.
 - [ ] PP.2 (S2) The seat survey on `/users`, as the approved PP.0.
-- [ ] PP.3 (S3, S4) Plans and their limits on what is active. Route: inline, by the parent. Two PRs, in order:
+- [x] PP.3 (S3, S4) Plans and their limits on what is active. Route: inline, by the parent. Two PRs, in order:
   - [x] PP.3a The plan of a user. `users.plan` (`FREE` by default) and `users.plan_until`; a plan whose date has
     passed counts as Free (PP.4 adds the grace). The admin assigns a plan with an end date
     (`PUT /admin/users/{id}/plan`), recorded in `plan_assignments`, and `/admin/users` reads the plan. The six limits
@@ -84,7 +84,7 @@ The order is a first cut; each task is planned when it starts.
       200, `GET /api/admin/users` and the plan route 401 without identity, and no ERROR, CRITICAL or Traceback line
       was logged since the restart. The privacy version is now `2026-12-02-draft-10`, so every user accepts the
       policy again.
-  - [ ] PP.3b The limits. Enabling an own strategy, or subscribing to another author's, beyond the plan is refused at
+  - [x] PP.3b The limits. Enabling an own strategy, or subscribing to another author's, beyond the plan is refused at
     the door. "Out of plan" is computed, never stored: an author's active strategies and a user's active subscriptions
     to others are ranked by creation, and the ones past the limit open nothing on a signal while their closes keep
     running, checked where the author suspension is (LS9) and again inside the pool lock, with a safety event the
@@ -115,6 +115,16 @@ The order is a first cut; each task is planned when it starts.
     `delivery_plan` and the snapshot's flag default to "in plan", so a composition that forgets them fails
     silently (only `main`'s does, and the composition test pins it); fan-out reads the unwrapped policy, which is
     harmless since it decides no opening.
+
+    Delivered: PR #187, merged as `d39cd204ee5a`.
+    - Rehearsed on 2026-12-02 on a copy restored from a fresh backup (3 safety events). The upgrade took 588 ms; the
+      kind check gained the two kinds; every existing row was unchanged, also after a downgrade and upgrade again.
+      Copy dropped. A read-only survey beside it: every user on Free, the admin's e-mail matching one user row, the
+      admin with 4 active strategies, and no user on Free over either limit.
+    - Deployed on 2026-12-02 at 16:12 UTC. Before anything changed, the new code itself found none of the 4 active
+      strategies and 4 active subscriptions out of plan. Then a fresh backup, 0053 to 0054, both services restarted
+      and active, and the panel bundle `d39cd204ee5a` published (pps.6). Afterwards the panel answered 200, the
+      subscribe route 401 without identity, and no ERROR, CRITICAL or Traceback line was logged since the restart.
   A survey of production on 2026-12-02 found no user other than the admin with an active strategy or subscription,
   so deploying the limits stops nothing that runs today.
 - [ ] PP.4 (S4, S5, S6) A plan that lapses: the grace period, out of plan, the default choice, the notices.
