@@ -78,6 +78,8 @@ function EnableDialog({ name, enabling, pending, error, onConfirm, onCancel }: E
                 <p>{t("strategies.enableDialog.openPosition")}</p>
                 <OpenPositionReasonList reasons={openPositionReasons(error)} />
               </>
+            ) : error instanceof ApiError && error.code === "PLAN_LIMIT_REACHED" ? (
+              <p>{t("strategies.enableDialog.planLimit")}</p>
             ) : (
               <p>{t("strategies.row.toggleError")}</p>
             )}

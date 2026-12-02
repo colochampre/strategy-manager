@@ -998,6 +998,7 @@ describe("subscribing", () => {
     [409, { error: "STRATEGY_ARCHIVED", message: "no" }, "strategies.subscribe.refused.archived"],
     [409, { error: "AUTHOR_SUSPENDED", message: "no" }, "strategies.subscribe.refused.paused"],
     [409, { error: "LEVERAGE_ABOVE_STOP_CAP", message: "no" }, "strategies.leverage.aboveCapRefused"],
+    [409, { error: "PLAN_LIMIT_REACHED", message: "no" }, "strategies.subscribe.refused.planLimit"],
     [409, { error: "SOMETHING_NEW", message: "no" }, "strategies.subscribe.refused.failed"],
     [404, "no strategy", "strategies.subscribe.refused.gone"],
     [422, "bad share", "strategies.detail.share.outOfRange"],

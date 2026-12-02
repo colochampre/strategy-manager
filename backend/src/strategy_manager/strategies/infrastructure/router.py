@@ -55,6 +55,9 @@ from strategy_manager.identity.infrastructure.dependencies import (
     ensure_complete_profile,
     require_complete_profile,
 )
+from strategy_manager.identity.infrastructure.plan_door_lock import SqlAlchemyPlanDoor
+from strategy_manager.identity.infrastructure.plan_limits import plan_limits
+from strategy_manager.identity.infrastructure.plan_standing import SqlAlchemyPlanStanding
 from strategy_manager.ledger.application.read_symbol_holdings import ReadSymbolHoldings
 from strategy_manager.ledger.infrastructure.repository import SqlAlchemyLedgerRepository
 from strategy_manager.performance.domain.public_capital import public_capital
@@ -116,6 +119,7 @@ from strategy_manager.strategies.application.replace_allowed_pairs import (
 from strategy_manager.strategies.application.subscriber_locks import SubscribersChanged
 from strategy_manager.strategies.application.update_strategy import (
     UNCHANGED,
+    PlanLimitReached,
     StrategyArchived,
     UnknownStrategy,
     UpdateCommand,
@@ -1132,6 +1136,7 @@ async def update_strategy(
         pool_lock=PoolLockAdapter(session),
         subscribers=_subscribers(session),
         exposure=_exposure(session),
+        plan_door=_plan_door(session),
     )
     try:
         strategy = await use_case.update(
@@ -1161,6 +1166,12 @@ async def update_strategy(
         raise HTTPException(
             status_code=409, detail={"error": "STRATEGY_ARCHIVED", "message": str(exc)}
         ) from exc
+    except PlanLimitReached as exc:
+        # Nothing was written, but the user row lock is still held: end the transaction.
+        await session.rollback()
+        raise HTTPException(
+            status_code=409, detail={"error": "PLAN_LIMIT_REACHED", "message": str(exc)}
+        ) from exc
     except AuthorHasNoDisplayName as exc:
         raise _no_display_name(exc) from exc
     except SubscribersChanged as exc:
@@ -1177,6 +1188,14 @@ async def update_strategy(
 
     events = await SqlAlchemyEnablementLog(session).list_for(strategy_id)
     return await _view(session, user, strategy, events)
+
+
+def _plan_door(session: AsyncSession) -> SqlAlchemyPlanDoor:
+    settings = get_settings()
+    return SqlAlchemyPlanDoor(
+        session,
+        SqlAlchemyPlanStanding(session, plan_limits(settings), settings.admin_email, SystemClock()),
+    )
 
 
 def _exposure(session: AsyncSession) -> StrategyExposureAdapter:

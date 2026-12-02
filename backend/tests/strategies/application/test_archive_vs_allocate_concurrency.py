@@ -613,6 +613,7 @@ def _build_disable_strategy(session: AsyncSession, pool_lock: object) -> UpdateS
         pool_lock=pool_lock,  # type: ignore[arg-type]
         subscribers=guard["subscribers"],
         exposure=guard["exposure"],
+        plan_door=guard["plan_door"],
     )
 
 

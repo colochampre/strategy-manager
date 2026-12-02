@@ -23,8 +23,12 @@ from strategy_manager.identity.infrastructure.dependencies import (
     current_user,
     require_complete_profile,
 )
+from strategy_manager.identity.infrastructure.plan_door_lock import SqlAlchemyPlanDoor
+from strategy_manager.identity.infrastructure.plan_limits import plan_limits
+from strategy_manager.identity.infrastructure.plan_standing import SqlAlchemyPlanStanding
 from strategy_manager.ledger.application.read_symbol_holdings import ReadSymbolHoldings
 from strategy_manager.ledger.infrastructure.repository import SqlAlchemyLedgerRepository
+from strategy_manager.shared.config import get_settings
 from strategy_manager.shared.db import get_session
 from strategy_manager.shared.domain.leverage import (
     MAX_LEVERAGE,
@@ -56,6 +60,7 @@ from strategy_manager.subscriptions.application.errors import (
     AuthorCannotLeave,
     AuthorSuspended,
     NoPoolForMarket,
+    PlanLimitReached,
     StrategyArchived,
     StrategyNotFound,
     SubscriptionNotActive,
@@ -202,6 +207,7 @@ async def subscribe(
         clock=SystemClock(),
         codes=codes,
         spend=SqlAlchemyInviteCodeSpend(session),
+        plan_door=_plan_door(session),
     )
     try:
         subscription = await use_case.subscribe(
@@ -222,6 +228,10 @@ async def subscribe(
         raise _conflict("STRATEGY_ARCHIVED", str(exc)) from exc
     except AuthorSuspended as exc:
         raise _conflict("AUTHOR_SUSPENDED", str(exc)) from exc
+    except PlanLimitReached as exc:
+        # Nothing was written, but the user row lock is still held: end the transaction.
+        await session.rollback()
+        raise _conflict("PLAN_LIMIT_REACHED", str(exc)) from exc
     except LeverageAboveStopCap as exc:
         raise _conflict(exc.reason_code, str(exc)) from exc
     except NoPoolForMarket as exc:
@@ -229,6 +239,14 @@ async def subscribe(
     except AlreadySubscribed as exc:
         raise _conflict("ALREADY_SUBSCRIBED", str(exc)) from exc
     return SubscriptionView.of(subscription)
+
+
+def _plan_door(session: AsyncSession) -> SqlAlchemyPlanDoor:
+    settings = get_settings()
+    return SqlAlchemyPlanDoor(
+        session,
+        SqlAlchemyPlanStanding(session, plan_limits(settings), settings.admin_email, SystemClock()),
+    )
 
 
 @router.get("", response_model=list[SubscriptionView])

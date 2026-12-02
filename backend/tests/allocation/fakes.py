@@ -41,6 +41,23 @@ class ActiveSubscription:
 
 
 @dataclass
+class ScriptedDeliveryPlan:
+    """``DeliveryPlanPort``: the delivery's subscription ranks past its subscriber's plan
+    when ``out_of_plan`` says so. ``asked`` records the delivery of each call and
+    ``events`` is shared with the fakes around it, so a test can prove the read came
+    after the lock."""
+
+    out_of_plan: bool = False
+    asked: list[UUID] = field(default_factory=list)
+    events: list[str] = field(default_factory=list)
+
+    async def is_out_of_plan(self, delivery_id: UUID) -> bool:
+        self.asked.append(delivery_id)
+        self.events.append("delivery_plan")
+        return self.out_of_plan
+
+
+@dataclass
 class ScriptedMarketHoldings:
     """``MarketHoldingsPort`` for tests: the opening is on ``symbol``, on the side
     ``long`` says, and the user holds ``holdings`` there (none by default, so a test

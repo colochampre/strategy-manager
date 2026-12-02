@@ -59,6 +59,11 @@ class StrategyPolicySnapshot:
     # policy port that does not fill it fails SILENTLY: ``AuthorStandingPolicy`` is what
     # fills it, and ``tests/signals/infrastructure/test_suspension_integration.py`` pins its wiring.
     author_suspended: bool = False
+    # The strategy is active but ranks past its author's plan (paid-plans PP.3b, S4): it
+    # opens nothing for anyone, and its closes keep running. Defaults to False, so a policy
+    # port that does not fill it fails SILENTLY: ``PlanStandingPolicy`` is what fills it,
+    # and ``tests/signals/infrastructure/test_out_of_plan_integration.py`` pins its wiring.
+    strategy_out_of_plan: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -187,6 +192,19 @@ class DeliverySubscriptionPort(Protocol):
     The read is committed state of one row, never a remote call."""
 
     async def is_active(self, delivery_id: UUID) -> bool: ...
+
+
+class DeliveryPlanPort(Protocol):
+    """Whether the subscription a delivery serves ranks past its subscriber's plan
+    (paid-plans PP.3b, S4): it is ``ACTIVE``, to another author's strategy, and past the
+    limit of the plan in force. ``AllocateCapital`` asks it inside the pool advisory
+    lock, after the subscription is known active.
+
+    A plain read of committed state, never a row lock: the pool lock comes first and row
+    locks after, everywhere. The strategy's own standing rides the policy snapshot
+    (``strategy_out_of_plan``), not this port."""
+
+    async def is_out_of_plan(self, delivery_id: UUID) -> bool: ...
 
 
 class TradeCapabilityPort(Protocol):

@@ -342,6 +342,19 @@ class CurrentModePort(Protocol):
         ...
 
 
+class SubscriptionPlanPort(Protocol):
+    """Whether a subscription ranks past its subscriber's plan (paid-plans PP.3b, S4): it
+    is ``ACTIVE``, to another author's strategy, and past the limit of the plan in force.
+    The strategy's own standing rides the policy snapshot instead.
+
+    A plain read, never a row lock: it is asked before the pool's advisory lock, and
+    ``AllocateCapital`` asks again in it, so a stale answer here is refused there.
+
+    Implemented by ``identity.infrastructure.plan_standing.SqlAlchemyPlanStanding``."""
+
+    async def subscription_out_of_plan(self, subscription_id: UUID) -> bool: ...
+
+
 class TradeCapabilityPort(Protocol):
     """Whether an exchange's active key can trade, answered from the value
     recorded when the key was saved -- never from the venue and never by

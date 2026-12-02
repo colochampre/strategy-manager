@@ -22,6 +22,7 @@ from uuid import UUID, uuid4
 from strategy_manager.allocation.application.ports import (
     AdvisoryLockPort,
     CommitPort,
+    DeliveryPlanPort,
     DeliverySubscriptionPort,
     MarketHoldingsPort,
     PoolBalancePort,
@@ -75,6 +76,12 @@ SUBSCRIPTION_NOT_ACTIVE_SKIP_REASON = "SUBSCRIPTION_NOT_ACTIVE"
 # keeps its positions and only stops opening. Closes never reach this method.
 ACCOUNT_SUSPENDED_SKIP_REASON = "ACCOUNT_SUSPENDED"
 AUTHOR_SUSPENDED_SKIP_REASON = "AUTHOR_SUSPENDED"
+# Paid plans (PP.3b, S4): the strategy ranks past its author's plan, or the delivery's
+# subscription ranks past its subscriber's, while this opening was queued or at the door.
+# Like a suspension, neither disables anything: the positions stay, their closes keep
+# running, and only a NEW opening is refused.
+STRATEGY_OUT_OF_PLAN_SKIP_REASON = "STRATEGY_OUT_OF_PLAN"
+SUBSCRIPTION_OUT_OF_PLAN_SKIP_REASON = "SUBSCRIPTION_OUT_OF_PLAN"
 
 
 class UnknownPoolError(DomainError):
@@ -146,6 +153,7 @@ class AllocateCapital:
         trade_capability: TradeCapabilityPort,
         subscription_state: DeliverySubscriptionPort,
         market_holdings: MarketHoldingsPort,
+        delivery_plan: DeliveryPlanPort | None = None,
     ) -> None:
         self._strategy_policy = strategy_policy
         self._pool_balance = pool_balance
@@ -160,6 +168,10 @@ class AllocateCapital:
         self._trade_capability = trade_capability
         self._subscription_state = subscription_state
         self._market_holdings = market_holdings
+        # Optional only so the construction sites that are not about the plan keep
+        # working; ``main`` always passes it, and the composition test pins that (a
+        # ``None`` here is the subscription's standing silently never asked).
+        self._delivery_plan = delivery_plan
 
     async def allocate(self, command: AllocateCommand) -> AllocationResult:
         # The reservations are the DELIVERY's user's (multi-user design AD5 and
@@ -295,6 +307,17 @@ class AllocateCapital:
                 f"{command.strategy_id}: {AUTHOR_SUSPENDED_SKIP_REASON}, the strategy's "
                 f"author was suspended while this opening was queued; no capital reserved",
             )
+        # The strategy's plan standing (paid-plans PP.3b, S4), from the same policy read: an
+        # author who enabled another strategy while this opening waited can push this one
+        # past the limit. Counted on committed state; a disabled strategy never reaches here.
+        if policy.strategy_out_of_plan:
+            return await self._skip_in_lock(
+                command,
+                STRATEGY_OUT_OF_PLAN_SKIP_REASON,
+                f"in-lock re-check skips signal {command.signal_id} for strategy "
+                f"{command.strategy_id}: {STRATEGY_OUT_OF_PLAN_SKIP_REASON}, the strategy "
+                f"ranks past its author's plan; no capital reserved",
+            )
 
         # A user's own action, so an INFO and not a WARNING. It MUST follow
         # ``acquire``: ``Leave`` takes this lock, so whichever goes first is
@@ -317,6 +340,20 @@ class AllocateCapital:
                 granted=Decimal("0"),
                 reservation_id=None,
                 skip_reason=SUBSCRIPTION_NOT_ACTIVE_SKIP_REASON,
+            )
+
+        # The subscription's plan standing (paid-plans PP.3b, S4): asked only of a
+        # subscription still active, since a leaving one is not this rule's to refuse.
+        if self._delivery_plan is not None and await self._delivery_plan.is_out_of_plan(
+            command.delivery_id
+        ):
+            return await self._skip_in_lock(
+                command,
+                SUBSCRIPTION_OUT_OF_PLAN_SKIP_REASON,
+                f"in-lock re-check skips signal {command.signal_id}, delivery "
+                f"{command.delivery_id} of strategy {command.strategy_id}: "
+                f"{SUBSCRIPTION_OUT_OF_PLAN_SKIP_REASON}, the subscription ranks past its "
+                f"subscriber's plan; no capital reserved",
             )
 
         # W1: the pool flag, re-read from committed state now that the lock is

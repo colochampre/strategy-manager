@@ -108,6 +108,8 @@
       "OPENING_REFUSED_LEVERAGE_CAP": "El apalancamiento que eligió (<num>{{requested}}x</num>) supera los <num>{{max}}x</num> que permite el stop de la estrategia. No se reservó capital. Redúzcalo en Mis suscripciones.",
       "OPENING_REFUSED_ACCOUNT_SUSPENDED": "Su cuenta está suspendida. No se reservó capital.",
       "OPENING_REFUSED_AUTHOR_SUSPENDED": "El autor de la estrategia está suspendido. No se reservó capital.",
+      "OPENING_REFUSED_STRATEGY_OUT_OF_PLAN": "La estrategia excede el plan de su autor. No se reservó capital.",
+      "OPENING_REFUSED_SUBSCRIPTION_OUT_OF_PLAN": "Esta suscripción excede su plan. No se reservó capital. Deje otra suscripción para conservar esta.",
       "EXCHANGE_KEY_READ_ONLY": "Su clave de {{exchange}} es de solo lectura, así que no puede operar en vivo. No se reservó capital. Guarde una clave que pueda operar.",
       "EXCHANGE_HAS_NO_KEY": "Usted no tiene una clave de {{exchange}}. No se reservó capital. Vincule una clave que pueda operar.",
       "MARGIN_NOT_ISOLATED": "Su cuenta de {{exchange}} no está en margen aislado. No se reservó capital.",
@@ -558,7 +560,8 @@
       "enable": "Activar",
       "disable": "Desactivar",
       "pending": "Guardando…",
-      "openPosition": "Esta estrategia todavía tiene una posición abierta o capital en uso, por lo que aún no se puede desactivar. Ciérrela primero."
+      "openPosition": "Esta estrategia todavía tiene una posición abierta o capital en uso, por lo que aún no se puede desactivar. Ciérrela primero.",
+      "planLimit": "Su plan ya tiene activas todas las estrategias que permite. Desactive otra primero."
     },
     "leave": {
       "confirmTitle": "¿Salir de {{name}}?",
@@ -664,6 +667,7 @@
         "already": "Ya está suscrito a esta estrategia.",
         "archived": "Esta estrategia está archivada y no acepta suscriptores.",
         "paused": "Esta estrategia está en pausa y no acepta suscriptores.",
+        "planLimit": "Su plan ya tiene todas las suscripciones que permite. Deje otra primero.",
         "gone": "Esta estrategia ya no acepta suscriptores.",
         "failed": "La suscripción no se guardó. Inténtelo de nuevo."
       }

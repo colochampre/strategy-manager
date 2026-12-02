@@ -188,6 +188,22 @@ describe("NotificationsPage", () => {
       "SAFETY",
     ],
     [
+      "an opening refused for a strategy beyond its author's plan (PP.3b)",
+      item({ kind: "SAFETY", event: "OPENING_REFUSED", reason: "OPENING_REFUSED_STRATEGY_OUT_OF_PLAN" }),
+      "Opening refused in Alpha",
+      "The strategy is beyond its author's plan. No capital was reserved.",
+      "Safety",
+      "SAFETY",
+    ],
+    [
+      "an opening refused for a subscription beyond the user's plan (PP.3b)",
+      item({ kind: "SAFETY", event: "OPENING_REFUSED", reason: "OPENING_REFUSED_SUBSCRIPTION_OUT_OF_PLAN" }),
+      "Opening refused in Alpha",
+      "This subscription is beyond your plan. No capital was reserved. Leave another subscription to keep this one.",
+      "Safety",
+      "SAFETY",
+    ],
+    [
       "a seat lowered by the author's wider stop (RD.9)",
       item({
         id: "lowered:1",

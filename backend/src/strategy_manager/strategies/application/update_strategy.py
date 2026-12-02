@@ -47,6 +47,7 @@ from strategy_manager.strategies.application.ports import (
     AuthorNamesPort,
     CommitPort,
     EnablementLogPort,
+    PlanDoorPort,
     PoolLockPort,
     StrategyExposure,
     StrategyExposurePort,
@@ -87,6 +88,11 @@ class StrategyArchived(DomainError):
     precedent (design.md § 8, "Archived strategies are read-only"). This is
     stricter than merely refusing to re-enable one: EVERY field is frozen,
     so a client cannot rename or re-scope a retired strategy either."""
+
+
+class PlanLimitReached(DomainError):
+    """The author already has as many active strategies as their plan allows
+    (paid-plans S3): turning one more on is refused. Disabling is never refused."""
 
 
 class OpenPosition(DomainError):
@@ -205,7 +211,9 @@ class UpdateStrategy:
         pool_lock: PoolLockPort,
         subscribers: StrategySubscribersPort,
         exposure: StrategyExposurePort,
+        plan_door: PlanDoorPort,
     ) -> None:
+        self._plan_door = plan_door
         self._repository = repository
         self._commit = commit
         self._enablement_log = enablement_log
@@ -228,22 +236,33 @@ class UpdateStrategy:
         # the cap is only known under the row lock, and a stop that lowers it lowers
         # the subscribers' seats in the same transaction, which is a write to every
         # subscriber's pool. It is judged from the request for the same reason.
+        #
+        # A request that turns the strategy ON also takes the author's user row
+        # ``FOR UPDATE`` (paid-plans PP.3b): the plan's limit is counted under it, so two
+        # enables at the limit cannot both pass. It comes after any pool lock and BEFORE
+        # the strategy row, as ``SuspendAccount`` orders them. Like the disable, it is
+        # judged from the request: ``enabled=True`` on an enabled strategy locks and
+        # counts nothing it would refuse.
         disabling = command.enabled is False
+        enabling = command.enabled is True
         locking = disabling or command.stop_loss_pct is not None
         locked: frozenset[int] = frozenset()
         subscribers: list[SubscriberPool] = []
         pool: tuple[str, str, str] | None = None
-        if locking:
+        if locking or enabling:
             unlocked = await self._repository.get_by_id(command.strategy_id)
             if unlocked is None:
                 raise UnknownStrategy(f"no strategy registered under id {command.strategy_id}")
-            # A strategy's pool is immutable (see this module's docstring).
-            pool = (
-                unlocked.policy.exchange.value,
-                unlocked.policy.venue.value,
-                unlocked.policy.settlement_currency.value,
-            )
-            locked = await self._locks.acquire(command.strategy_id)
+            if locking:
+                # A strategy's pool is immutable (see this module's docstring).
+                pool = (
+                    unlocked.policy.exchange.value,
+                    unlocked.policy.venue.value,
+                    unlocked.policy.settlement_currency.value,
+                )
+                locked = await self._locks.acquire(command.strategy_id)
+            if enabling:
+                await self._plan_door.lock_user(unlocked.author_id)
 
         strategy = await self._repository.get_by_id_for_update(command.strategy_id)
         if strategy is None:
@@ -270,6 +289,20 @@ class UpdateStrategy:
                     subscribers=subscribers,
                     action="disable",
                     log=logger,
+                )
+
+        if enabling and not strategy.enabled:
+            limit = await self._plan_door.strategies_at_limit(strategy.author_id)
+            if limit is not None:
+                logger.warning(
+                    "strategy enable refused, plan limit reached: strategy=%s author=%s limit=%d",
+                    strategy.id,
+                    strategy.author_id,
+                    limit,
+                )
+                raise PlanLimitReached(
+                    f"your plan allows {limit} active strategies and you have {limit}; "
+                    "disable one, or move to a plan with room, to turn this one on"
                 )
 
         # On turning public or LINK, not on being so: a strategy made public before

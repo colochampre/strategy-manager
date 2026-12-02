@@ -147,6 +147,21 @@ class AuthorNamesPort(Protocol):
     async def has_display_name(self, user_id: UUID) -> bool: ...
 
 
+class PlanDoorPort(Protocol):
+    """The plan limit on enabling a strategy (paid-plans S3, PP.3b)."""
+
+    async def lock_user(self, user_id: UUID) -> None:
+        """The user's row ``FOR UPDATE`` until the transaction ends, so two enables of
+        one author count one after the other. Taken after any pool lock and BEFORE the
+        strategy row, the order ``SuspendAccount`` takes them in."""
+        ...
+
+    async def strategies_at_limit(self, user_id: UUID) -> int | None:
+        """The limit when the user already has that many active strategies; ``None``
+        when there is room, and for the admin, who has no limit."""
+        ...
+
+
 @dataclass(frozen=True, slots=True)
 class ListedCode:
     """A live invitation code as its author's list shows it: never the code, only

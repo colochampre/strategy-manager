@@ -139,6 +139,22 @@ class UserPoolPort(Protocol):
         ...
 
 
+class PlanDoorPort(Protocol):
+    """The plan limit on subscribing to another author's strategy (paid-plans S3, PP.3b)."""
+
+    async def lock_user(self, user_id: UUID) -> None:
+        """The user's row ``FOR UPDATE`` until the transaction ends, so two requests of
+        one user count one after the other. Taken before any strategy or subscription
+        row, the order ``SuspendAccount`` takes them in."""
+        ...
+
+    async def subscriptions_at_limit(self, user_id: UUID) -> int | None:
+        """The limit when the user already has that many active subscriptions to
+        strategies other users author; ``None`` when there is room, and for the admin,
+        who has no limit."""
+        ...
+
+
 class OpenAllocationPort(Protocol):
     async def holds_open_allocation(
         self, user_id: UUID, strategy_id: UUID, market: Market

@@ -114,7 +114,12 @@ from tests.allocation.fakes import (
 )
 from tests.execution.fakes import OneRegistry, RecordingOrderOutcomes, RecordingSettleOutcomes
 from tests.owner import OWNER_ID, ensure_delivery, ensure_pool, seed_snapshot
-from tests.signals.fakes import FakeTradeCapability, RecordingSignalOutcomes, in_both_modes
+from tests.signals.fakes import (
+    FakeTradeCapability,
+    RecordingSignalOutcomes,
+    ScriptedSubscriptionPlan,
+    in_both_modes,
+)
 from tests.signals.infrastructure.conftest import seed_strategy
 from tests.subscriptions.infrastructure import seeds
 
@@ -589,6 +594,7 @@ async def test_the_open_waits_for_the_close_to_settle_then_grants_the_freed_bala
             allocation_modes=RecordedModes(),
             close_after_open=OpeningsSettled(),
             safety_events=SqlAlchemySafetyEventWriter(session, clock),
+            plan_standing=ScriptedSubscriptionPlan(),
         )
         return handler, open_after_close
 
