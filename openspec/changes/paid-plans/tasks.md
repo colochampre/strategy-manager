@@ -61,7 +61,7 @@ The order is a first cut; each task is planned when it starts.
   401 (`10000 Authentication error`): the filter held only the IPv4 address, and the worker reaches Cloudflare over
   IPv6. A read-only check from the VPS showed the listing answered 200 over IPv4 and 401 over IPv6; adding the VPS's
   IPv6 /64 to the filter fixed it with no restart. First run after that: 4 of 50 seats held, none freed.
-- [ ] PP.2 (S2) The seat survey on `/users`, as the approved PP.0, and assigning a plan from the same table, as the
+- [x] PP.2 (S2) The seat survey on `/users`, as the approved PP.0, and assigning a plan from the same table, as the
   approved ex23 (D7). Plan, in units:
   - The backend (a writer, in parallel with the next). Migration 0055 stores the survey (D8); the seat margin job
     writes it on every run and frees Free users' seats before paying users', the admin's last (D4: PP.1 ordered by
@@ -97,6 +97,15 @@ The order is a first cut; each task is planned when it starts.
   - Not this change: `test_open_positions_read_only.py` expects a vault with no credential, and fails when the
     suite is run in batches that put `accounts` or `execution` right before `performance`. It passes in the real
     order, where a folder in between cleans them up. The test depends on order; worth isolating some day.
+
+  Delivered: PR #189, merged as `8ddd6d56eb23`.
+  - Rehearsed on 2026-12-03 on a copy restored from a fresh backup (4 active users, none deleted). The upgrade took
+    656 ms and created both tables with their 8 named constraints, empty; every existing row was unchanged, also
+    after a downgrade and upgrade again. Copy dropped.
+  - Deployed on 2026-12-03 at 15:30 UTC: a fresh backup, 0054 to 0055, both services restarted and active, and the
+    panel bundle `8ddd6d56eb23` published (pps.6). Afterwards the panel answered 200, the seats route 401 without
+    identity, and no ERROR, CRITICAL or Traceback line was logged since the restart. No survey was stored yet: the
+    margin job writes the first one on its next run.
   - The "Until" field is the native date input, as the alert expiry's is, not ex23's formatted text.
   - Privacy version `2026-12-02-draft-11`: a `seat` item after the plan, and the administrator's sentence names
     the access seat.
