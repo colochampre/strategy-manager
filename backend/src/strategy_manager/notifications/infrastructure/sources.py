@@ -25,7 +25,7 @@ from collections.abc import Collection, Sequence
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from strategy_manager.execution.domain.execution_attempt import ExecutionCause
@@ -45,6 +45,7 @@ from strategy_manager.notifications.application.ports import (
     ManualPositionFacts,
     NoticeFacts,
     OperationFacts,
+    PlanLapseFacts,
     ReconciledCloseFacts,
     RefusalFacts,
     VenueMismatchFacts,
@@ -454,6 +455,27 @@ class SqlAlchemyLoweredSeatSource:
             )
             for row in rows.all()
         ]
+
+
+class SqlAlchemyPlanLapseSource:
+    """Implements ``PlanLapseSourcePort``: the user's own stored paid plan. A deleted
+    account keeps its plan row and is told nothing."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def plan_lapse(self, user_id: UUID) -> PlanLapseFacts | None:
+        row = (
+            await self._session.execute(
+                text(
+                    "SELECT plan, plan_until FROM users "
+                    "WHERE id = :id AND deleted_at IS NULL "
+                    "AND plan <> 'FREE' AND plan_until IS NOT NULL"
+                ),
+                {"id": user_id},
+            )
+        ).one_or_none()
+        return None if row is None else PlanLapseFacts(plan=row[0], plan_until=row[1])
 
 
 class SqlAlchemyAlertExpirySource:

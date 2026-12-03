@@ -263,6 +263,10 @@ class StrategyView(BaseModel):
     capital: Money | None
     # When the strategy was registered, for My strategies' sort by age (tasks.md L.1).
     created_at: datetime | None
+    # Whether the author's plan keeps it from opening (paid-plans PP.4): active and ranked
+    # past the plan's limit, so it opens nothing while its closes keep running. The
+    # author's own view alone: no other reader's view carries it.
+    out_of_plan: bool
 
     @classmethod
     def of(
@@ -273,6 +277,7 @@ class StrategyView(BaseModel):
         secret_last4: str,
         counts: SubscriberCounts,
         capital: Decimal | None,
+        out_of_plan: bool,
     ) -> "StrategyView":
         return cls(
             id=strategy.id,
@@ -296,6 +301,7 @@ class StrategyView(BaseModel):
             live_subscribers=counts.live,
             capital=capital,
             created_at=strategy.created_at,
+            out_of_plan=out_of_plan,
         )
 
 
@@ -351,6 +357,7 @@ async def _view(
     last4s = await _own(session, user).secret_last4s([strategy.id])
     counts = await _subscriber_counts(session, [strategy.id])
     capitals = await _capitals(session, [strategy.id])
+    out_of_plan = await _out_of_plan(session, user)
     return StrategyView.of(
         strategy,
         uptime(events, datetime.now(UTC)),
@@ -358,7 +365,17 @@ async def _view(
         last4s[strategy.id],
         counts[strategy.id],
         capitals[strategy.id],
+        strategy.id in out_of_plan,
     )
+
+
+async def _out_of_plan(session: AsyncSession, user: User) -> frozenset[UUID]:
+    """The ids of ``user``'s active strategies their plan keeps from opening."""
+    settings = get_settings()
+    standing = SqlAlchemyPlanStanding(
+        session, plan_limits(settings), settings.admin_email, SystemClock()
+    )
+    return await standing.out_of_plan_strategies(user.id)
 
 
 class EnablementEventView(BaseModel):
@@ -932,6 +949,7 @@ async def list_strategies(
     last4s = await _own(session, user).secret_last4s([strategy.id for strategy in strategies])
     counts = await _subscriber_counts(session, [strategy.id for strategy in strategies])
     capitals = await _capitals(session, [strategy.id for strategy in strategies])
+    out_of_plan = await _out_of_plan(session, user)
     now = datetime.now(UTC)
     return [
         StrategyView.of(
@@ -941,6 +959,7 @@ async def list_strategies(
             last4s[strategy.id],
             counts[strategy.id],
             capitals[strategy.id],
+            strategy.id in out_of_plan,
         )
         for strategy in strategies
     ]

@@ -4,6 +4,8 @@ import { Link } from "react-router";
 
 import { ageOrder, NO_PUBLIC_FIGURES, publicFigures, seatFigures, sortFigure } from "@/features/strategies/card-figures";
 import { DEFAULT_SORT, nextSort, sortCards } from "@/features/strategies/card-sort";
+import { OutOfPlanTag } from "@/features/strategies/OutOfPlanTag";
+import { PlanGraceNotice } from "@/features/strategies/PlanGraceNotice";
 import { readStored } from "@/features/strategies/share-value";
 import { SortControl } from "@/features/strategies/SortControl";
 import { matchesName, NoMatch, StrategySearch } from "@/features/strategies/StrategySearch";
@@ -33,6 +35,7 @@ import type { HeldSubscription, PublicStrategy } from "@/shared/api/types";
 function seatState(held: HeldSubscription, t: (key: string) => string): { tone: DotTone; label: string } {
   if (held.status !== "ACTIVE") return { tone: "off", label: t("strategies.subscriptions.leaving") };
   if (held.author_suspended) return { tone: "paused", label: t("strategies.subscriptions.paused") };
+  if (held.out_of_plan) return { tone: held.strategy_enabled ? "gain" : "off", label: t("strategies.outOfPlan.dot") };
   return held.strategy_enabled
     ? { tone: "gain", label: t("strategies.detail.enabled") }
     : { tone: "off", label: t("strategies.detail.disabled") };
@@ -49,6 +52,7 @@ export function MySubscriptionsPage() {
   const [sort, setSort] = useState(DEFAULT_SORT);
   return (
     <div className="flex flex-col gap-4">
+      <PlanGraceNotice />
       <ToolbarCard
         search={<StrategySearch value={query} onChange={setQuery} />}
         sort={<SortControl sort={sort} onChange={(key) => setSort((current) => nextSort(current, key))} />}
@@ -144,6 +148,11 @@ function HeldList({ query, sort }: { query: string; sort: typeof DEFAULT_SORT })
             <NameCell
               to={subscription.authored ? `/strategies/${subscription.strategy_id}` : `/strategies/explore/${subscription.strategy_id}`}
               name={subscription.strategy_name}
+              tag={
+                subscription.out_of_plan && subscription.status === "ACTIVE" ? (
+                  <OutOfPlanTag kind="subscription" placement={placement} />
+                ) : undefined
+              }
               dot={<StateDot tone={state.tone} label={state.label} testId="subscription-enabled" placement={placement} />}
             />
           ),

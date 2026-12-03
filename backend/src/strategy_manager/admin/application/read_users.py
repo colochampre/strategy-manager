@@ -7,7 +7,7 @@ from uuid import UUID
 
 from strategy_manager.admin.application.ports import UserExchange, UsersSourcePort
 from strategy_manager.identity.domain.access_seats import UserSeat
-from strategy_manager.identity.domain.plan import Plan
+from strategy_manager.identity.domain.plan import Plan, effective_plan, grace_until
 from strategy_manager.identity.domain.profile import Profile
 from strategy_manager.shared.domain.mode import Mode
 
@@ -31,6 +31,10 @@ class UserState:
     #: runs until, ``None`` on Free. A date that has passed means it counts as Free.
     plan: Plan
     plan_until: datetime | None
+    #: The plan in force now, the grace counted (paid-plans PP.4), and when the grace
+    #: ends while the user is in it, so the panel copies no rule.
+    plan_in_force: Plan
+    grace_until: datetime | None
     #: What the last seat survey stored of the user (paid-plans PP.2, D8), or
     #: ``None`` when no survey has reached them.
     seat: UserSeat | None
@@ -47,7 +51,7 @@ class ReadUsers:
     def __init__(self, source: UsersSourcePort) -> None:
         self._source = source
 
-    async def read(self) -> tuple[UserState, ...]:
+    async def read(self, now: datetime) -> tuple[UserState, ...]:
         users = await self._source.users()
         coverage = await self._source.coverage()
         subscriptions = await self._source.live_subscriptions()
@@ -71,6 +75,8 @@ class ReadUsers:
                 suspended_at=user.suspended_at,
                 plan=user.plan,
                 plan_until=user.plan_until,
+                plan_in_force=effective_plan(user.plan, user.plan_until, now),
+                grace_until=grace_until(user.plan, user.plan_until, now),
                 seat=seats.get(user.id),
             )
             for user in users

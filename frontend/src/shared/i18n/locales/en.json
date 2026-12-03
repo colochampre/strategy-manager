@@ -88,6 +88,8 @@
       "LEVERAGE_LOWERED": "Leverage lowered in {{strategy}}",
       "ALERT_EXPIRING_7": "Your TradingView alert expires soon",
       "ALERT_EXPIRING_0": "Your TradingView alert expires today",
+      "PLAN_GRACE_STARTED": "Your {{plan}} plan has expired",
+      "PLAN_GRACE_ENDING": "The grace of your {{plan}} plan ends tomorrow",
       "MANUAL_POSITION": "Position outside the system on {{pair}}",
       "RECONCILED_CLOSE": "Position closed outside the system on {{pair}}",
       "MANUAL_REDUCTION": "Position reduced outside the system on {{pair}}",
@@ -120,6 +122,8 @@
       "LEVERAGE_LOWERED": "The stop of {{strategy}} changed, so your leverage went from <num>{{from}}x</num> to <num>{{to}}x</num>. A position already open keeps its own.",
       "ALERT_EXPIRING_7": "The alert of {{strategy}} expires on <num>{{date}}</num>, in 7 days. Renew it in TradingView and update the date in the strategy.",
       "ALERT_EXPIRING_0": "The alert of {{strategy}} expires on <num>{{date}}</num>. If you already renewed it, update the date in the strategy; if not, the strategy will stop receiving signals.",
+      "PLAN_GRACE_STARTED": "You have 7 days of grace, until <num>{{date}}</num>. Choose what stays active with Free in My strategies.",
+      "PLAN_GRACE_ENDING": "Whatever goes past Free stops opening positions on <num>{{stopsOn}}</num>; its closes keep running.",
       "MANUAL_POSITION": "Your {{exchange}} account holds a <num>{{pair}}</num> position that no strategy opened. If you opened it yourself, there is nothing to do: no strategy counts it. It leaves this list when the position closes.",
       "RECONCILED_CLOSE": "Your {{side}} position on <num>{{pair}}</num> was closed at the exchange outside the system. The close was recorded at an estimated price of <num>{{price}}</num>, so its result may differ slightly.",
       "MANUAL_REDUCTION": "Your {{exchange}} position on <num>{{pair}}</num> was reduced outside the system, so what your strategies record is above what the exchange holds. To bring them level, close the position by hand at the exchange. It leaves this list when the two match again.",
@@ -251,6 +255,7 @@
       "noLimit": "No limit",
       "change": "Change the plan",
       "until": "{{plan}} until {{date}}.",
+      "grace": "{{plan}} in grace until {{date}}.",
       "noSeat": "No seat.",
       "noSeatSince": "No seat since {{date}}: {{reason}}.",
       "MARGIN": "freed to keep the margin",
@@ -527,6 +532,51 @@
   },
   "strategies": {
     "title": "Strategies",
+    "outOfPlan": {
+      "tag": "Out of plan",
+      "dot": "Out of plan: it opens no new positions; its closes keep running.",
+      "tip": {
+        "strategy": "It is beyond your plan. It opens no new positions; its closes keep running.",
+        "subscription": "It is beyond your plan. It opens no new positions; its closes keep running."
+      }
+    },
+    "grace": {
+      "plan": {
+        "ownStrategies_one": "{{count}} own strategy",
+        "ownStrategies_other": "{{count}} own strategies",
+        "subscriptions_one": "{{count}} subscription",
+        "subscriptions_other": "{{count}} subscriptions"
+      },
+      "title": "Your {{plan}} plan expired on {{lapsed}}. The grace lasts until {{until}}.",
+      "titleTomorrow": "The grace of your {{plan}} plan ends tomorrow, on {{until}}.",
+      "titleToday": "The grace of your {{plan}} plan ends today, on {{until}}.",
+      "body": "Until then everything keeps working. After that, with {{fallback}} {{limits}} stay active; today you have {{activeStrategies}} and {{activeSubscriptions}}. Choose which; if you do not, the oldest stay.",
+      "bodyLast": "After that, with {{fallback}} {{limits}} stay active; today you have {{activeStrategies}} and {{activeSubscriptions}}. If you do not choose, the oldest stay.",
+      "choose": "Choose what stays active",
+      "chosen": "You chose what stays active with {{fallback}}: {{kept}}. Whatever else stops opening positions on {{stopsOn}}.",
+      "chosenNothing": "nothing",
+      "change": "Change",
+      "dialog": {
+        "title": "What stays active with {{fallback}}",
+        "description": "From {{stopsOn}}, what you do not choose stops opening new positions; the ones already open close with their strategy, as always. You can change the choice until then.",
+        "count": "{{chosen}} of {{limit}}",
+        "since": "since {{date}}",
+        "openPositions_one": "{{count}} open position",
+        "openPositions_other": "{{count}} open positions",
+        "bySubscription": "{{strategy}}, by {{author}}",
+        "full": "You already chose {{limit}} of {{limit}}. Uncheck another to choose this one.",
+        "note": "The oldest come checked: the ones that would stay if you choose nothing.",
+        "cancel": "Cancel",
+        "save": "Save",
+        "saving": "Saving…",
+        "refused": {
+          "notInGrace": "The grace has ended, so the choice can no longer be changed.",
+          "notActive": "Something you chose is no longer active. Choose again.",
+          "overTheLimit": "You chose more than {{fallback}} allows.",
+          "unknown": "The choice could not be saved. Try again."
+        }
+      }
+    },
     "archivedToggle": "Show archived",
     "table": {
       "title": {
@@ -1630,6 +1680,7 @@
         "acceptances": "Every acceptance of the terms and of this policy: which version you accepted and when.",
         "suspension": "If the administrator suspends your account, the date of the suspension.",
         "plan": "Your plan and the date it runs until, and every plan the administrator assigns you: which plan, until when and when it was assigned.",
+        "planChoice": "During the grace of a plan that lapsed, which of your strategies and subscriptions you choose to keep active, and when you chose. The choice counts only for that plan's date.",
         "seat": "Whether you hold one of the service's access seats, the last sign-in Cloudflare Access reports, and, if you lose the seat, when and why. It is checked every ten minutes.",
         "logs": "A technical log of the requests the server answers: when each happened, what was asked and the result.",
         "messages": "What you write to us, and the address you write from.",

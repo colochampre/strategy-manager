@@ -72,13 +72,15 @@ interface NameCellProps {
   dot: ReactNode;
   archived?: boolean;
   capped?: boolean;
+  /** What sits after the name: the tag of a row out of plan (PP.4). */
+  tag?: ReactNode;
 }
 
 /**
  * The dot and the strategy's name, the name a link to its page (S15). `capped` stops a long name at 12rem with an
  * ellipsis, the whole name in its tooltip, so it cannot push a wide table past its box (My strategies, L20).
  */
-export function NameCell({ to, name, dot, archived = false, capped = false }: NameCellProps) {
+export function NameCell({ to, name, dot, archived = false, capped = false, tag }: NameCellProps) {
   const { t } = useTranslation();
   return (
     <span className="inline-flex items-center gap-2">
@@ -91,6 +93,7 @@ export function NameCell({ to, name, dot, archived = false, capped = false }: Na
         {name}
       </Link>
       {archived && <span className="text-[11px] uppercase tracking-wide text-ink-3">{t("strategies.row.archived")}</span>}
+      {tag}
     </span>
   );
 }

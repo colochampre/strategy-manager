@@ -232,7 +232,8 @@ async def test_the_plan_ranks_are_zero_for_free_and_a_lapsed_plan_and_above_for_
         for user_id, plan, until in (
             (pro_id, "PRO", NOW + timedelta(days=30)),
             (premium_id, "PREMIUM", NOW + timedelta(days=30)),
-            (lapsed_id, "PRO", NOW - timedelta(days=1)),
+            # Past its grace too (seven days): a plan in its grace still counts.
+            (lapsed_id, "PRO", NOW - timedelta(days=8)),
         ):
             await session.execute(
                 text("UPDATE users SET plan = :plan, plan_until = :until WHERE id = :id"),

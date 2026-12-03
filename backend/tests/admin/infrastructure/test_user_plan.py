@@ -16,6 +16,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from strategy_manager.identity.domain.plan import GRACE
 from strategy_manager.main import create_app
 from strategy_manager.shared import db as shared_db
 from tests.identity_auth import ADMIN_HEADERS, OTHER_HEADERS, seed_admin, sign_in_as_admin
@@ -118,6 +119,44 @@ async def test_a_new_user_is_listed_on_free_with_no_date(
 
     assert entry.get("plan") == "FREE"
     assert entry.get("plan_until", "no plan_until field") is None
+
+
+async def _set_plan(factory: Factory, user_id: UUID, plan: str, until: datetime | None) -> None:
+    async with factory() as session:
+        await session.execute(
+            text("UPDATE users SET plan = :plan, plan_until = :until WHERE id = :id"),
+            {"plan": plan, "until": until, "id": user_id},
+        )
+        await session.commit()
+
+
+async def test_the_list_names_the_plan_in_force_and_the_end_of_the_grace(
+    pg_session_factory: Factory,  # noqa: F811
+    admin: AsyncClient,
+) -> None:
+    now = datetime.now(UTC)
+    cases = {
+        "running": ("PRO", now + timedelta(days=3), "PRO", False),
+        "in_grace": ("PREMIUM", now - timedelta(days=1), "PREMIUM", True),
+        "last_minute": ("PRO", now - GRACE + timedelta(minutes=5), "PRO", True),
+        "over": ("PRO", now - GRACE - timedelta(minutes=5), "FREE", False),
+        "free": ("FREE", None, "FREE", False),
+    }
+    emails: dict[str, str] = {}
+    for name, (plan, until, _, _) in cases.items():
+        user_id, emails[name] = await _user(pg_session_factory)
+        await _set_plan(pg_session_factory, user_id, plan, until)
+
+    for name, (plan, until, in_force, in_grace) in cases.items():
+        entry = await _listed(admin, emails[name])
+        assert entry.get("plan_in_force") == in_force, name
+        assert entry["plan"] == plan, name
+        grace = entry.get("grace_until", "no grace_until field")
+        if in_grace:
+            assert until is not None
+            assert datetime.fromisoformat(grace) == until + GRACE, name
+        else:
+            assert grace is None, name
 
 
 async def test_the_admin_assigns_a_plan_and_it_is_stored_recorded_and_listed(

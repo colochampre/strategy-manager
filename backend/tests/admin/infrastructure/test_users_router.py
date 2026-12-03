@@ -55,6 +55,8 @@ BODY_KEYS = {
     "suspended_at",
     "plan",
     "plan_until",
+    "plan_in_force",
+    "grace_until",
     "seat",
 }
 

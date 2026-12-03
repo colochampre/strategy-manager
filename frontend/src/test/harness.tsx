@@ -388,9 +388,54 @@ export function adminUser(overrides: Record<string, unknown> = {}) {
     identity: { first_name: "Ana María", last_name: "Pérez", cuit: "20123456786", country: "AR" },
     plan: "FREE",
     plan_until: null,
+    // What the server says is in force and, while in grace, until when (PP.4): the stored plan unless a test says it
+    // lapsed. The panel copies no rule, so a test that lapses a plan names `plan_in_force` itself.
+    plan_in_force: overrides.plan ?? "FREE",
+    grace_until: null,
     seat: null,
     ...overrides,
   };
+}
+
+/**
+ * `GET /api/me/plan` as ex24 draws it (PP.4): María's Pro ended on Dec 1, 2026 and the grace runs until Dec 8; Free allows
+ * 2 strategies and 2 subscriptions, she has 4 and 3 active, and the oldest of each come marked, as they stay by default.
+ */
+export function myPlan(overrides: Record<string, unknown> = {}) {
+  return {
+    plan: "PRO",
+    plan_until: "2026-12-01T23:59:59Z",
+    grace_until: "2026-12-08T23:59:59Z",
+    unlimited: false,
+    falls_back_to: { plan: "FREE", strategies: 2, subscriptions: 2 },
+    active: { strategies: 4, subscriptions: 3 },
+    choice_made: false,
+    strategies: [
+      { id: "s-eth", name: "ETH Mean Reversion", since: "2026-10-21T10:00:00Z", open_positions: 1, kept: true },
+      { id: "s-btc", name: "BTC Breakout 4h", since: "2026-11-05T10:00:00Z", open_positions: 0, kept: true },
+      { id: "s-mom", name: "Momentum 15m", since: "2026-11-22T10:00:00Z", open_positions: 1, kept: false },
+      { id: "s-sol", name: "SOL Trend 1h", since: "2026-11-28T10:00:00Z", open_positions: 0, kept: false },
+    ],
+    subscriptions: [
+      { id: "u-alpha", strategy_name: "Alpha", author_name: "Ana", since: "2026-10-02T10:00:00Z", open_positions: 0, kept: true },
+      { id: "u-grid", strategy_name: "Grid Hunter", author_name: "Lucas", since: "2026-10-18T10:00:00Z", open_positions: 1, kept: true },
+      { id: "u-night", strategy_name: "Night Scalper", author_name: "Tomás", since: "2026-11-30T10:00:00Z", open_positions: 0, kept: false },
+    ],
+    ...overrides,
+  };
+}
+
+/** `GET /api/me/plan` for a user on Free with nothing lapsed: no grace, so no notice (what `stubApi` answers by default). */
+export function planWithoutGrace() {
+  return myPlan({
+    plan: "FREE",
+    plan_until: null,
+    grace_until: null,
+    falls_back_to: null,
+    active: { strategies: 0, subscriptions: 0 },
+    strategies: [],
+    subscriptions: [],
+  });
 }
 
 /** `GET /api/admin/users/seats` as the doc example draws it (ex22): 38 of 50 held, 2 of margin, 9 users with none. */
@@ -419,6 +464,7 @@ export function heldSubscription(overrides: Record<string, unknown> = {}) {
     settlement_currency: "USDT",
     strategy_enabled: true,
     author_suspended: false,
+    out_of_plan: false,
     strategy_uptime: { seconds: 12 * 86_400 + 3600, first_enabled_at: "2026-09-18T10:00:00Z", baseline: false },
     stop_loss_pct: "10.00",
     ...overrides,
@@ -577,6 +623,8 @@ export function stubApi(
           : jsonResponse({ detail: "unauthorized" }, 401),
       );
     }
+    // The user's own plan (PP.4): no grace unless a test says so, so no page draws a notice by accident.
+    if (url.endsWith("/api/me/plan") && (init?.method ?? "GET") === "GET") return Promise.resolve(jsonResponse(planWithoutGrace()));
     if (url.endsWith("/health")) {
       if (health.kind === "network-error") return Promise.reject(new TypeError("offline"));
       if (health.kind === "pending") return new Promise<Response>(() => undefined);

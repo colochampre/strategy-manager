@@ -7,6 +7,8 @@ import { ExpiryCell } from "@/features/strategies/AlertExpiryCell";
 import { ArchivedNote } from "@/features/strategies/ArchivedToggle";
 import { ageOrder, authoredFigures, sortFigure } from "@/features/strategies/card-figures";
 import { DEFAULT_SORT, nextSort, sortCards } from "@/features/strategies/card-sort";
+import { OutOfPlanTag } from "@/features/strategies/OutOfPlanTag";
+import { PlanGraceNotice } from "@/features/strategies/PlanGraceNotice";
 import { NewStrategyDialog } from "@/features/strategies/NewStrategyDialog";
 import { SortControl } from "@/features/strategies/SortControl";
 import { StrategyTable, TableCard, ToolbarCard } from "@/features/strategies/StrategyTable";
@@ -83,7 +85,16 @@ function StrategyList({ strategies, sort, footer }: StrategyListProps) {
   const rows: StrategyTableRow[] = ordered.map(({ strategy, card }, index) => {
     const placement = placementOf(index, ordered.length);
     const archived = strategy.archived_at !== null;
-    const word = t(archived ? "strategies.row.archived" : strategy.enabled ? "strategies.detail.enabled" : "strategies.detail.disabled");
+    const outOfPlan = strategy.out_of_plan === true;
+    const word = t(
+      archived
+        ? "strategies.row.archived"
+        : outOfPlan
+          ? "strategies.outOfPlan.dot"
+          : strategy.enabled
+            ? "strategies.detail.enabled"
+            : "strategies.detail.disabled",
+    );
     return {
       id: strategy.id,
       testId: "strategy-row",
@@ -95,6 +106,7 @@ function StrategyList({ strategies, sort, footer }: StrategyListProps) {
               name={strategy.name}
               archived={archived}
               capped
+              tag={outOfPlan && !archived ? <OutOfPlanTag kind="strategy" placement={placement} /> : undefined}
               dot={
                 <StateDot
                   tone={strategy.enabled && !archived ? "gain" : "off"}
@@ -214,6 +226,7 @@ export function StrategiesPage() {
 
   return (
     <div className="flex flex-col gap-4">
+      <PlanGraceNotice />
       <ToolbarCard
         search={<StrategySearch value={query} onChange={setQuery} />}
         sort={<SortControl sort={sort} onChange={(key) => setSort((current) => nextSort(current, key))} />}

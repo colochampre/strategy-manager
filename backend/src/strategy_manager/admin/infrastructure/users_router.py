@@ -16,8 +16,9 @@ country, as the privacy policy says the admin sees them (public-site LS3). It is
 ``null`` until the user signs up. Neither the declarations nor the acceptance
 record are part of it.
 
-**The plan** is the one stored and the date it runs until (paid-plans PP.3a); a
-date that has passed means the user counts as Free. ``PUT /admin/users/{id}/plan``
+**The plan** is the one stored and the date it runs until (paid-plans PP.3a), beside the
+plan in force now and, while the user is in the grace after the date (PP.4), when it
+ends. ``PUT /admin/users/{id}/plan``
 assigns one, always recorded (D6).
 
 **The seat** is what the margin job stored of the Cloudflare Access seats (paid-plans
@@ -111,6 +112,9 @@ class AdminUserBody(BaseModel):
     suspended_at: Instant | None
     plan: str
     plan_until: Instant | None
+    #: The plan in force now, the grace counted, and when the grace ends (only while in it).
+    plan_in_force: Literal["FREE", "PRO", "PREMIUM"]
+    grace_until: Instant | None
     seat: AdminSeatBody | None
 
 
@@ -150,6 +154,8 @@ def _body(state: UserState) -> AdminUserBody:
         suspended_at=state.suspended_at,
         plan=state.plan.value,
         plan_until=state.plan_until,
+        plan_in_force=state.plan_in_force.value,
+        grace_until=state.grace_until,
         seat=_seat(state.seat),
     )
 
@@ -186,7 +192,7 @@ class DeletedCountBody(BaseModel):
 
 @router.get("", response_model=list[AdminUserBody])
 async def list_users(session: SnapshotSessionDep) -> list[AdminUserBody]:
-    states = await ReadUsers(SqlAlchemyUsersSource(session)).read()
+    states = await ReadUsers(SqlAlchemyUsersSource(session)).read(datetime.now(UTC))
     return [_body(state) for state in states]
 
 

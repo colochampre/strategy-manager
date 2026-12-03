@@ -1,11 +1,3 @@
-import type { AdminUser, Plan } from "@/shared/api/admin-users";
-
-/** The plan a user counts under today: a paid plan whose date has passed counts as Free. */
-export function planInForce(user: Pick<AdminUser, "plan" | "plan_until">, now: Date): Plan {
-  if (user.plan === "FREE" || user.plan_until === null) return "FREE";
-  return Date.parse(user.plan_until) > now.getTime() ? user.plan : "FREE";
-}
-
 /** A calendar day as `YYYY-MM-DD`, in UTC: the day boundary the whole panel uses. */
 export function dayOf(instant: Date | string): string {
   return new Date(instant).toISOString().slice(0, 10);

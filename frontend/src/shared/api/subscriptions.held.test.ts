@@ -82,7 +82,15 @@ describe("fetchHeldSubscriptions", () => {
     await expect(fetchHeldSubscriptions()).resolves.toMatchObject([{ author_suspended: true }]);
   });
 
+  it("carries whether the subscription is out of plan", async () => {
+    stubFetch(jsonResponse([heldSubscription({ out_of_plan: true })]));
+
+    await expect(fetchHeldSubscriptions()).resolves.toMatchObject([{ out_of_plan: true }]);
+  });
+
   it.each([
+    ["an out-of-plan flag that is missing", [heldSubscription({ out_of_plan: undefined })]],
+    ["an out-of-plan flag that is a string", [heldSubscription({ out_of_plan: "yes" })]],
     ["a suspended-author flag that is missing", [heldSubscription({ author_suspended: undefined })]],
     ["a suspended-author flag that is a string", [heldSubscription({ author_suspended: "yes" })]],
     ["an enabled flag that is missing", [heldSubscription({ strategy_enabled: undefined })]],

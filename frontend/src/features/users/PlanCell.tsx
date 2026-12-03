@@ -1,7 +1,7 @@
 import { type KeyboardEvent, type SyntheticEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { addMonths, dayOf, instantOf, planInForce } from "@/features/users/plan";
+import { addMonths, dayOf, instantOf } from "@/features/users/plan";
 import type { TipPlacement } from "@/features/strategies/StrategyTableCells";
 import { type AdminUser, type AssignPlanResult, type Plan, useAssignPlan, useSeatSurvey } from "@/shared/api/admin-users";
 import { cn } from "@/shared/lib/cn";
@@ -82,9 +82,8 @@ function PlanPanel({ user, onClose }: { user: AdminUser; onClose: () => void }) 
   const change = useAssignPlan();
   // Free's limits as the server enforces them; the page already reads this for the strip, so it is cached.
   const freeLimits = useSeatSurvey().data?.free_limits;
-  const now = new Date();
-  const today = dayOf(now);
-  const current = planInForce(user, now);
+  const today = dayOf(new Date());
+  const current = user.plan_in_force;
   const running = current !== "FREE" && user.plan_until !== null;
   // The date a payment would count from: the one in force while the plan runs, today otherwise.
   const base = running && user.plan_until !== null ? dayOf(user.plan_until) : today;
@@ -229,10 +228,12 @@ function PlanPanel({ user, onClose }: { user: AdminUser; onClose: () => void }) 
 export function PlanCell({ user, placement }: { user: AdminUser; placement: TipPlacement }) {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
-  const now = new Date();
-  const current = planInForce(user, now);
+  const current = user.plan_in_force;
   const sentences: string[] = [];
-  if (current !== "FREE" && user.plan_until !== null) {
+  if (current !== "FREE" && user.grace_until !== null) {
+    // In its grace the plan has already ended: the sentence says until when the grace runs, not the plan's own date.
+    sentences.push(t("users.plan.grace", { plan: t(PLAN_KEY[current]), date: dayText(user.grace_until, i18n.language) }));
+  } else if (current !== "FREE" && user.plan_until !== null) {
     sentences.push(t("users.plan.until", { plan: t(PLAN_KEY[current]), date: dayText(user.plan_until, i18n.language) }));
   }
   const seat = user.seat;

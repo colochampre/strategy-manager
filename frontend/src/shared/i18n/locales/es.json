@@ -88,6 +88,8 @@
       "LEVERAGE_LOWERED": "Apalancamiento reducido en {{strategy}}",
       "ALERT_EXPIRING_7": "Su alerta de TradingView vence pronto",
       "ALERT_EXPIRING_0": "Su alerta de TradingView vence hoy",
+      "PLAN_GRACE_STARTED": "Su plan {{plan}} venció",
+      "PLAN_GRACE_ENDING": "Mañana termina la gracia de su plan {{plan}}",
       "MANUAL_POSITION": "Posición fuera del sistema en {{pair}}",
       "RECONCILED_CLOSE": "Posición cerrada por fuera del sistema en {{pair}}",
       "MANUAL_REDUCTION": "Posición reducida por fuera del sistema en {{pair}}",
@@ -120,6 +122,8 @@
       "LEVERAGE_LOWERED": "El stop de {{strategy}} cambió, así que su apalancamiento bajó de <num>{{from}}x</num> a <num>{{to}}x</num>. Una posición ya abierta conserva el suyo.",
       "ALERT_EXPIRING_7": "La alerta de {{strategy}} vence el <num>{{date}}</num>, en 7 días. Renuévela en TradingView y actualice la fecha en la estrategia.",
       "ALERT_EXPIRING_0": "La alerta de {{strategy}} vence el <num>{{date}}</num>. Si ya la renovó, actualice la fecha en la estrategia; si no, la estrategia dejará de recibir señales.",
+      "PLAN_GRACE_STARTED": "Tiene 7 días de gracia, hasta el <num>{{date}}</num>. Elija qué sigue activo con Free en Mis estrategias.",
+      "PLAN_GRACE_ENDING": "Lo que exceda Free deja de abrir posiciones el <num>{{stopsOn}}</num>; sus cierres siguen.",
       "MANUAL_POSITION": "Su cuenta de {{exchange}} tiene una posición en <num>{{pair}}</num> que no abrió ninguna estrategia. Si la abrió usted, no tiene que hacer nada: ninguna estrategia la cuenta. Sale de esta lista cuando la posición se cierra.",
       "RECONCILED_CLOSE": "Su posición {{side}} en <num>{{pair}}</num> se cerró en el exchange por fuera del sistema. El cierre se registró a un precio estimado de <num>{{price}}</num>, por lo que su resultado puede diferir levemente.",
       "MANUAL_REDUCTION": "Su posición de {{exchange}} en <num>{{pair}}</num> se redujo por fuera del sistema, así que lo que registran sus estrategias supera lo que tiene el exchange. Para igualarlos, ciérrela a mano en el exchange. Sale de esta lista cuando vuelvan a coincidir.",
@@ -251,6 +255,7 @@
       "noLimit": "Sin límite",
       "change": "Cambiar el plan",
       "until": "{{plan}} hasta el {{date}}.",
+      "grace": "{{plan}} en gracia hasta el {{date}}.",
       "noSeat": "Sin asiento.",
       "noSeatSince": "Sin asiento desde el {{date}}: {{reason}}.",
       "MARGIN": "se liberó para mantener el margen",
@@ -527,6 +532,51 @@
   },
   "strategies": {
     "title": "Estrategias",
+    "outOfPlan": {
+      "tag": "Fuera de plan",
+      "dot": "Fuera de plan: no abre posiciones nuevas; sus cierres siguen.",
+      "tip": {
+        "strategy": "Está fuera de su plan. No abre posiciones nuevas; sus cierres siguen.",
+        "subscription": "Está fuera de su plan. No abre posiciones nuevas; sus cierres siguen."
+      }
+    },
+    "grace": {
+      "plan": {
+        "ownStrategies_one": "{{count}} estrategia propia",
+        "ownStrategies_other": "{{count}} estrategias propias",
+        "subscriptions_one": "{{count}} suscripción",
+        "subscriptions_other": "{{count}} suscripciones"
+      },
+      "title": "Su plan {{plan}} venció el {{lapsed}}. La gracia dura hasta el {{until}}.",
+      "titleTomorrow": "La gracia de su plan {{plan}} termina mañana, el {{until}}.",
+      "titleToday": "La gracia de su plan {{plan}} termina hoy, el {{until}}.",
+      "body": "Hasta entonces todo sigue funcionando. Después, con {{fallback}} siguen activas {{limits}}; hoy tiene {{activeStrategies}} y {{activeSubscriptions}}. Elija cuáles; si no elige, siguen las más antiguas.",
+      "bodyLast": "Después, con {{fallback}} siguen activas {{limits}}; hoy tiene {{activeStrategies}} y {{activeSubscriptions}}. Si no elige, siguen las más antiguas.",
+      "choose": "Elegir qué sigue activo",
+      "chosen": "Eligió qué sigue activo con {{fallback}}: {{kept}}. Lo demás deja de abrir posiciones el {{stopsOn}}.",
+      "chosenNothing": "nada",
+      "change": "Cambiar",
+      "dialog": {
+        "title": "Qué sigue activo con {{fallback}}",
+        "description": "Desde el {{stopsOn}}, lo que no elija deja de abrir posiciones nuevas; las que estén abiertas se cierran con su estrategia, como siempre. Puede cambiar la elección hasta entonces.",
+        "count": "{{chosen}} de {{limit}}",
+        "since": "desde {{date}}",
+        "openPositions_one": "{{count}} posición abierta",
+        "openPositions_other": "{{count}} posiciones abiertas",
+        "bySubscription": "{{strategy}}, de {{author}}",
+        "full": "Ya eligió {{limit}} de {{limit}}. Destilde otra para elegir esta.",
+        "note": "Vienen marcadas las más antiguas, las que seguirían sin elegir.",
+        "cancel": "Cancelar",
+        "save": "Guardar",
+        "saving": "Guardando…",
+        "refused": {
+          "notInGrace": "La gracia terminó, así que la elección ya no se puede cambiar.",
+          "notActive": "Algo de lo que eligió ya no está activo. Elija de nuevo.",
+          "overTheLimit": "Eligió más de lo que permite {{fallback}}.",
+          "unknown": "No se pudo guardar la elección. Inténtelo de nuevo."
+        }
+      }
+    },
     "archivedToggle": "Mostrar archivadas",
     "table": {
       "title": {
@@ -1630,6 +1680,7 @@
         "acceptances": "Cada aceptación de los términos y de esta política: qué versión aceptó y cuándo.",
         "suspension": "Si el administrador suspende su cuenta, la fecha de la suspensión.",
         "plan": "Su plan y la fecha hasta la que rige, y cada plan que el administrador le asigne: cuál, hasta cuándo y cuándo se asignó.",
+        "planChoice": "Durante la gracia de un plan vencido, cuáles de sus estrategias y suscripciones elige mantener activas, y cuándo las eligió. La elección cuenta solo para la fecha de ese plan.",
         "seat": "Si usted ocupa uno de los asientos de acceso del servicio, el último inicio de sesión que informa Cloudflare Access y, si pierde el asiento, cuándo y por qué. Se revisa cada diez minutos.",
         "logs": "Un registro técnico de los pedidos que responde el servidor: cuándo ocurrió cada uno, qué se pidió y el resultado.",
         "messages": "Lo que nos escriba, y la dirección desde la que escribe.",

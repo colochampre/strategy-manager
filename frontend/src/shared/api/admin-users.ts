@@ -33,6 +33,10 @@ export interface AdminUser {
   /** The plan stored, and the instant it runs until (`null` for Free); a date that has passed means Free in force. */
   plan: Plan;
   plan_until: string | null;
+  /** The plan the server counts the user under today, the 7 days of grace included: the panel computes no rule (PP.4). */
+  plan_in_force: Plan;
+  /** Until when the grace runs; `null` unless the plan is in its grace. */
+  grace_until: string | null;
   /** What the last seat survey saw of the user, or `null` while no survey has run (paid-plans D8). */
   seat: UserSeat | null;
 }
@@ -100,6 +104,8 @@ function isAdminUser(value: unknown): value is AdminUser {
     (value.identity === null || isIdentity(value.identity)) &&
     isPlan(value.plan) &&
     (value.plan_until === null || typeof value.plan_until === "string") &&
+    isPlan(value.plan_in_force) &&
+    (value.grace_until === null || typeof value.grace_until === "string") &&
     (value.seat === null || isSeat(value.seat))
   );
 }

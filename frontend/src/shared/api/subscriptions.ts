@@ -122,6 +122,7 @@ function isHeldSubscription(value: unknown): value is HeldSubscription {
     typeof row.settlement_currency === "string" &&
     typeof row.strategy_enabled === "boolean" &&
     typeof row.author_suspended === "boolean" &&
+    typeof row.out_of_plan === "boolean" &&
     isStrategyUptime(row.strategy_uptime) &&
     // The cap on this seat's leverage, a decimal string. Never absent.
     typeof row.stop_loss_pct === "string"

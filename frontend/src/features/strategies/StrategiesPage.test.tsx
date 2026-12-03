@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AppRoutes } from "@/app/router";
+import i18n from "@/shared/i18n";
 import en from "@/shared/i18n/locales/en.json";
 import es from "@/shared/i18n/locales/es.json";
 import {
@@ -736,6 +737,44 @@ describe("the Strategies page shows nothing of another exchange", () => {
     await screen.findByText("Binance Strat");
     expect(screen.getByTestId("archived-note")).toHaveTextContent("1 archived strategy is hidden.");
     expect(screen.queryByText("Old Binance")).not.toBeInTheDocument();
+  });
+});
+
+describe("a strategy out of plan wears the tag beside its name (PP.4, ex24)", () => {
+  it("draws 'Out of plan' on the row that is, with its tip, and on no other", async () => {
+    const api = strategiesApi([
+      strategy(),
+      strategy({ id: "33333333-3333-4333-8333-333333333333", name: "Beta", out_of_plan: true }),
+    ]);
+    stubApi(HEALTH, [], POOLS, {}, api.route);
+    renderAt(<AppRoutes />, "/strategies/authored");
+
+    await screen.findByText("Beta");
+    const [alpha, beta] = screen.getAllByTestId("strategy-row") as [HTMLElement, HTMLElement];
+    expect(within(alpha).queryByText("Out of plan")).not.toBeInTheDocument();
+    fireEvent.mouseEnter(within(beta).getByText("Out of plan"));
+    expect(within(beta).getByRole("tooltip")).toHaveTextContent(
+      "It is beyond your plan. It opens no new positions; its closes keep running.",
+    );
+  });
+
+  it("reads a strategy the server sent without the field as in plan", async () => {
+    stubApi(HEALTH, [], POOLS, {}, strategiesApi([strategy()]).route);
+    renderAt(<AppRoutes />, "/strategies/authored");
+
+    await screen.findByText("Alpha");
+    expect(screen.queryByText("Out of plan")).not.toBeInTheDocument();
+  });
+
+  it("says it in Spanish, in usted", async () => {
+    await i18n.changeLanguage("es");
+    stubApi(HEALTH, [], POOLS, {}, strategiesApi([strategy({ out_of_plan: true })]).route);
+    renderAt(<AppRoutes />, "/strategies/authored");
+
+    const row = await screen.findByTestId("strategy-row");
+    fireEvent.mouseEnter(within(row).getByText("Fuera de plan"));
+    expect(within(row).getByRole("tooltip")).toHaveTextContent("Está fuera de su plan. No abre posiciones nuevas; sus cierres siguen.");
+    await i18n.changeLanguage("en");
   });
 });
 

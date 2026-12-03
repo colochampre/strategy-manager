@@ -55,6 +55,7 @@ BODY_KEYS = {
     "author_suspended",
     "strategy_uptime",
     "stop_loss_pct",
+    "out_of_plan",
 }
 
 
@@ -408,3 +409,67 @@ async def test_a_seat_says_whether_its_strategys_author_is_suspended(
         False,
     )
     assert during["strategy_enabled"] is True
+
+
+async def test_a_seat_past_its_users_plan_says_out_of_plan(
+    pg_session_factory: Factory,  # noqa: F811
+    client_for: ClientFor,
+) -> None:
+    """Paid-plans PP.4: the third active subscription to another author's strategy of a
+    Free user is out of plan, the first two are not."""
+    author, _ = await seeds.user(pg_session_factory)
+    subscriber, pool = await seeds.user(pg_session_factory)
+    strategies = [await seeds.strategy(pg_session_factory, author_id=author) for _ in range(3)]
+    for index, strategy_id in enumerate(strategies):
+        await seeds.subscription(
+            pg_session_factory,
+            subscriber,
+            strategy_id,
+            pool or 0,
+            created_at=datetime.now(UTC) - timedelta(days=10 - index),
+        )
+
+    held = await _held(client_for(subscriber))
+
+    by_strategy = {row["strategy_id"]: row["out_of_plan"] for row in held}
+    assert by_strategy == {
+        str(strategies[0]): False,
+        str(strategies[1]): False,
+        str(strategies[2]): True,
+    }
+
+
+async def test_a_seat_on_a_strategy_out_of_its_authors_plan_says_out_of_plan(
+    pg_session_factory: Factory,  # noqa: F811
+    client_for: ClientFor,
+) -> None:
+    """The subscriber sees it as a suspended author's strategy is seen: the strategy is
+    past ITS author's plan, though the subscriber's own plan has room."""
+    author, _ = await seeds.user(pg_session_factory)
+    subscriber, pool = await seeds.user(pg_session_factory)
+    kept, _, out = [
+        await seeds.strategy(pg_session_factory, author_id=author) for _ in range(3)
+    ]
+    await seeds.subscription(pg_session_factory, subscriber, kept, pool or 0)
+    await seeds.subscription(pg_session_factory, subscriber, out, pool or 0)
+
+    held = await _held(client_for(subscriber))
+
+    assert {row["strategy_id"]: row["out_of_plan"] for row in held} == {
+        str(kept): False,
+        str(out): True,
+    }
+
+
+async def test_a_seat_of_the_authors_own_strategy_in_plan_is_not_out_of_plan(
+    pg_session_factory: Factory,  # noqa: F811
+    client_for: ClientFor,
+) -> None:
+    author, pool = await seeds.user(pg_session_factory)
+    strategy_id = await seeds.strategy(pg_session_factory, author_id=author)
+    await seeds.subscription(pg_session_factory, author, strategy_id, pool or 0)
+
+    held = await _only(client_for(author))
+
+    assert held["authored"] is True
+    assert held["out_of_plan"] is False

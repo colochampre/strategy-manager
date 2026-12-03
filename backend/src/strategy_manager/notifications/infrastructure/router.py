@@ -53,6 +53,7 @@ from strategy_manager.notifications.infrastructure.sources import (
     SqlAlchemyManualPositionSource,
     SqlAlchemyNoticeSource,
     SqlAlchemyOperationSource,
+    SqlAlchemyPlanLapseSource,
     SqlAlchemyReconciledCloseSource,
     SqlAlchemyRefusalSource,
     SqlAlchemyVenueMismatchSource,
@@ -101,6 +102,7 @@ def get_read_notifications(
         SqlAlchemyReconciledCloseSource(session),
         SqlAlchemyVenueMismatchSource(session, settings),
         SqlAlchemyAlertExpirySource(session),
+        SqlAlchemyPlanLapseSource(session),
         clock,
     )
 
@@ -150,6 +152,8 @@ class NotificationBody(BaseModel):
         "VENUE_MISMATCH",
         "RECONCILED_CLOSE",
         "ALERT_EXPIRING",
+        "PLAN_GRACE_STARTED",
+        "PLAN_GRACE_ENDING",
         "DISCREPANCY",
     ]
     occurred_at: Instant
