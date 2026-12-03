@@ -279,3 +279,8 @@ The order is a first cut; each task is planned when it starts.
   choice is saved is stored, kept or left out, so a strategy enabled or a subscription made later is not left out:
   it ranks after what was kept, within the limit. Filling the room the choice leaves with the oldest was rejected:
   the user could not leave something out on purpose, and the notice would say "nothing" while two kept opening.
+- D12 (2026-12-03) Pro costs 10 USDT a month and Premium 20. Each is also sold by the year at the price of ten
+  months, 100 and 200 USDT, extending the plan by twelve months instead of one. Every price is a setting, as the
+  limits are (D5), so it changes without a release. Pro is below TradingView's cheapest plan with webhook alerts,
+  which an author already pays and a subscriber does not need. Premium costs twice Pro for two and a half times the
+  limits, so each strategy or subscription costs less there. `docs/advantages.md` keeps that comparison.
