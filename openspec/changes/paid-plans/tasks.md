@@ -174,7 +174,7 @@ The order is a first cut; each task is planned when it starts.
       subscribe route 401 without identity, and no ERROR, CRITICAL or Traceback line was logged since the restart.
   A survey of production on 2026-12-02 found no user other than the admin with an active strategy or subscription,
   so deploying the limits stops nothing that runs today.
-- [ ] PP.4 (S4, S5, S6) A plan that lapses: the grace period, out of plan, the default choice, the notices. As the
+- [x] PP.4 (S4, S5, S6) A plan that lapses: the grace period, out of plan, the default choice, the notices. As the
   approved ex24 (D9). Plan, in two units built in parallel against one contract, then the parent:
   - The backend (a writer). The grace is one rule: `effective_plan` keeps a paid plan in force until 7 days after
     its date, so the door, the signal path and the seat survey all follow it. Migration 0056 stores a user's choice
@@ -205,6 +205,22 @@ The order is a first cut; each task is planned when it starts.
   recheck passed both. Its advisories: the grace notices stay in Notifications after the grace until a renewal or
   a move to Free; "stops opening on" is the grace's end plus a day, right for dates at the last second of a day,
   which is the only kind the admin can assign.
+
+  Delivered: PR #191, merged as `0ac57e6fc9d8`.
+  - Rehearsed on 2026-12-03 on a copy restored from a fresh backup (4 users, all on Free, so the grace changes no
+    plan in force). The upgrade took 645 ms and created both tables with their 9 named constraints, `kept` not
+    null and true by default; every existing row was unchanged, also after a downgrade and upgrade again. Copy
+    dropped.
+  - Deployed on 2026-12-03 at 20:07 UTC: a fresh backup, 0055 to 0056, then the new code's own verdict found none
+    of the 4 active strategies and 4 active subscriptions out of plan; both services restarted and active, and the
+    panel bundle `0ac57e6fc9d8` published (pps.6). Afterwards the panel answered 200, `/api/me/plan` 401 without
+    identity, and no ERROR, CRITICAL or Traceback line was logged since the restart.
+  - The first run of the deploy script stopped before changing anything: its pre-change check ran the new code,
+    which reads the tables 0056 creates. The check now runs after the migration and before the restart, when the
+    running code does not read those tables yet, and undoes the migration if anything would be out of plan.
+  - The deploy scripts now refuse only in the 5 minutes before and the 5 after a 4h candle close, not 10 and 10:
+    a deploy takes a couple of minutes, and a restart in the minutes after the close would lose a webhook for good,
+    since TradingView does not retry.
 - [ ] PP.5 (S7, S8) Charges, the network adapters, the balance. The grace notice gains a way to renew (D10).
 - [ ] PP.6 (S8, S9) The guide, the terms and the privacy policy, with its version bumped.
 
