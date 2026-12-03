@@ -54,6 +54,11 @@ COUNTED_STRATEGY_REFERENCES: dict[str, tuple[str, str]] = {
     # so the strategy's ledger entries already block its deletion; it is counted
     # under them, and its key does not cascade.
     "fk_booking_proposal_shares_strategy": ("booking_proposal_shares", "ledger_entries"),
+    # A strategy kept in a user's choice of what stays active (paid-plans PP.4, migration
+    # 0056). Only an active strategy can be chosen, so it was enabled and its enablement
+    # events are there already; the item goes with its strategy (the key cascades), so it is
+    # counted under those events and never refuses.
+    "fk_plan_choice_items_strategy": ("plan_choice_items", "enablement_events"),
 }
 """Every foreign key into ``strategies`` that the history check counts:
 constraint name -> ``(table, StrategyHistory field)``. Read by

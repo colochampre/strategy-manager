@@ -66,6 +66,7 @@ VIEW_KEYS = {
     "capital",
     "stop_loss_pct",
     "created_at",
+    "out_of_plan",
 }
 
 

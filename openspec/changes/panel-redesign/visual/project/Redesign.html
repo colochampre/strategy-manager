@@ -517,6 +517,30 @@ button.pill.pp:hover,button.pill.pp.on{box-shadow:0 0 0 2px color-mix(in srgb,va
 .states{display:flex;flex-wrap:wrap;gap:16px;margin-top:150px;align-items:flex-start}
 .states .xpop{position:static;width:300px}
 .states .lbl{font:500 11px var(--font-mono);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3)}
+/* ex24: a plan that lapses (paid-plans PP.4, S4-S6). Amber is "needs your decision": the grace asks for one. */
+.grace{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:14px 18px;margin-bottom:16px;border:1px solid color-mix(in srgb,var(--decision) 55%,transparent);border-radius:10px;background:color-mix(in srgb,var(--decision) 9%,var(--panel))}
+.grace .gx{display:flex;gap:12px;align-items:flex-start;min-width:0}
+.grace .gx>.ic{width:18px;height:18px;color:var(--decision);flex:none;margin-top:1px}
+.grace b{display:block;color:var(--ink);font-weight:500;font-size:14px;margin-bottom:3px}
+.grace span.t{color:var(--ink-2);font-size:13px;line-height:1.5}
+.grace.done{border-color:var(--rule);background:var(--panel)}
+.grace.done .gx>.ic{color:var(--ink-3)}
+.btn.dec{background:none;color:color-mix(in srgb,var(--decision) 72%,#fff);border-color:color-mix(in srgb,var(--decision) 55%,transparent);white-space:nowrap}
+.dscrim{position:absolute;inset:0;background:rgba(12,17,22,.8)}
+.dlg{position:absolute;top:150px;left:calc(50% + 130px);transform:translateX(-50%);width:600px;background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:24px;display:flex;flex-direction:column;gap:16px}
+.dlg.st{position:static;transform:none;width:600px}
+.dlg h3{margin:0;font-size:15px;font-weight:600;color:var(--ink)}
+.dlg p.d{margin:0;color:var(--ink-2);font-size:13px;line-height:1.5}
+.dlg .gh{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:var(--ink-3);text-transform:uppercase;letter-spacing:.08em;font-family:var(--font-mono);margin-bottom:6px}
+.dlg .gh .n{color:var(--ink-2)}
+.dlg .gh .n.full{color:var(--gain-bright)}
+.pick{display:flex;align-items:center;gap:12px;padding:9px 12px;border:1px solid var(--rule);border-radius:8px;margin-top:6px;font-size:13.5px}
+.pick .nm2{color:var(--ink);flex:1;min-width:0}
+.pick .mt{color:var(--ink-3);font-size:12.5px;white-space:nowrap}
+.pick.off{opacity:.55}
+.dlg .ft{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.dlg .ft .xs{color:var(--ink-3);font-size:12.5px}
+.oop{display:inline-flex;align-items:center;height:20px;padding:0 7px;border:1px dashed var(--rule-strong);border-radius:5px;color:var(--ink-2);font-size:11.5px;margin-left:8px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -2529,6 +2553,105 @@ button.pill.pp:hover,button.pill.pp.on{box-shadow:0 0 0 2px color-mix(in srgb,va
       </div>
     </div>
   </div></main>
+</div>
+</section>
+
+<!-- ============ ex24 ============ -->
+<section class="screen" id="ex24">
+<p class="cap">ex24 — PROPUESTA (paid-plans PP.4, S4-S6): un plan que vence. María tenía Pro hasta el 1 dic 2026; hoy es 3 dic y está en los 7 días de gracia, en los que todo sigue funcionando. Con Free le quedan 2 estrategias propias y 2 suscripciones activas, y hoy tiene 4 y 3. Arriba de Mis estrategias (y de Mis suscripciones, igual) va un aviso en ámbar, el color de "necesita su decisión": hasta cuándo dura la gracia, qué permite Free y cuánto tiene activo, con el botón "Elegir qué sigue activo". El botón abre el diálogo, dibujado abierto: sus estrategias y suscripciones activas, con casillas que no dejan pasar el límite (llegado al tope, las otras se atenúan hasta que destilde una). Viene marcado lo que seguiría si no elige nada, las más antiguas (S6), así que guardar sin tocar nada no cambia el resultado. Cada fila dice desde cuándo está activa y si tiene una posición abierta. Lo que no elija deja de abrir posiciones al terminar la gracia; sus cierres siguen, nunca se cierra nada a mercado. Debajo, otros estados: el aviso una vez guardada la elección (gris, con "Cambiar"), el aviso del último día, los dos avisos de Notificaciones (al empezar la gracia y un día antes de terminar) y una fila después de la gracia, con la etiqueta "Fuera de plan" junto al nombre. Si el plan se renueva durante la gracia, el aviso desaparece y la elección no se usa. A los suscriptores de una estrategia que queda fuera de plan se les avisa, como cuando suspenden a su autor.</p>
+<div class="frame">
+  <aside class="side">
+    <div class="side-top">
+      <div class="brand"><span class="mark"><i class="ic i-brand"></i></span><span class="brand-name">Strategy Manager</span></div>
+      <button class="icon-btn ghost" aria-label="Contraer la barra lateral"><i class="ic i-panel"></i></button>
+    </div>
+    <nav class="nav">
+      <a><i class="ic i-dash"></i><span>Panel de control</span></a>
+      <a><i class="ic i-bell"></i><span>Notificaciones</span></a>
+      <a><i class="ic i-ops"></i><span>Mis operaciones</span></a>
+      <div>
+        <a class="par"><i class="ic i-trend"></i><span>Estrategias</span><i class="ic i-up chev"></i></a>
+        <div class="sub"><a class="on">Mis estrategias</a><a>Mis suscripciones</a><a>Explorar</a></div>
+      </div>
+      <a><i class="ic i-link"></i><span>Vincular exchange</span></a>
+    </nav>
+    <div class="side-foot">
+      <a><i class="ic i-user"></i><span class="two"><b>Mi cuenta</b><small>María Gómez</small></span></a>
+      <a><i class="ic i-out"></i><span>Cerrar sesión</span></a>
+      <div class="build"><span class="lbl">build </span>cf95299<span class="lbl">ef7f7</span></div>
+    </div>
+  </aside>
+  <main class="main"><div class="wrap">
+    <div class="top">
+      <div class="exs"><button class="ex"><span class="wm binance">BINANCE</span></button><button class="ex on"><span class="wm bybit">BYBIT</span></button></div>
+      <div class="tools">
+        <span class="badge-live"><i></i>En vivo</span>
+        <button class="icon-btn" aria-label="Mi cuenta"><i class="ic i-user"></i></button>
+        <button class="icon-btn" aria-label="Notificaciones"><i class="ic i-bell"></i></button>
+        <button class="icon-btn" aria-label="Idioma: español"><span class="flag"></span></button>
+      </div>
+    </div>
+    <div class="crumb"><i class="ic i-home"></i><i class="ic i-right"></i>Estrategias<i class="ic i-right"></i><b>Mis estrategias</b></div>
+    <h1>Mis estrategias</h1>
+    <p class="sub-t">Las estrategias que usted escribió en el exchange seleccionado.</p>
+
+    <div class="grace">
+      <div class="gx"><i class="ic i-alert"></i><div><b>Su plan Pro venció el 1 dic 2026. La gracia dura hasta el 8 dic 2026.</b><span class="t">Hasta entonces todo sigue funcionando. Después, con Free siguen activas 2 estrategias propias y 2 suscripciones; hoy tiene 4 y 3. Elija cuáles; si no elige, siguen las más antiguas.</span></div></div>
+      <button class="btn dec">Elegir qué sigue activo</button>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h2>Estrategias</h2><span class="chip-n">4 estrategias</span></div>
+      <div class="tbl-w t"><table>
+        <thead><tr><th>Estrategia</th><th>Pares (USDT-M)</th><th>Desde</th><th>PnL (USDT)</th><th>PnL (%)</th><th>Caída máx.</th><th>Acierto</th><th class="r">Subs.</th><th>Vencimiento</th><th></th></tr></thead>
+        <tbody>
+          <tr><td><span class="nm"><i class="sd g"></i><a class="lk cut">ETH Mean Reversion</a></span></td><td class="num">2 pares</td><td>21 oct 2026</td><td class="num gain">+187,25</td><td class="num gain">+5,2%</td><td class="num loss">−4,8%</td><td class="num">61% · 11/18</td><td class="r num">9</td><td><button class="xp"><i class="ic i-calendar"></i>15 ene 2027</button></td><td class="r"><button class="btn sm danger tg">Desactivar</button></td></tr>
+          <tr><td><span class="nm"><i class="sd g"></i><a class="lk cut">BTC Breakout 4h</a></span></td><td class="num">BTCUSDT</td><td>05 nov 2026</td><td class="num gain">+42,10</td><td class="num gain">+1,9%</td><td class="num loss">−3,1%</td><td class="num">55% · 6/11</td><td class="r num">2</td><td><button class="xp"><i class="ic i-calendar"></i>20 ene 2027</button></td><td class="r"><button class="btn sm danger tg">Desactivar</button></td></tr>
+          <tr><td><span class="nm"><i class="sd g"></i><a class="lk cut">Momentum 15m</a></span></td><td class="num">SOLUSDT</td><td>22 nov 2026</td><td class="num loss">−3,40</td><td class="num loss">−0,3%</td><td class="num loss">−1,2%</td><td class="num">33% · 1/3</td><td class="r num">0</td><td><button class="xp"><i class="ic i-calendar"></i>22 feb 2027</button></td><td class="r"><button class="btn sm danger tg">Desactivar</button></td></tr>
+          <tr><td><span class="nm"><i class="sd g"></i><a class="lk cut">SOL Trend 1h</a></span></td><td class="num">SOLUSDT</td><td>28 nov 2026</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="r num">0</td><td><button class="xp"><i class="ic i-calendar"></i>28 feb 2027</button></td><td class="r"><button class="btn sm danger tg">Desactivar</button></td></tr>
+        </tbody></table></div>
+    </div>
+  </div></main>
+  <div class="dscrim"></div>
+  <div class="dlg" role="dialog">
+    <h3>Qué sigue activo con Free</h3>
+    <p class="d">Desde el 9 dic 2026, lo que no elija deja de abrir posiciones nuevas; las que estén abiertas se cierran con su estrategia, como siempre. Puede cambiar la elección hasta entonces.</p>
+    <div>
+      <div class="gh"><span>Mis estrategias</span><span class="n full">2 de 2</span></div>
+      <label class="pick"><span class="chk"><i class="on"><i class="ic i-check"></i></i></span><span class="nm2">ETH Mean Reversion</span><span class="mt">desde 21 oct 2026 · 1 posición abierta</span></label>
+      <label class="pick"><span class="chk"><i class="on"><i class="ic i-check"></i></i></span><span class="nm2">BTC Breakout 4h</span><span class="mt">desde 05 nov 2026</span></label>
+      <label class="pick off" title="Ya eligió 2 de 2. Destilde otra para elegir esta."><span class="chk"><i></i></span><span class="nm2">Momentum 15m</span><span class="mt">desde 22 nov 2026 · 1 posición abierta</span></label>
+      <label class="pick off" title="Ya eligió 2 de 2. Destilde otra para elegir esta."><span class="chk"><i></i></span><span class="nm2">SOL Trend 1h</span><span class="mt">desde 28 nov 2026</span></label>
+    </div>
+    <div>
+      <div class="gh"><span>Mis suscripciones</span><span class="n full">2 de 2</span></div>
+      <label class="pick"><span class="chk"><i class="on"><i class="ic i-check"></i></i></span><span class="nm2">Alpha, de Ana</span><span class="mt">desde 02 oct 2026</span></label>
+      <label class="pick"><span class="chk"><i class="on"><i class="ic i-check"></i></i></span><span class="nm2">Grid Hunter, de Lucas</span><span class="mt">desde 18 oct 2026 · 1 posición abierta</span></label>
+      <label class="pick off" title="Ya eligió 2 de 2. Destilde otra para elegir esta."><span class="chk"><i></i></span><span class="nm2">Night Scalper, de Tomás</span><span class="mt">desde 30 nov 2026</span></label>
+    </div>
+    <div class="ft"><span class="xs">Vienen marcadas las más antiguas, las que seguirían sin elegir.</span><span style="display:flex;gap:8px"><button class="btn sm">Cancelar</button><button class="btn sm line">Guardar</button></span></div>
+  </div>
+</div>
+
+<div class="states" style="margin-top:24px;flex-direction:column">
+  <span class="lbl">El aviso con la elección guardada</span>
+  <div class="grace done" style="width:1100px">
+    <div class="gx"><i class="ic i-info"></i><div><b>Su plan Pro venció el 1 dic 2026. La gracia dura hasta el 8 dic 2026.</b><span class="t">Eligió qué sigue activo con Free: ETH Mean Reversion y BTC Breakout 4h; Alpha y Grid Hunter. Lo demás deja de abrir posiciones el 9 dic 2026.</span></div></div>
+    <button class="btn sm">Cambiar</button>
+  </div>
+  <span class="lbl">El último día</span>
+  <div class="grace" style="width:1100px">
+    <div class="gx"><i class="ic i-alert"></i><div><b>La gracia de su plan Pro termina mañana, el 8 dic 2026.</b><span class="t">Después, con Free siguen activas 2 estrategias propias y 2 suscripciones; hoy tiene 4 y 3. Si no elige, siguen las más antiguas.</span></div></div>
+    <button class="btn dec">Elegir qué sigue activo</button>
+  </div>
+  <span class="lbl">Los dos avisos de Notificaciones</span>
+  <div class="grace done" style="width:1100px"><div class="gx"><i class="ic i-bell"></i><div><b>Su plan Pro venció. Tiene 7 días de gracia, hasta el 8 dic 2026.</b><span class="t">Elija qué sigue activo con Free en Mis estrategias.</span></div></div></div>
+  <div class="grace done" style="width:1100px"><div class="gx"><i class="ic i-bell"></i><div><b>Mañana termina la gracia de su plan Pro.</b><span class="t">Lo que exceda Free deja de abrir posiciones el 9 dic 2026; sus cierres siguen.</span></div></div></div>
+  <span class="lbl">Después de la gracia, en Mis estrategias</span>
+  <div class="card" style="width:1100px"><div class="tbl-w t"><table>
+    <tbody>
+      <tr><td><span class="nm"><i class="sd g" title="Fuera de plan: no abre posiciones nuevas; sus cierres siguen."></i><a class="lk cut">Momentum 15m</a><span class="oop" title="Free permite 2 estrategias activas. Esta no abre posiciones nuevas; sus cierres siguen.">Fuera de plan</span></span></td><td class="num">SOLUSDT</td><td>22 nov 2026</td><td class="num loss">−3,40</td><td class="num loss">−0,3%</td><td class="num loss">−1,2%</td><td class="num">33% · 1/3</td><td class="r num">0</td><td class="r"><button class="btn sm danger tg">Desactivar</button></td></tr>
+    </tbody></table></div></div>
 </div>
 </section>
 

@@ -44,6 +44,8 @@ OPEN_TO_ANY_USER = {
     "/api/me/profile",
     "/api/me/profile/name",
     "/api/me/acceptance",
+    "/api/me/plan",
+    "/api/me/plan/choice",
 }
 #: Owner decision 16: the routes any signed-in user reaches, each answering that
 #: user's own rows only. Listed explicitly, so a new route cannot join the set by
@@ -141,6 +143,9 @@ WAYS_OUT_AND_IN = {
     ("POST", "/api/me/acceptance"),
     # Correcting one's own name (Ley 25.326 art. 16) does not wait on new terms.
     ("PUT", "/api/me/profile/name"),
+    # What stays active when the user's own plan lapses (PP.4): their own strategies and
+    # subscriptions, and only while a grace runs, which needs a plan they already hold.
+    ("PUT", "/api/me/plan/choice"),
 }
 _WRITES = {"POST", "PUT", "PATCH", "DELETE"}
 

@@ -213,6 +213,11 @@ export interface Strategy {
    * loaded. Optional only because an older API does not send it: read a missing field as null.
    */
   tv_alert_expires_on?: string | null;
+  /**
+   * Whether the strategy is beyond its author's plan (PP.4): it opens nothing new and its closes keep running. Only the
+   * author's list says; any other reader's response lacks the field, and absent reads as false.
+   */
+  out_of_plan?: boolean;
 }
 
 /**
@@ -231,6 +236,8 @@ export interface HeldSubscription extends Subscription {
   strategy_enabled: boolean;
   /** Whether the author's account is suspended: the strategy opens nothing new for anyone, and closes keep running. */
   author_suspended: boolean;
+  /** Whether this subscription is beyond the holder's plan (PP.4): it opens nothing new, its closes keep running. */
+  out_of_plan: boolean;
   strategy_uptime: StrategyUptime;
   /** The strategy's stop level (a string such as "10.00"): it caps this seat's leverage. */
   stop_loss_pct: string;

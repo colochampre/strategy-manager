@@ -223,6 +223,22 @@ class AlertExpiryFacts:
     expires_on: date
 
 
+@dataclass(frozen=True, slots=True)
+class PlanLapseFacts:
+    """A user whose stored plan is a paid one (paid-plans PP.4): the plan and the date it
+    runs until. Whether that date has passed is the notices' own arithmetic, so a renewal
+    or a move to Free simply stops producing them."""
+
+    plan: str
+    plan_until: datetime
+
+
+class PlanLapseSourcePort(Protocol):
+    async def plan_lapse(self, user_id: UUID) -> PlanLapseFacts | None:
+        """The stored paid plan and its date; ``None`` for Free and for a deleted account."""
+        ...
+
+
 class AlertExpirySourcePort(Protocol):
     async def alert_expiries(self, user_id: UUID) -> Sequence[AlertExpiryFacts]:
         """The strategies ``user_id`` AUTHORED, not archived, with an expiry date, and nobody

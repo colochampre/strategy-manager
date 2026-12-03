@@ -267,11 +267,35 @@ describe("Users: the Plan column (ex22)", () => {
     expect(tipOf(pill)).toBe(tip);
   });
 
-  it("counts a plan whose date has passed as Free", async () => {
-    const row = await rowOf(adminUser({ plan: "PRO", plan_until: "2026-11-01T00:00:00Z" }));
+  it("draws the plan the server says is in force, whatever the stored plan and date say", async () => {
+    const row = await rowOf(adminUser({ plan: "PRO", plan_until: "2026-11-01T00:00:00Z", plan_in_force: "FREE" }));
 
     expect(within(row).getByRole("button", { name: "Free" })).toBeInTheDocument();
     expect(within(row).queryByRole("button", { name: "Pro" })).not.toBeInTheDocument();
+  });
+
+  it("copies no rule: a plan the server keeps in force is Pro though its date is long past", async () => {
+    const row = await rowOf(adminUser({ plan: "PRO", plan_until: "2026-01-01T00:00:00Z", plan_in_force: "PRO" }));
+
+    expect(within(row).getByRole("button", { name: "Pro" })).toBeInTheDocument();
+  });
+
+  it("says in the tip of a plan in grace until when the grace runs, instead of when the plan ended", async () => {
+    const row = await rowOf(
+      adminUser({ plan: "PRO", plan_until: "2026-11-24T23:59:59Z", plan_in_force: "PRO", grace_until: "2026-12-01T23:59:59Z" }),
+    );
+
+    const pill = within(row).getByRole("button", { name: "Pro" });
+    expect(tipOf(pill)).toBe("Pro in grace until Dec 1, 2026. Change the plan");
+  });
+
+  it("says it in Spanish, in the same place", async () => {
+    await i18n.changeLanguage("es");
+    const row = await rowOf(
+      adminUser({ plan: "PRO", plan_until: "2026-11-24T23:59:59Z", plan_in_force: "PRO", grace_until: "2026-12-01T23:59:59Z" }),
+    );
+
+    expect(tipOf(within(row).getByRole("button", { name: "Pro" }))).toBe("Pro en gracia hasta el 1 dic 2026. Cambiar el plan");
   });
 
   it("draws a held seat's pill plain, and a user the survey has not seen too", async () => {
@@ -437,7 +461,7 @@ describe("Users: assigning a plan (ex23, D6, D7)", () => {
   });
 
   it("counts them from today for a plan whose date has passed", async () => {
-    const { panel } = await openPanel(adminUser({ plan: "PRO", plan_until: "2026-11-01T00:00:00Z" }));
+    const { panel } = await openPanel(adminUser({ plan: "PRO", plan_until: "2026-11-01T00:00:00Z", plan_in_force: "FREE" }));
     fireEvent.click(within(panel).getByRole("radio", { name: "Pro" }));
 
     fireEvent.click(within(panel).getByRole("button", { name: "+1 month" }));

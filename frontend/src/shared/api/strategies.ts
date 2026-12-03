@@ -56,7 +56,9 @@ function isStrategy(value: unknown): value is Strategy {
     // The day the author's TradingView alert expires (ISO). Absent from an older API, which reads as none.
     (value.tv_alert_expires_on === undefined ||
       value.tv_alert_expires_on === null ||
-      (typeof value.tv_alert_expires_on === "string" && ISO_DAY.test(value.tv_alert_expires_on)))
+      (typeof value.tv_alert_expires_on === "string" && ISO_DAY.test(value.tv_alert_expires_on))) &&
+    // Out of the author's plan (PP.4): only the author's list sends it, so absent is read as false.
+    (value.out_of_plan === undefined || typeof value.out_of_plan === "boolean")
   );
 }
 

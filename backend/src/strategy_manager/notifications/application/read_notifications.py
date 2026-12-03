@@ -35,6 +35,10 @@ RD.5 (``openspec/changes/panel-redesign/tasks.md``):
   books at an estimated price (manual-trading MT.5a, cause ``RECONCILED``), is a ``NOTICE``
   item of the allocation's user alone, ``RECONCILED_CLOSE``, one per closing attempt, with
   ``detail`` ``price_source`` (``candle`` or ``mark``). The admin gets nothing from it;
+* a paid plan whose date has passed (paid-plans PP.4) gives two ``NOTICE`` items, never for the
+  admin or a deleted account: ``PLAN_GRACE_STARTED`` at the date and ``PLAN_GRACE_ENDING`` at
+  00:00 UTC of the day before the grace's last UTC day, ids
+  ``plan-grace:<plan_until>:started|ending``, ``detail`` ``plan`` and ``grace_until``;
 * a discrepancy that needs the owner is a ``DISCREPANCY`` item for the admin, and
   none while the reconciliation reads ``dry_run``.
 """
@@ -46,6 +50,7 @@ from typing import Any
 from uuid import UUID
 
 from strategy_manager.execution.domain.market_symbol import market_key
+from strategy_manager.identity.domain.plan import GRACE
 from strategy_manager.notifications.application.ports import (
     AlertExpiryFacts,
     AlertExpirySourcePort,
@@ -58,6 +63,8 @@ from strategy_manager.notifications.application.ports import (
     NoticeSourcePort,
     OperationFacts,
     OperationSourcePort,
+    PlanLapseFacts,
+    PlanLapseSourcePort,
     ReconciledCloseFacts,
     ReconciledCloseSourcePort,
     RefusalFacts,
@@ -119,9 +126,11 @@ class ReadNotifications:
         reconciled_closes: ReconciledCloseSourcePort,
         venue_mismatches: VenueMismatchSourcePort,
         alert_expiries: AlertExpirySourcePort,
+        plan_lapses: PlanLapseSourcePort,
         clock: ClockPort,
     ) -> None:
         self._alert_expiries = alert_expiries
+        self._plan_lapses = plan_lapses
         self._clock = clock
         self._venue_mismatches = venue_mismatches
         self._manual_positions = manual_positions
@@ -174,6 +183,11 @@ class ReadNotifications:
             today = self._clock.now().astimezone(UTC).date()
             for expiry in await self._alert_expiries.alert_expiries(user_id):
                 items += _alert_items(expiry, today)
+            # The admin has no limit, so nothing lapses for them.
+            if not is_admin:
+                lapse = await self._plan_lapses.plan_lapse(user_id)
+                if lapse is not None:
+                    items += _plan_grace_items(lapse, self._clock.now())
             # An admin already has the DISCREPANCY item for every such row, their own
             # included; the notice is for the user who cannot see the admin's page.
             if not is_admin:
@@ -359,6 +373,42 @@ def _alert_items(expiry: AlertExpiryFacts, today: date) -> list[NotificationItem
                     "expires_on": expiry.expires_on.isoformat(),
                     "days_before": str(days_before),
                 },
+            )
+        )
+    return items
+
+
+def _grace_ending_at(grace_until: datetime) -> datetime:
+    """When the second grace notice turns on: 00:00 UTC of the day before the grace's last
+    UTC day. A plan date is the last second of its day, so counting days, not seconds,
+    keeps the notice a whole day ahead."""
+    last_day = grace_until.astimezone(UTC).date()
+    day = last_day - timedelta(days=1)
+    return datetime(day.year, day.month, day.day, tzinfo=UTC)
+
+
+def _plan_grace_items(lapse: PlanLapseFacts, now: datetime) -> list[NotificationItem]:
+    """The two notices of a paid plan whose date has passed (paid-plans PP.4, D9): the grace
+    started, at the date, and a day before it ends. Each is present once its instant has come
+    and carries the plan as stored and when the grace ends. Computed from the user's current
+    plan date, so a renewal ends them (and the new date starts its own) and a move to Free
+    removes them."""
+    until = lapse.plan_until.astimezone(UTC)
+    detail = {"plan": lapse.plan, "grace_until": (until + GRACE).isoformat()}
+    items: list[NotificationItem] = []
+    for suffix, event, occurred_at in (
+        ("started", NotificationEvent.PLAN_GRACE_STARTED, until),
+        ("ending", NotificationEvent.PLAN_GRACE_ENDING, _grace_ending_at(until + GRACE)),
+    ):
+        if now < occurred_at:
+            continue
+        items.append(
+            NotificationItem(
+                id=f"plan-grace:{until.isoformat()}:{suffix}",
+                kind=NotificationKind.NOTICE,
+                event=event,
+                occurred_at=occurred_at,
+                detail=dict(detail),
             )
         )
     return items

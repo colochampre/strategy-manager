@@ -1,13 +1,13 @@
 """The plan of a user (openspec/changes/paid-plans, S3, S5, D6).
 
-A plan other than Free runs until a date; once the date has come it counts as
-Free (PP.4 puts a grace period in between). Free has no date. Until payment exists
+A plan other than Free runs until a date and then through a grace of seven days
+(PP.4); after that it counts as Free. Free has no date. Until payment exists
 the admin assigns a plan by hand, always with a date still to come (D6), or moves
 a user back to Free.
 """
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
 
 
@@ -34,10 +34,23 @@ class InvalidPlanAssignmentError(ValueError):
         self.reason = reason
 
 
+#: How long a paid plan stays in force after its date (paid-plans PP.4, D9).
+GRACE = timedelta(days=7)
+
+
+def grace_until(plan: Plan, until: datetime | None, now: datetime) -> datetime | None:
+    """When the grace ends, while ``now`` is inside it: a paid plan whose date has come
+    and whose grace has not. ``None`` before the date, after the grace, on Free."""
+    if plan is Plan.FREE or until is None or not until <= now < until + GRACE:
+        return None
+    return until + GRACE
+
+
 def effective_plan(plan: Plan, until: datetime | None, now: datetime) -> Plan:
-    """The plan in force at ``now``. A paid plan with no date counts as Free: the
-    database refuses one, and it must never read as a plan for ever."""
-    if plan is Plan.FREE or until is None or until <= now:
+    """The plan in force at ``now``: a paid plan runs until its date and then through
+    the grace. A paid plan with no date counts as Free: the database refuses one, and
+    it must never read as a plan for ever."""
+    if plan is Plan.FREE or until is None or now >= until + GRACE:
         return Plan.FREE
     return plan
 

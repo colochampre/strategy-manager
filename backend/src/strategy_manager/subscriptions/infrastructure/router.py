@@ -165,9 +165,14 @@ class HeldSubscriptionView(SubscriptionView):
     strategy_uptime: UptimeView
     # The cap on this seat's leverage (subscriber-safety D5).
     stop_loss_pct: Money
+    # Out of plan (paid-plans PP.4): this seat is past its user's limit, or its strategy is
+    # past its author's. It opens nothing while its closes keep running.
+    out_of_plan: bool
 
     @classmethod
-    def of_held(cls, held: HeldSubscription, active: Uptime) -> "HeldSubscriptionView":
+    def of_held(
+        cls, held: HeldSubscription, active: Uptime, out_of_plan: bool
+    ) -> "HeldSubscriptionView":
         exchange, venue, settlement_currency = held.market
         return cls(
             **SubscriptionView.of(held.subscription).model_dump(),
@@ -181,6 +186,7 @@ class HeldSubscriptionView(SubscriptionView):
             author_suspended=held.author_suspended,
             strategy_uptime=UptimeView.of(active),
             stop_loss_pct=held.stop_loss_pct,
+            out_of_plan=out_of_plan,
         )
 
 
@@ -268,10 +274,21 @@ async def list_held(session: SessionDep, user: CurrentUserDep) -> list[HeldSubsc
     events = await SqlAlchemyEnablementLog(session).list_for_many(
         [each.subscription.strategy_id for each in held]
     )
+    settings = get_settings()
+    standing = SqlAlchemyPlanStanding(
+        session, plan_limits(settings), settings.admin_email, SystemClock()
+    )
+    seats_out = await standing.out_of_plan_subscriptions(user.id)
+    strategies_out = await standing.strategies_out_of_plan(
+        list({each.subscription.strategy_id for each in held})
+    )
     now = datetime.now(UTC)
     return [
         HeldSubscriptionView.of_held(
-            subscription, uptime(events.get(subscription.subscription.strategy_id, []), now)
+            subscription,
+            uptime(events.get(subscription.subscription.strategy_id, []), now),
+            subscription.subscription.id in seats_out
+            or subscription.subscription.strategy_id in strategies_out,
         )
         for subscription in held
     ]

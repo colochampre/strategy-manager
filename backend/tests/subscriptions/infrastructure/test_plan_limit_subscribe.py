@@ -232,7 +232,8 @@ async def test_an_expired_paid_plan_counts_as_free(world: World) -> None:
     await _sql(
         world,
         "UPDATE users SET plan = 'PRO', plan_until = :until WHERE id = :id",
-        until=datetime.now(UTC) - timedelta(days=1),
+        # Past the grace (seven days) too: inside it the plan is still in force.
+        until=datetime.now(UTC) - timedelta(days=8),
         id=world.reader,
     )
 

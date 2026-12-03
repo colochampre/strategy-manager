@@ -1,4 +1,4 @@
-import { ArrowLeftRight, CalendarClock, Gauge, Info, KeyRound, Shield, ShieldAlert, TriangleAlert, User } from "lucide-react";
+import { ArrowLeftRight, CalendarClock, Gauge, Hourglass, Info, KeyRound, Shield, ShieldAlert, TriangleAlert, User } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { TFunction, i18n as I18nInstance } from "i18next";
 
@@ -6,6 +6,7 @@ import { dayText } from "@/features/guide/dates";
 import type { NotificationItem, NotificationKind } from "@/shared/api/notifications";
 import { exchangeName } from "@/shared/exchanges/exchange-name";
 import { amountText, parseDecimal, toneClass } from "@/shared/lib/amount-text";
+import { dayText as instantDayText } from "@/shared/lib/day-text";
 import { tableFigureText } from "@/shared/lib/figure-text";
 
 /** One sentence of an item: an i18n key under `notifications.sentence` and what it interpolates. */
@@ -175,6 +176,30 @@ export function describeItem(item: NotificationItem, t: TFunction, i18n: I18nIns
           ? null
           : { to: `/strategies/${encodeURIComponent(item.strategy_id)}`, labelKey: "notifications.openStrategy" },
     };
+  }
+
+  // The plan the user paid for ran out (paid-plans PP.4, ex24): once when the 7 days of grace start and once a day
+  // before they end. Both are read from the plan, not stored. What stops opening is on the day after the grace.
+  if (item.event === "PLAN_GRACE_STARTED" || item.event === "PLAN_GRACE_ENDING") {
+    const plan = item.detail.plan;
+    const until = item.detail.grace_until;
+    const planKey = plan === "PRO" ? "users.plan.pro" : plan === "PREMIUM" ? "users.plan.premium" : null;
+    const graceEnds = until === undefined ? Number.NaN : Date.parse(until);
+    if (planKey !== null && !Number.isNaN(graceEnds)) {
+      const values = {
+        plan: t(planKey),
+        date: instantDayText(until ?? "", locale),
+        stopsOn: instantDayText(new Date(graceEnds + 86_400_000).toISOString(), locale),
+      };
+      return {
+        ...base,
+        icon: Hourglass,
+        titleKey: item.event,
+        titleValues: values,
+        sentence: [{ key: item.event, values }],
+        link: { to: "/strategies/authored", labelKey: "nav.authored" },
+      };
+    }
   }
 
   // A position the user opened by hand on a market the system never touched for them (manual-trading MT.2): it

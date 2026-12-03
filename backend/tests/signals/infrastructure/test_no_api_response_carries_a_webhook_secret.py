@@ -120,6 +120,7 @@ _BODIES: dict[tuple[str, str], dict[str, Any]] = {
         "api_secret": "SWEEP-FAKE-SECRET-wxyz",
     },
     ("PATCH", "/api/subscriptions/{subscription_id}"): {"allocation_percent": "40"},
+    ("PUT", "/api/me/plan/choice"): {"strategies": [], "subscriptions": []},
     ("POST", "/api/me/mode"): {"mode": "SIMULATION"},
     ("PUT", "/api/me/display-name"): {"display_name": "The sweep's author"},
     ("PUT", "/api/me/profile"): {

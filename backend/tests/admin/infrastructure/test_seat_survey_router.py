@@ -36,7 +36,8 @@ SEATS = f"{USERS}/seats"
 OBSERVED = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
 LOST_AT = OBSERVED - timedelta(hours=3)
 FUTURE = datetime.now(UTC) + timedelta(days=30)
-PAST = datetime.now(UTC) - timedelta(days=1)
+#: A plan date whose grace (seven days) is over too: the plan counts as Free.
+PAST = datetime.now(UTC) - timedelta(days=8)
 
 
 @pytest.fixture(autouse=True)

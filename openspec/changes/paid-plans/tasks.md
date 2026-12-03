@@ -174,8 +174,38 @@ The order is a first cut; each task is planned when it starts.
       subscribe route 401 without identity, and no ERROR, CRITICAL or Traceback line was logged since the restart.
   A survey of production on 2026-12-02 found no user other than the admin with an active strategy or subscription,
   so deploying the limits stops nothing that runs today.
-- [ ] PP.4 (S4, S5, S6) A plan that lapses: the grace period, out of plan, the default choice, the notices.
-- [ ] PP.5 (S7, S8) Charges, the network adapters, the balance.
+- [ ] PP.4 (S4, S5, S6) A plan that lapses: the grace period, out of plan, the default choice, the notices. As the
+  approved ex24 (D9). Plan, in two units built in parallel against one contract, then the parent:
+  - The backend (a writer). The grace is one rule: `effective_plan` keeps a paid plan in force until 7 days after
+    its date, so the door, the signal path and the seat survey all follow it. Migration 0056 stores a user's choice
+    of what stays active, made for the plan date in force: renewing changes the date, so a choice made before is not
+    used. Out of plan ranks the chosen first, then the oldest, as today; once the grace is over, what the choice
+    left out is out of plan even with room under the limit (D11). `GET /api/me/plan` tells the user their
+    plan, its grace and, during the grace, what is active and what would stay; `PUT /api/me/plan/choice` saves the
+    choice, only during the grace and never past the limits of the plan it falls back to. Two notices are read, not
+    stored, as the alert expiry's are: when the grace starts and a day before it ends. The authored strategies and
+    the held subscriptions say whether each is out of plan, so a subscriber sees it as a suspended author's strategy
+    is seen. `/admin/users` gains the plan in force and the grace's end, so the panel copies no rule. Risk: item 1
+    (a migration), rehearsed before production migrates.
+  - The panel (a writer): the amber notice over My strategies and My subscriptions, the choice dialog, the grey
+    notice once chosen, "Out of plan" on rows, the two notices in Notifications, and the Users table reading the
+    plan in force from the server.
+  - The choice stores something new about each user, what they keep and when they chose, which the policy's "your
+    settings" does not name, so the policy gains a line for it and its version is bumped, as D8's seat survey did.
+
+  Built: the backend and the panel by two writers in parallel against one contract, each diff inside its surface;
+  then the parent. RED seen on an assertion for every new rule; the guards that passed at once (the grace boundary
+  of the left-out items, a choice for another date, the `kept` column's default, the last-day wording of the
+  notice) proven by mutation. The "ends tomorrow" wording, in the notice and in Notifications, starts at 00:00 UTC
+  of the day before the grace's last day: a plan date is the last second of its day, so "a day before the end"
+  would have fallen at the very end of that day. The strategy delete history check counts the new reference to a
+  strategy under its enablement events: only an active strategy can be chosen, and the item cascades with it.
+  Backend and frontend gates green. The independent verifier found no blocker; its two findings, an empty choice
+  that kept two strategies opening and the policy not naming the choice, became D11 and the policy line, and its
+  recheck passed both. Its advisories: the grace notices stay in Notifications after the grace until a renewal or
+  a move to Free; "stops opening on" is the grace's end plus a day, right for dates at the last second of a day,
+  which is the only kind the admin can assign.
+- [ ] PP.5 (S7, S8) Charges, the network adapters, the balance. The grace notice gains a way to renew (D10).
 - [ ] PP.6 (S8, S9) The guide, the terms and the privacy policy, with its version bumped.
 
 ## Decisions
@@ -216,3 +246,20 @@ The order is a first cut; each task is planned when it starts.
   `/users` reads that, so the API never calls Cloudflare and the tooltip can say since when and why. Reading live
   was rejected: the API would need the Cloudflare token, every load would wait on Cloudflare, and no date or cause
   could be told. It stores something new about each user, so the privacy policy says so and its version is bumped.
+- D9 (2026-12-03) ex24 of `openspec/changes/panel-redesign/visual/project/Redesign.html` is the spec for a plan that
+  lapses, styles included. During the 7 days of grace an amber notice over My strategies and My subscriptions says
+  until when the grace runs, what the plan it falls back to allows and how much is active, and opens a dialog to
+  choose what stays active: the active strategies and subscriptions, each with since when and whether it holds an
+  open position, with boxes that cannot pass the limit. It opens with the oldest marked, what stays by default (S6),
+  so saving untouched changes nothing. A saved choice turns the notice grey with "Change". Two notices in
+  Notifications: when the grace starts and a day before it ends. After the grace, an out-of-plan row says so beside
+  its name. A plan renewed during the grace ends the notice, and the choice is not used. The alternative, choosing
+  by disabling or unsubscribing, was rejected: disabling closes at market, which out of plan exists to avoid.
+- D10 (2026-12-03) Once payment exists (PP.5), the grace notice also offers renewing the plan, leading to where the
+  plan is managed: renewing during the grace is the way out that needs no choice.
+- D11 (2026-12-03) Once a choice is saved, only what it keeps goes on opening after the grace: what was active and
+  left out is out of plan even when the choice keeps fewer than the limit allows, so an empty choice keeps nothing.
+  The notice and the dialog say exactly that, and what the screen says is what runs. Everything active when the
+  choice is saved is stored, kept or left out, so a strategy enabled or a subscription made later is not left out:
+  it ranks after what was kept, within the limit. Filling the room the choice leaves with the oldest was rejected:
+  the user could not leave something out on purpose, and the notice would say "nothing" while two kept opening.

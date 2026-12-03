@@ -269,6 +269,9 @@ PROBES: tuple[Probe, ...] = (
     Probe("GET", "/api/public/strategies", answers=200, shows=(BALANCE_OF_A,)),
     # About B alone, or nobody.
     Probe("GET", "/api/me", answers=200),
+    # B's plan and B's choice: B is on Free, so there is no grace to choose in.
+    Probe("GET", "/api/me/plan", answers=200),
+    Probe("PUT", "/api/me/plan/choice", body={"strategies": [], "subscriptions": []}, answers=409),
     Probe("POST", "/api/me/mode", body={"mode": "SIMULATION"}, answers=200),
     Probe("PUT", "/api/me/display-name", body={"display_name": "Somebody"}, answers=200),
     # B signs up as B: the profile and the acceptance land on B's row alone.

@@ -131,13 +131,29 @@ describe("privacy policy page", () => {
     );
   });
 
-  it("says the access seat survey is stored, right after the plan, and that the administrator sees it, in both locales (PP.2, D8)", async () => {
+  it("says the choice of what stays active is stored, right after the plan, in both locales (PP.4)", async () => {
+    const { unmount } = renderAt(<PrivacyPage />);
+    const itemEn = screen.getByText(/^During the grace of a plan that lapsed/);
+    expect(itemEn).toHaveTextContent(
+      "During the grace of a plan that lapsed, which of your strategies and subscriptions you choose to keep active, and when you chose. The choice counts only for that plan's date.",
+    );
+    expect(itemEn.previousElementSibling).toHaveTextContent(/^Your plan and the date it runs until/);
+    unmount();
+
+    await i18n.changeLanguage("es");
+    renderAt(<PrivacyPage />);
+    expect(screen.getByText(/^Durante la gracia de un plan vencido/)).toHaveTextContent(
+      "Durante la gracia de un plan vencido, cuáles de sus estrategias y suscripciones elige mantener activas, y cuándo las eligió. La elección cuenta solo para la fecha de ese plan.",
+    );
+  });
+
+  it("says the access seat survey is stored, right after the plan choice, and that the administrator sees it, in both locales (PP.2, D8)", async () => {
     const { unmount } = renderAt(<PrivacyPage />);
     const itemEn = screen.getByText(/^Whether you hold one of the service's access seats/);
     expect(itemEn).toHaveTextContent(
       "Whether you hold one of the service's access seats, the last sign-in Cloudflare Access reports, and, if you lose the seat, when and why. It is checked every ten minutes.",
     );
-    expect(itemEn.previousElementSibling).toHaveTextContent(/^Your plan and the date it runs until/);
+    expect(itemEn.previousElementSibling).toHaveTextContent(/^During the grace of a plan that lapsed/);
     expect(screen.getByText(/^The administrator of the service sees the list of users:/)).toHaveTextContent(
       /the last sign-in, the plan with its date, and the access seat\. No amounts\.$/,
     );

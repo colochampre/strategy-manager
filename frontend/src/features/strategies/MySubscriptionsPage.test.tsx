@@ -483,6 +483,44 @@ describe("the dot beside a seat's name says its state, the full notice in its to
   });
 });
 
+describe("a subscription out of plan wears the tag beside its name (PP.4, ex24)", () => {
+  it("draws 'Out of plan' with its tip, and its dot says the same", async () => {
+    serve({ held: () => Promise.resolve(jsonResponse([heldSubscription({ out_of_plan: true })])) });
+    open();
+
+    const row = await screen.findByTestId("subscription-row");
+    const tag = within(row).getByText("Out of plan");
+    fireEvent.mouseEnter(tag);
+    expect(within(row).getByRole("tooltip")).toHaveTextContent(
+      "It is beyond your plan. It opens no new positions; its closes keep running.",
+    );
+    expect(within(row).getByTestId("subscription-enabled")).toHaveAccessibleName(
+      "Out of plan: it opens no new positions; its closes keep running.",
+    );
+  });
+
+  it("says it in Spanish, in usted", async () => {
+    await i18n.changeLanguage("es");
+    serve({ held: () => Promise.resolve(jsonResponse([heldSubscription({ out_of_plan: true })])) });
+    open();
+
+    const row = await screen.findByTestId("subscription-row");
+    fireEvent.mouseEnter(within(row).getByText("Fuera de plan"));
+    expect(within(row).getByRole("tooltip")).toHaveTextContent(
+      "Está fuera de su plan. No abre posiciones nuevas; sus cierres siguen.",
+    );
+  });
+
+  it("draws no tag on a subscription that is in plan", async () => {
+    serve({ held: () => Promise.resolve(jsonResponse([heldSubscription()])) });
+    open();
+
+    const row = await screen.findByTestId("subscription-row");
+    expect(within(row).queryByText("Out of plan")).not.toBeInTheDocument();
+    expect(within(row).getByTestId("subscription-enabled")).toHaveAccessibleName("Enabled");
+  });
+});
+
 describe("the open positions are not on the list (RD.7c, L21)", () => {
   it("draws none of the reader's positions and orders in the row, whatever the seat holds", async () => {
     serve({

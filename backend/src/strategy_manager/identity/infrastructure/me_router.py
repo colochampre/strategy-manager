@@ -27,6 +27,7 @@ The answers name a person, so they are never cached (``NoStoreMiddleware`` in
 import logging
 from dataclasses import replace
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, ConfigDict
@@ -48,6 +49,12 @@ from strategy_manager.identity.application.delete_account import (
     AccountDeletionRefused,
     DeleteAccount,
 )
+from strategy_manager.identity.application.my_plan import (
+    ChoiceRefusal,
+    ChoiceRefusedError,
+    ChooseWhatStays,
+    ReadMyPlan,
+)
 from strategy_manager.identity.application.ports import DisplayNameTakenError
 from strategy_manager.identity.application.sign_up import (
     AcceptLegalTerms,
@@ -66,6 +73,7 @@ from strategy_manager.identity.domain.legal import (
     ProfileStatus,
     profile_status,
 )
+from strategy_manager.identity.domain.plan import Plan
 from strategy_manager.identity.domain.profile import CountryNotServedError, InvalidProfileError
 from strategy_manager.identity.domain.user import User
 from strategy_manager.identity.infrastructure.account_deletion import (
@@ -82,6 +90,8 @@ from strategy_manager.identity.infrastructure.dependencies import (
     is_admin,
     require_complete_profile,
 )
+from strategy_manager.identity.infrastructure.my_plan_source import SqlAlchemyMyPlanSource
+from strategy_manager.identity.infrastructure.plan_limits import plan_limits
 from strategy_manager.identity.infrastructure.user_repository import (
     SqlAlchemyLegalAcceptances,
     SqlAlchemyUserRepository,
@@ -90,6 +100,7 @@ from strategy_manager.shared.config import Settings, get_settings
 from strategy_manager.shared.db import get_session
 from strategy_manager.shared.domain.mode import Mode
 from strategy_manager.shared.infrastructure.clock import SystemClock
+from strategy_manager.shared.infrastructure.wire import Instant
 from strategy_manager.strategies.infrastructure.pool_lock_adapter import PoolLockAdapter
 
 router = APIRouter(prefix="/me", tags=["identity"])
@@ -405,6 +416,125 @@ async def change_mode(
             },
         ) from exc
     return await _me(replace(user, mode=body.mode), settings, session)
+
+
+class FallsBackToBody(BaseModel):
+    plan: Plan
+    strategies: int
+    subscriptions: int
+
+
+class ActivePlanCountsBody(BaseModel):
+    strategies: int
+    subscriptions: int
+
+
+class PlanStrategyBody(BaseModel):
+    id: UUID
+    name: str
+    since: Instant
+    open_positions: int
+    kept: bool
+
+
+class PlanSubscriptionBody(BaseModel):
+    id: UUID
+    strategy_name: str
+    author_name: str | None
+    since: Instant
+    open_positions: int
+    kept: bool
+
+
+class MyPlanBody(BaseModel):
+    """The plan in force (the grace counts), the stored date, and, only during the grace,
+    what is active and what would stay (paid-plans PP.4, D9)."""
+
+    plan: Plan
+    plan_until: Instant | None
+    grace_until: Instant | None
+    unlimited: bool
+    falls_back_to: FallsBackToBody | None
+    active: ActivePlanCountsBody
+    choice_made: bool
+    strategies: list[PlanStrategyBody]
+    subscriptions: list[PlanSubscriptionBody]
+
+
+class PlanChoiceBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    strategies: list[UUID]
+    subscriptions: list[UUID]
+
+
+@router.get("/plan", response_model=MyPlanBody)
+async def my_plan(user: CurrentUserDep, settings: SettingsDep, session: SessionDep) -> MyPlanBody:
+    plan = await ReadMyPlan(
+        SqlAlchemyMyPlanSource(session), plan_limits(settings), SystemClock()
+    ).read(user.id, unlimited=is_admin(user.email, settings))
+    return MyPlanBody(
+        plan=plan.plan,
+        plan_until=plan.plan_until,
+        grace_until=plan.grace_until,
+        unlimited=plan.unlimited,
+        falls_back_to=None
+        if plan.falls_back_to is None
+        else FallsBackToBody(
+            plan=plan.falls_back_to.plan,
+            strategies=plan.falls_back_to.strategies,
+            subscriptions=plan.falls_back_to.subscriptions,
+        ),
+        active=ActivePlanCountsBody(
+            strategies=plan.active_strategies, subscriptions=plan.active_subscriptions
+        ),
+        choice_made=plan.choice_made,
+        strategies=[
+            PlanStrategyBody(
+                id=each.id,
+                name=each.name,
+                since=each.since,
+                open_positions=each.open_positions,
+                kept=each.kept,
+            )
+            for each in plan.strategies
+        ],
+        subscriptions=[
+            PlanSubscriptionBody(
+                id=each.id,
+                strategy_name=each.strategy_name,
+                author_name=each.author_name,
+                since=each.since,
+                open_positions=each.open_positions,
+                kept=each.kept,
+            )
+            for each in plan.subscriptions
+        ],
+    )
+
+
+@router.put("/plan/choice", status_code=204)
+async def choose_what_stays(
+    body: PlanChoiceBody, user: CurrentUserDep, settings: SettingsDep, session: SessionDep
+) -> Response:
+    """Saves what stays active when the plan lapses, replacing any earlier choice. Only
+    during the grace, only among what is active, never past the limits of the plan it
+    falls back to (paid-plans PP.4, D9)."""
+    use_case = ChooseWhatStays(
+        SqlAlchemyMyPlanSource(session), plan_limits(settings), SystemClock(), session
+    )
+    try:
+        await use_case.execute(
+            user.id,
+            unlimited=is_admin(user.email, settings),
+            strategies=body.strategies,
+            subscriptions=body.subscriptions,
+        )
+    except ChoiceRefusedError as refused:
+        await session.rollback()
+        status = 409 if refused.refusal is ChoiceRefusal.NOT_IN_GRACE else 422
+        raise HTTPException(status_code=status, detail={"error": refused.refusal.value}) from None
+    return Response(status_code=204)
 
 
 @router.put("/display-name", response_model=MeBody)

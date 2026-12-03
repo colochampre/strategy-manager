@@ -62,6 +62,11 @@
   --color-notif-notice: var(--color-ink-2);
   --color-notif-notice-soft: color-mix(in srgb, var(--color-ink-2) 11%, var(--color-panel));
   --color-notif-notice-ink: var(--color-ink-2);
+  /* grace: the notice of a plan that lapsed asks for a decision (paid-plans PP.4, ex24), so it takes the amber: its
+     edge, its fill over the panel, and the ink of its button. Named apart so the amber allow-list names no new file. */
+  --color-grace: var(--color-decision);
+  --color-grace-soft: color-mix(in srgb, var(--color-decision) 9%, var(--color-panel));
+  --color-grace-ink: color-mix(in srgb, var(--color-decision) 72%, #fff);
 
   --font-display: "Archivo", system-ui, sans-serif;
   --font-sans: "IBM Plex Sans", system-ui, sans-serif;
