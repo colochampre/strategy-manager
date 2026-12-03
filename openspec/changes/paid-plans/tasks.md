@@ -284,3 +284,25 @@ The order is a first cut; each task is planned when it starts.
   limits are (D5), so it changes without a release. Pro is below TradingView's cheapest plan with webhook alerts,
   which an author already pays and a subscriber does not need. Premium costs twice Pro for two and a half times the
   limits, so each strategy or subscription costs less there. `docs/advantages.md` keeps that comparison.
+- D13 (2026-12-03) The plan is managed on a view of its own, "Plan", under My account, which becomes an expandable
+  entry of the sidebar. The view shows the plan in force with its limits, changing it, the balance, paying (the
+  charge, the network, the address and the amount) and the history of payments. It is named "Plan" and not
+  "Subscriptions", which already names subscribing to a strategy. A card in My account was rejected: the history of
+  payments needs room of its own. The renewal the grace notice offers (D10) leads here.
+- D14 (2026-12-03) A plan can renew itself from the balance. It is off by default, and a tooltip says that turning it
+  on, with the next period deposited, renews the plan by itself. The user chooses the period, a month or a year, and
+  the view shows what the balance buys of each, so nobody renews by the month without seeing that a year gives more.
+  On the plan's date exactly that period of the plan in force is drawn; if the balance does not cover it, nothing is
+  drawn and the grace starts. Another period is never drawn instead: the user decides about their money and their
+  account. Turning it off is cancelling: the plan runs until its date, then the grace.
+- D15 (2026-12-03) Moving up a plan applies at once and moves the date: the time left is converted at the ratio of
+  the two prices, of the same period as the one paid, and nothing is charged. 10 days left of Pro (10 USDT) become 5
+  of Premium (20). It is rounded up to a whole day, in the user's favour, since a plan ends at the end of a day.
+  Before confirming, the view says what the remaining days become and the new date, and that every renewal from
+  there is a full period. Moving down applies at the end of the period: the user chooses the plan the next renewal
+  buys and keeps what they paid for until its date; moving down at once would leave out of plan what exceeds the new
+  plan in the middle of a paid period. Charging the difference and keeping the date was rejected: a difference of a
+  few USDT is often below an exchange's minimum withdrawal, pays its full withdrawal fee, and would leave the new
+  plan waiting on a transfer. Months and years are calendar ones, as the admin's "+1 month" already counts them
+  (`frontend/src/features/users/plan.ts`); the conversion is a ratio of prices, so a month's length does not enter
+  it.
