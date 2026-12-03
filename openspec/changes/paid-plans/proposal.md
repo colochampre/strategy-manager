@@ -32,7 +32,7 @@ priority over free ones).
 3. **Plans.** Free 2 + 2, Pro 10 + 10, Premium 25 + 25, each limit a setting: own strategies, and subscriptions to strategies other users
    author (a strategy's author trades it through their own subscription, which does not count). The limit is on what
    is ACTIVE, that is, what opens positions on a signal; an archived strategy counts for nothing. The admin has no
-   limit. Prices: open.
+   limit. Prices: Pro 10 USDT a month, Premium 20, and a year at the price of ten months (D12 in `tasks.md`).
 4. **A plan that lapses.** It runs until a date. Paying extends it from that date, not from the day of payment, so
    paying late gains nothing. After the date, 7 days of grace in which everything keeps running, with a notice when
    it starts and a day before it ends; in it the user chooses what stays active. When the grace ends, whatever exceeds
@@ -62,8 +62,6 @@ priority over free ones).
 
 ## Open
 
-- The prices of Pro and Premium, and whether each is also sold by the year at less than twelve months. A yearly
-  payment fits "a plan until a date" as it is: it extends the plan by twelve months instead of one.
 - Whether a deposit whose tag a fee broke may be credited by a written rule (for example, the only open charge in its
   time window), or waits for the admin.
 - For the lawyer: a balance that does not refund, against the consumer's right to withdraw from a contract made at a
