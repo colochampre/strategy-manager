@@ -105,7 +105,7 @@ The order is a first cut; each task is planned when it starts.
   - Deployed on 2026-12-03 at 15:30 UTC: a fresh backup, 0054 to 0055, both services restarted and active, and the
     panel bundle `8ddd6d56eb23` published (pps.6). Afterwards the panel answered 200, the seats route 401 without
     identity, and no ERROR, CRITICAL or Traceback line was logged since the restart. No survey was stored yet: the
-    margin job writes the first one on its next run.
+    margin job writes the first one on its next run. It did, within minutes, and the strip showed on `/users`.
   - The "Until" field is the native date input, as the alert expiry's is, not ex23's formatted text.
   - Privacy version `2026-12-02-draft-11`: a `seat` item after the plan, and the administrator's sentence names
     the access seat.
