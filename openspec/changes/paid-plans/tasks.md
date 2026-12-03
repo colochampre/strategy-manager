@@ -175,7 +175,7 @@ The order is a first cut; each task is planned when it starts.
   A survey of production on 2026-12-02 found no user other than the admin with an active strategy or subscription,
   so deploying the limits stops nothing that runs today.
 - [ ] PP.4 (S4, S5, S6) A plan that lapses: the grace period, out of plan, the default choice, the notices.
-- [ ] PP.5 (S7, S8) Charges, the network adapters, the balance.
+- [ ] PP.5 (S7, S8) Charges, the network adapters, the balance. The grace notice gains a way to renew (D10).
 - [ ] PP.6 (S8, S9) The guide, the terms and the privacy policy, with its version bumped.
 
 ## Decisions
@@ -216,3 +216,14 @@ The order is a first cut; each task is planned when it starts.
   `/users` reads that, so the API never calls Cloudflare and the tooltip can say since when and why. Reading live
   was rejected: the API would need the Cloudflare token, every load would wait on Cloudflare, and no date or cause
   could be told. It stores something new about each user, so the privacy policy says so and its version is bumped.
+- D9 (2026-12-03) ex24 of `openspec/changes/panel-redesign/visual/project/Redesign.html` is the spec for a plan that
+  lapses, styles included. During the 7 days of grace an amber notice over My strategies and My subscriptions says
+  until when the grace runs, what the plan it falls back to allows and how much is active, and opens a dialog to
+  choose what stays active: the active strategies and subscriptions, each with since when and whether it holds an
+  open position, with boxes that cannot pass the limit. It opens with the oldest marked, what stays by default (S6),
+  so saving untouched changes nothing. A saved choice turns the notice grey with "Change". Two notices in
+  Notifications: when the grace starts and a day before it ends. After the grace, an out-of-plan row says so beside
+  its name. A plan renewed during the grace ends the notice, and the choice is not used. The alternative, choosing
+  by disabling or unsubscribing, was rejected: disabling closes at market, which out of plan exists to avoid.
+- D10 (2026-12-03) Once payment exists (PP.5), the grace notice also offers renewing the plan, leading to where the
+  plan is managed: renewing during the grace is the way out that needs no choice.
