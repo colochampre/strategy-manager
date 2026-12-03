@@ -20,6 +20,12 @@ record are part of it.
 date that has passed means the user counts as Free. ``PUT /admin/users/{id}/plan``
 assigns one, always recorded (D6).
 
+**The seat** is what the margin job stored of the Cloudflare Access seats (paid-plans
+PP.2, D8): held or not, and for a seat lost when and why; ``null`` when no survey has
+reached the user. ``GET /admin/users/seats`` is the strip over the table: the seats held
+out of the limit, by plan in force, the margin, and how many users hold none. Neither
+calls Cloudflare.
+
 **A deleted account is not listed** (account-deletion S6): its row names nobody.
 ``GET /admin/users/deleted-count`` says how many there are, a route of its own so
 the list's body stays the list it was.
@@ -29,15 +35,19 @@ of statements however many users there are.
 """
 
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import AwareDatetime, BaseModel, ConfigDict, StrictBool
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from strategy_manager.admin.application.read_seats import ReadSeats
 from strategy_manager.admin.application.read_users import ReadUsers, UserState
-from strategy_manager.admin.infrastructure.users_source import SqlAlchemyUsersSource
+from strategy_manager.admin.infrastructure.users_source import (
+    SqlAlchemySeatSurveySource,
+    SqlAlchemyUsersSource,
+)
 from strategy_manager.identity.application.assign_plan import (
     AssignPlan,
     PlanAssignmentRefusedError,
@@ -47,6 +57,7 @@ from strategy_manager.identity.application.suspend_account import (
     SuspensionRefusal,
     SuspensionRefusedError,
 )
+from strategy_manager.identity.domain.access_seats import UserSeat
 from strategy_manager.identity.domain.plan import InvalidPlanAssignmentError, Plan
 from strategy_manager.identity.domain.profile import Profile
 from strategy_manager.identity.domain.user import User
@@ -59,6 +70,7 @@ from strategy_manager.identity.infrastructure.user_repository import SqlAlchemyU
 from strategy_manager.performance.infrastructure.open_positions_router import (
     SnapshotSessionDep,
 )
+from strategy_manager.shared.config import Settings, get_settings
 from strategy_manager.shared.db import get_session
 from strategy_manager.shared.infrastructure.wire import Instant
 from strategy_manager.strategies.infrastructure.pool_lock_adapter import PoolLockAdapter
@@ -77,6 +89,14 @@ class AdminIdentityBody(BaseModel):
     country: str
 
 
+class AdminSeatBody(BaseModel):
+    """What the last seat survey stored of the user (paid-plans PP.2, D8)."""
+
+    held: bool
+    lost_at: Instant | None
+    lost_reason: Literal["MARGIN", "EXPIRED"] | None
+
+
 class AdminUserBody(BaseModel):
     id: UUID
     email: str
@@ -91,6 +111,17 @@ class AdminUserBody(BaseModel):
     suspended_at: Instant | None
     plan: str
     plan_until: Instant | None
+    seat: AdminSeatBody | None
+
+
+def _seat(seat: UserSeat | None) -> AdminSeatBody | None:
+    if seat is None:
+        return None
+    return AdminSeatBody(
+        held=seat.held,
+        lost_at=seat.lost_at,
+        lost_reason=None if seat.lost_reason is None else seat.lost_reason.value,
+    )
 
 
 def _identity(profile: Profile | None) -> AdminIdentityBody | None:
@@ -119,7 +150,34 @@ def _body(state: UserState) -> AdminUserBody:
         suspended_at=state.suspended_at,
         plan=state.plan.value,
         plan_until=state.plan_until,
+        seat=_seat(state.seat),
     )
+
+
+class HeldByPlanBody(BaseModel):
+    ADMIN: int
+    PREMIUM: int
+    PRO: int
+    FREE: int
+
+
+class FreeLimitsBody(BaseModel):
+    strategies: int
+    subscriptions: int
+
+
+class SeatStripBody(BaseModel):
+    """The strip over ``/users``: what the margin job stored, never a call to Cloudflare.
+    ``free_limits`` are the settings Free is held to, so the panel's "back to Free"
+    warning names the numbers the server enforces rather than a copy of its own."""
+
+    observed_at: Instant | None
+    limit: int
+    margin: int
+    held: int
+    held_by_plan: HeldByPlanBody
+    users_without_seat: int
+    free_limits: FreeLimitsBody
 
 
 class DeletedCountBody(BaseModel):
@@ -130,6 +188,37 @@ class DeletedCountBody(BaseModel):
 async def list_users(session: SnapshotSessionDep) -> list[AdminUserBody]:
     states = await ReadUsers(SqlAlchemyUsersSource(session)).read()
     return [_body(state) for state in states]
+
+
+@router.get("/seats", response_model=SeatStripBody)
+async def seat_strip(
+    session: SnapshotSessionDep, settings: Annotated[Settings, Depends(get_settings)]
+) -> SeatStripBody:
+    """The Access seats held out of the limit, by plan in force, the margin, and how
+    many users hold none (paid-plans PP.2, S2)."""
+    strip = await ReadSeats(
+        SqlAlchemySeatSurveySource(session),
+        limit=settings.access_seat_limit,
+        margin=settings.access_seat_margin,
+        admin_email=settings.admin_email,
+    ).read(datetime.now(UTC))
+    return SeatStripBody(
+        observed_at=strip.observed_at,
+        limit=strip.limit,
+        margin=strip.margin,
+        held=strip.held,
+        held_by_plan=HeldByPlanBody(
+            ADMIN=strip.held_by_plan.admin,
+            PREMIUM=strip.held_by_plan.premium,
+            PRO=strip.held_by_plan.pro,
+            FREE=strip.held_by_plan.free,
+        ),
+        users_without_seat=strip.users_without_seat,
+        free_limits=FreeLimitsBody(
+            strategies=settings.plan_free_strategies,
+            subscriptions=settings.plan_free_subscriptions,
+        ),
+    )
 
 
 @router.get("/deleted-count", response_model=DeletedCountBody)

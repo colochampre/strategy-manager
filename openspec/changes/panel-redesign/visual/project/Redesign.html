@@ -506,6 +506,17 @@ tr:last-child td{border-bottom:0}
 .pos{display:inline-flex;align-items:center;gap:8px}
 .pill.tip{border-bottom:1px solid color-mix(in srgb,var(--edge) 38%,transparent)}
 .pill.off,.pill.off.tip{border:1px dashed var(--ink-3);background:transparent;color:var(--ink-3)}
+
+/* ex23: assigning a plan (paid-plans PP.2, D6). The plan pill is the button; no width is added to the table. */
+button.pill.pp:hover,button.pill.pp.on{box-shadow:0 0 0 2px color-mix(in srgb,var(--gain) 45%,transparent)}
+.xpop .hd{display:flex;flex-direction:column;gap:2px}
+.xpop .hd b{color:var(--ink);font-weight:500;font-size:13px}
+.xpop .seg{align-self:flex-start}
+.xpop .qk{display:flex;gap:6px}
+.xpop .sel.bad{border-color:var(--loss)}
+.states{display:flex;flex-wrap:wrap;gap:16px;margin-top:150px;align-items:flex-start}
+.states .xpop{position:static;width:300px}
+.states .lbl{font:500 11px var(--font-mono);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3)}
 </style>
 </head>
 <body>
@@ -2429,6 +2440,93 @@ tr:last-child td{border-bottom:0}
           <tr><td><span class="nm"><i class="sd g" title="Activa"></i><span class="tip" title="Sin nombre">lucas.ferreyra@hotmail.com</span></span></td><td><span class="mt tip" title="Todavía no completó el alta">Sin alta</span></td><td><span class="pill sm p-fr">Free</span></td><td><span class="nm"><span class="slot"><i class="sd" title="Sin claves"></i></span><span class="mt">Ninguna</span></span></td><td class="r num">0</td><td class="r num"><span class="pos"><i class="sd" title="Simulación"></i>0</span></td><td class="num">23 nov 2026 11:20</td><td class="r"><button class="btn sm danger tg">Suspender</button></td></tr>
         </tbody></table></div>
       <div class="cl"><button class="btn sm" disabled style="opacity:.45">Anterior</button><span class="num">Página 1 de 3</span><button class="btn sm">Siguiente</button></div>
+    </div>
+  </div></main>
+</div>
+</section>
+
+<!-- ============ ex23 ============ -->
+<section class="screen" id="ex23">
+<p class="cap">ex23 — PROPUESTA (paid-plans PP.2, D6): el admin asigna un plan desde la tabla de Usuarios (ex22), sin vista nueva. La píldora de la columna Plan es el botón: no suma ancho a la tabla (con el nombre largo sobran unos 37 px a 1500 px), se marca al pasar el mouse y queda marcada mientras el panel está abierto. La fila del admin sigue diciendo "Sin límite", sin botón. El panel se abre debajo de la celda, como el del vencimiento de la alerta (ex13), y se dibuja abierto desde la fila de Martín. Arriba, el plan de hoy. Debajo, Free, Pro o Premium; un plan pago pide su fecha "Hasta", siempre posterior a hoy, y Free no lleva fecha. "+1 mes" y "+1 año" cuentan desde la fecha en curso si el plan sigue vigente (como un pago: adelantarse o atrasarse no gana nada) y desde hoy si no; dibujado después de "+1 año". Cada cambio queda registrado (quién, cuándo, qué plan, hasta cuándo); el registro no se muestra acá. Debajo de la tarjeta, otros dos estados del panel: volver a Free, que avisa qué deja de abrir posiciones (lo que exceda el límite, empezando por lo más nuevo; los cierres siguen), y una fecha que ya pasó, que se marca en rojo y no deja guardar. El relevamiento de asientos de ex22 va arriba de la tabla, igual; acá se omite.</p>
+<div class="frame">
+  <aside class="side">
+    <div class="side-top">
+      <div class="brand"><span class="mark"><i class="ic i-brand"></i></span><span class="brand-name">Strategy Manager</span></div>
+      <button class="icon-btn ghost" aria-label="Contraer la barra lateral"><i class="ic i-panel"></i></button>
+    </div>
+    <nav class="nav">
+      <a><i class="ic i-dash"></i><span>Panel de control</span></a>
+      <a><i class="ic i-ops"></i><span>Mis operaciones</span></a>
+      <div><a><i class="ic i-trend"></i><span>Estrategias</span><i class="ic i-down chev"></i></a></div>
+      <a class="t-sf"><i class="ic i-bell"></i><span>Notificaciones</span></a>
+      <a><i class="ic i-book"></i><span>Guía</span></a>
+    </nav>
+    <div class="side-foot">
+      <a><i class="ic i-link"></i><span>Vincular exchange</span></a>
+      <div>
+        <div class="sub up"><a class="on">Usuarios</a><a>Discrepancias<span class="badge-n">2</span></a></div>
+        <a><i class="ic i-shield"></i><span>Administración</span><i class="ic i-down chev"></i></a>
+      </div>
+      <a><i class="ic i-user"></i><span class="two"><b>Mi cuenta</b><small>María Gómez</small></span></a>
+      <a><i class="ic i-out"></i><span>Cerrar sesión</span></a>
+      <div class="build"><span class="lbl">build </span>cf95299<span class="lbl">ef7f7</span></div>
+    </div>
+  </aside>
+  <main class="main"><div class="wrap">
+    <div class="top end">
+      <div class="tools">
+        <span class="badge-live"><i></i>En vivo</span>
+        <button class="icon-btn" aria-label="Mi cuenta"><i class="ic i-user"></i></button>
+        <button class="icon-btn" aria-label="Notificaciones"><i class="ic i-bell"></i></button>
+        <button class="icon-btn" aria-label="Idioma: español"><span class="flag"></span></button>
+      </div>
+    </div>
+    <div class="crumb"><i class="ic i-home"></i><i class="ic i-right"></i>Administración<i class="ic i-right"></i><b>Usuarios</b></div>
+    <h1>Usuarios</h1>
+    <p class="sub-t">Las cuentas del panel. Visible solo para administradores.</p>
+
+    <div class="card" style="position:relative">
+      <div class="card-h"><h2>Usuarios</h2><span class="chip-n">47 usuarios</span></div>
+      <div class="xpop" style="top:194px;left:413px;right:auto;width:300px">
+        <div class="hd"><b>Plan de Martín Ibarra</b><span class="xs">Hoy: Premium hasta el 14 dic 2026.</span></div>
+        <div class="seg"><button>Free</button><button>Pro</button><button class="on">Premium</button></div>
+        <div class="field"><label>Hasta</label><div class="sel"><span class="num">14 dic 2027</span><i class="ic i-calendar"></i></div></div>
+        <div class="qk"><button class="btn sm">+1 mes</button><button class="btn sm">+1 año</button></div>
+        <span class="xs">Se cuenta desde el 14 dic 2026, la fecha en curso. Cada cambio queda registrado.</span>
+        <div class="acts"><span></span><span style="display:flex;gap:8px"><button class="btn sm">Cancelar</button><button class="btn sm fill" style="height:30px">Guardar</button></span></div>
+      </div>
+      <div class="tbl-w t l x"><table>
+        <thead><tr><th>Usuario</th><th>Identidad</th><th>Plan</th><th>Claves</th><th class="r">Subs.</th><th class="r"><span style="display:inline-flex;align-items:center;gap:5px">Posiciones<i class="ic i-info" style="width:14px;height:14px;color:var(--ink-3);cursor:help" title="El punto es el modo que eligió el usuario: turquesa en vivo, gris en simulación. El freno está activo: todos operan en simulación, sea cual sea el modo que eligieron."></i></span></th><th>Último ingreso</th><th></th></tr></thead>
+        <tbody>
+          <tr><td><span class="nm"><i class="sd g" title="Activa"></i><span class="tip" title="Nombre: María G.">maria.gomez@gmail.com</span></span></td><td><span class="tip idn" title="CUIT 27-30123456-4 · Argentina">María Gómez</span></td><td><span class="mt">Sin límite</span></td><td><span class="nm"><span class="slot"><i class="sd g" title="Clave activa en cada pool habilitado"></i></span>Binance, Bybit</span></td><td class="r num">2</td><td class="r num"><span class="pos"><i class="sd g" title="En vivo"></i>1</span></td><td class="num">26 nov 2026 09:12</td><td class="r"><span class="mt">Usted</span></td></tr>
+          <tr><td><span class="nm"><i class="sd g" title="Activa"></i><span class="tip" title="Nombre: Martín">martin.ibarra@outlook.com</span></span></td><td><span class="tip idn" title="CUIT 20-28765432-1 · Argentina">Martín Ibarra</span></td><td><button class="pill sm p-pm tip pp on" title="Premium hasta el 14 dic 2026. Cambiar el plan">Premium</button></td><td><span class="nm"><span class="slot"><i class="sd g" title="Clave activa en cada pool habilitado"></i></span>Binance</span></td><td class="r num">4</td><td class="r num"><span class="pos"><i class="sd g" title="En vivo"></i>3</span></td><td class="num">26 nov 2026 08:47</td><td class="r"><button class="btn sm danger tg">Suspender</button></td></tr>
+          <tr><td><span class="nm"><i class="sd g" title="Activa"></i><span class="tip" title="Nombre: Cami">camila.rossi@gmail.com</span></span></td><td><span class="tip idn" title="CUIT 27-35111222-9 · Argentina">Camila Rossi</span></td><td><button class="pill sm p-po tip pp" title="Pro hasta el 3 dic 2026. Cambiar el plan">Pro</button></td><td><span class="nm"><span class="slot"><i class="ic i-tri loss" title="Pool habilitado sin clave activa: Binance"></i></span>Bybit</span></td><td class="r num">1</td><td class="r num"><span class="pos"><i class="sd" title="Simulación"></i>0</span></td><td class="num">25 nov 2026 22:03</td><td class="r"><button class="btn sm danger tg">Suspender</button></td></tr>
+          <tr><td><span class="nm"><i class="sd l" title="Suspendida desde 18 nov 2026 10:42"></i><span class="tip" title="Nombre: Tomás Q.">tomas.quiroga@yahoo.com</span></span></td><td><span class="tip idn" title="Tomás Agustín Quiroga Larrañaga · CUIT 20-31987654-5 · Argentina">Tomás Agustín Quiroga Larrañaga</span></td><td><button class="pill sm p-fr pp" title="Cambiar el plan">Free</button></td><td><span class="nm"><span class="slot"><i class="sd g" title="Clave activa en cada pool habilitado"></i></span>Binance</span></td><td class="r num">0</td><td class="r num"><span class="pos"><i class="sd g" title="En vivo"></i>1</span></td><td class="num">18 nov 2026 10:40</td><td class="r"><button class="btn sm line tg">Reactivar</button></td></tr>
+          <tr><td><span class="nm"><i class="sd g" title="Activa"></i><span class="tip" title="Nombre: Valen">valentina.nunez@gmail.com</span></span></td><td><span class="tip idn" title="CUIT 27-33444555-2 · Argentina">Valentina Núñez</span></td><td><button class="pill sm p-fr off tip pp" title="Sin asiento desde el 21 nov 2026: 1 mes sin ingresar. Lo recupera al volver a ingresar. Cambiar el plan">Free</button></td><td><span class="nm"><span class="slot"><i class="sd" title="Sin claves"></i></span><span class="mt">Ninguna</span></span></td><td class="r num">3</td><td class="r num"><span class="pos"><i class="sd" title="Simulación"></i>0</span></td><td class="num">21 oct 2026 17:55</td><td class="r"><button class="btn sm danger tg">Suspender</button></td></tr>
+          <tr><td><span class="nm"><i class="sd g" title="Activa"></i><span class="tip" title="Sin nombre">lucas.ferreyra@hotmail.com</span></span></td><td><span class="mt tip" title="Todavía no completó el alta">Sin alta</span></td><td><button class="pill sm p-fr pp" title="Cambiar el plan">Free</button></td><td><span class="nm"><span class="slot"><i class="sd" title="Sin claves"></i></span><span class="mt">Ninguna</span></span></td><td class="r num">0</td><td class="r num"><span class="pos"><i class="sd" title="Simulación"></i>0</span></td><td class="num">23 nov 2026 11:20</td><td class="r"><button class="btn sm danger tg">Suspender</button></td></tr>
+        </tbody></table></div>
+      <div class="cl"><button class="btn sm" disabled style="opacity:.45">Anterior</button><span class="num">Página 1 de 3</span><button class="btn sm">Siguiente</button></div>
+    </div>
+
+    <div class="states">
+      <div style="display:grid;gap:8px"><span class="lbl">Volver a Free</span>
+        <div class="xpop">
+          <div class="hd"><b>Plan de Camila Rossi</b><span class="xs">Hoy: Pro hasta el 3 dic 2026.</span></div>
+          <div class="seg"><button class="on">Free</button><button>Pro</button><button>Premium</button></div>
+          <span class="xs">Pasa a Free ahora, sin fecha. Lo que exceda 2 estrategias y 2 suscripciones deja de abrir posiciones, empezando por lo más nuevo; sus cierres siguen. Cada cambio queda registrado.</span>
+          <div class="acts"><span></span><span style="display:flex;gap:8px"><button class="btn sm">Cancelar</button><button class="btn sm fill" style="height:30px">Guardar</button></span></div>
+        </div>
+      </div>
+      <div style="display:grid;gap:8px"><span class="lbl">Una fecha que ya pasó</span>
+        <div class="xpop">
+          <div class="hd"><b>Plan de lucas.ferreyra@hotmail.com</b><span class="xs">Hoy: Free.</span></div>
+          <div class="seg"><button>Free</button><button class="on">Pro</button><button>Premium</button></div>
+          <div class="field"><label>Hasta</label><div class="sel bad"><span class="num">20 nov 2026</span><i class="ic i-calendar"></i></div></div>
+          <div class="qk"><button class="btn sm">+1 mes</button><button class="btn sm">+1 año</button></div>
+          <span class="xs" style="color:var(--loss)">La fecha tiene que ser posterior a hoy.</span>
+          <div class="acts"><span></span><span style="display:flex;gap:8px"><button class="btn sm">Cancelar</button><button class="btn sm fill" style="height:30px;opacity:.45" disabled>Guardar</button></span></div>
+        </div>
+      </div>
     </div>
   </div></main>
 </div>

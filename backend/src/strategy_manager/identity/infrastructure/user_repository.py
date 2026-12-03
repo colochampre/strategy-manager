@@ -3,7 +3,7 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,7 +13,11 @@ from strategy_manager.identity.domain.legal import LegalVersions
 from strategy_manager.identity.domain.plan import Plan
 from strategy_manager.identity.domain.profile import Profile
 from strategy_manager.identity.domain.user import User
-from strategy_manager.identity.infrastructure.models import LegalAcceptanceRow, UserRow
+from strategy_manager.identity.infrastructure.models import (
+    LegalAcceptanceRow,
+    UserRow,
+    UserSeatRow,
+)
 from strategy_manager.shared.domain.mode import Mode
 
 _NAME_INDEX = "ux_users_display_name_lower"
@@ -74,7 +78,10 @@ class SqlAlchemyUserRepository:
         """The row stops naming anyone (account-deletion S3): the e-mail becomes a
         placeholder no sign-in can match, which frees the real one, and the name
         goes. So does the identity given at sign-up, until LQ6 says it may stay
-        (public-site LS5). ``ck_users_deleted_names_nobody`` holds them together."""
+        (public-site LS5). ``ck_users_deleted_names_nobody`` holds them together.
+        The seat survey's row goes too (paid-plans D8): its last sign-in is about
+        someone the row no longer names."""
+        await self._session.execute(delete(UserSeatRow).where(UserSeatRow.user_id == user_id))
         await self._session.execute(
             update(UserRow)
             .where(UserRow.id == user_id)

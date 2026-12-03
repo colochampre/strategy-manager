@@ -386,6 +386,23 @@ export function adminUser(overrides: Record<string, unknown> = {}) {
     open_positions: 2,
     last_seen_at: "2026-10-30T12:34:56Z",
     identity: { first_name: "Ana María", last_name: "Pérez", cuit: "20123456786", country: "AR" },
+    plan: "FREE",
+    plan_until: null,
+    seat: null,
+    ...overrides,
+  };
+}
+
+/** `GET /api/admin/users/seats` as the doc example draws it (ex22): 38 of 50 held, 2 of margin, 9 users with none. */
+export function seatSurvey(overrides: Record<string, unknown> = {}) {
+  return {
+    observed_at: "2026-11-26T09:00:00Z",
+    limit: 50,
+    margin: 2,
+    held: 38,
+    held_by_plan: { ADMIN: 1, PREMIUM: 2, PRO: 6, FREE: 29 },
+    users_without_seat: 9,
+    free_limits: { strategies: 2, subscriptions: 2 },
     ...overrides,
   };
 }

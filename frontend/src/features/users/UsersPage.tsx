@@ -4,9 +4,11 @@ import { useTranslation } from "react-i18next";
 
 import { formatCuit } from "@/features/sign-up/cuit";
 import { placementOf, StateDot, type TipPlacement } from "@/features/strategies/StrategyTableCells";
+import { PlanCell } from "@/features/users/PlanCell";
+import { SeatStrip } from "@/features/users/SeatStrip";
 import { SuspensionDialog } from "@/features/users/SuspensionDialog";
 import type { AdminUser } from "@/shared/api/admin-users";
-import { useAdminUsers, useSetSuspension } from "@/shared/api/admin-users";
+import { useAdminUsers, useSeatSurvey, useSetSuspension } from "@/shared/api/admin-users";
 import { useMe } from "@/shared/api/me";
 import { exchangeName } from "@/shared/exchanges/exchange-name";
 import { useIsWide } from "@/shared/layout/useIsWide";
@@ -107,15 +109,46 @@ function Identity({ user, placement }: { user: AdminUser; placement: TipPlacemen
       </Tooltip>
     );
   }
-  const tip = t("users.identityTip", {
+  const name = `${identity.first_name} ${identity.last_name}`;
+  // The name is cut at 140 px with an ellipsis (ex22), so the full name leads the tip.
+  const tip = `${name} · ${t("users.identityTip", {
     cuit: formatCuit(identity.cuit),
     country: identity.country === "AR" ? t("signUp.countryAR") : identity.country,
-  });
+  })}`;
   return (
     <Tooltip text={tip} placement={placement} className={HAS_TIP}>
-      <span data-testid="admin-user-identity">{`${identity.first_name} ${identity.last_name}`}</span>
+      <span data-testid="admin-user-identity" className="inline-block max-w-[140px] truncate align-bottom">
+        {name}
+      </span>
     </Tooltip>
   );
+}
+
+/** The user's chosen mode as a dot before their open positions: teal when live, grey in simulation (ex22). */
+function ModeDot({ user, placement }: { user: AdminUser; placement: TipPlacement }) {
+  const { t } = useTranslation();
+  const live = user.mode === "LIVE";
+  return (
+    <StateDot
+      tone={live ? "gain" : "off"}
+      label={t(live ? "status.live" : "status.simulation")}
+      testId="admin-user-mode"
+      placement={placement}
+    />
+  );
+}
+
+/** The plan column: the admin has no limit and no button; everyone else's pill opens the plan panel. */
+function PlanColumn({ user, me, placement }: { user: AdminUser; me: string | undefined; placement: TipPlacement }) {
+  const { t } = useTranslation();
+  if (user.email === me) {
+    return (
+      <span data-testid="admin-user-plan" className="text-ink-3">
+        {t("users.plan.noLimit")}
+      </span>
+    );
+  }
+  return <PlanCell user={user} placement={placement} />;
 }
 
 /**
@@ -157,7 +190,25 @@ function Keys({ user, placement }: { user: AdminUser; placement: TipPlacement })
   );
 }
 
-/** "Mode", and while the brake is on an (i) beside it saying that everyone trades in simulation (L47). */
+/**
+ * "Positions", and while the brake is on an (i) beside it: the dot before the number is the mode the user chose, and
+ * under the brake everyone trades in simulation whatever it says (ex22, L47).
+ */
+function PositionsHead({ brake }: { brake: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <span className="inline-flex items-center gap-1">
+      {t("users.head.positions")}
+      {brake && (
+        <span className="-my-1 inline-flex">
+          <InfoTip label={t("users.brakeLabel")} text={t("users.positionsNote")} placement="below" />
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** "Mode", and while the brake is on an (i) beside it saying that everyone trades in simulation (L47). On a card only. */
 function ModeLabel({ brake }: { brake: boolean }) {
   const { t } = useTranslation();
   return (
@@ -193,9 +244,17 @@ function useFacts(user: AdminUser, placement: TipPlacement, me: string | undefin
       ),
     identity: <Identity user={user} placement={placement} />,
     mode: <span data-testid="admin-user-mode">{t(user.mode === "LIVE" ? "status.live" : "status.simulation")}</span>,
+    plan: <PlanColumn user={user} me={me} placement={placement} />,
     keys: <Keys user={user} placement={placement} />,
     subscriptions: <span data-testid="admin-user-subscriptions">{user.subscriptions}</span>,
     positions: <span data-testid="admin-user-positions">{user.open_positions}</span>,
+    // The table's Positions cell: the mode as a dot before the number, in place of the Mode column (ex22).
+    positionsWithMode: (
+      <span className="inline-flex items-center gap-2">
+        <ModeDot user={user} placement={placement} />
+        <span data-testid="admin-user-positions">{user.open_positions}</span>
+      </span>
+    ),
     seen: <span data-testid="admin-user-seen">{dateTimeText(user.last_seen_at, i18n.language)}</span>,
     action:
       user.email === me ? (
@@ -229,10 +288,10 @@ function UserRow({ user, me, placement }: { user: AdminUser; me: string | undefi
       "text-ink",
     ],
     [facts.identity, "text-ink"],
-    [facts.mode, "text-ink"],
+    [facts.plan, "text-ink"],
     [facts.keys, "text-ink"],
     [facts.subscriptions, FIGURE],
-    [facts.positions, FIGURE],
+    [facts.positionsWithMode, FIGURE],
     [facts.seen, "font-mono tabular-nums text-ink-2"],
     [facts.action, "text-right"],
   ];
@@ -254,10 +313,10 @@ function UsersTable({ users, me, brake, labelledBy }: ListProps & { labelledBy: 
   const heads: Array<[ReactNode, string?]> = [
     [t("users.head.user")],
     [t("users.head.identity")],
-    [<ModeLabel brake={brake} />],
+    [t("users.head.plan")],
     [t("users.keys")],
     [t("users.head.subscriptions"), right],
-    [t("users.head.positions"), right],
+    [<PositionsHead brake={brake} />, right],
     [t("users.seen")],
     [<span className="sr-only">{t("users.head.actions")}</span>],
   ];
@@ -305,6 +364,7 @@ function UserCard({ user, me, brake }: { user: AdminUser; me: string | undefined
   const labelled: Array<[string, ReactNode, ReactNode?]> = [
     ["name", t("users.head.name"), facts.name],
     ["identity", t("users.head.identity"), facts.identity],
+    ["plan", t("users.head.plan"), facts.plan],
     ["mode", <ModeLabel brake={brake} />, facts.mode],
     ["keys", t("users.keys"), facts.keys],
     ["subscriptions", t("users.subscriptions"), facts.subscriptions],
@@ -359,6 +419,8 @@ function UsersView(props: ListProps & { labelledBy: string }) {
 function UsersList() {
   const { t } = useTranslation();
   const users = useAdminUsers();
+  // The strip is an addition to the table: a survey that cannot be read leaves it out and the table stands.
+  const seats = useSeatSurvey();
   const me = useMe();
   const headingId = useId();
   const [page, setPage] = useState(0);
@@ -384,6 +446,12 @@ function UsersList() {
       dense
       action={<CountChip testId="admin-users-count">{t("users.count", { count: users.data.length })}</CountChip>}
     >
+      {/* The strip spans the card's width, between its title and the table (ex22). */}
+      {seats.data !== undefined && seats.data.observed_at !== null && (
+        <div className="-mx-[22px] mb-3.5">
+          <SeatStrip survey={seats.data} />
+        </div>
+      )}
       {/* The table, then the pager 6 px under it, as the closed trades lay theirs out. */}
       <div>
         <UsersView users={shown} me={me.data?.email} brake={me.data?.dryRunBrake === true} labelledBy={headingId} />

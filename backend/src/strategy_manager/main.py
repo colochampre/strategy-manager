@@ -150,6 +150,7 @@ from strategy_manager.identity.infrastructure.identity_invariant import (
 from strategy_manager.identity.infrastructure.me_router import router as me_router
 from strategy_manager.identity.infrastructure.plan_limits import plan_limits
 from strategy_manager.identity.infrastructure.plan_standing import SqlAlchemyPlanStanding
+from strategy_manager.identity.infrastructure.seat_survey import SqlAlchemySeatSurvey
 from strategy_manager.ledger.application.read_held_base import ReadHeldBase
 from strategy_manager.ledger.application.read_recorded_fill_ids import ReadRecordedFillIds
 from strategy_manager.ledger.application.read_symbol_holdings import ReadSymbolHoldings
@@ -2507,11 +2508,12 @@ def build_worker_runner(
             await session.commit()
 
     async def handle_access_seat_margin(job: ClaimedJob) -> None:
-        # Cloudflare first, the successor after: the session only carries the
-        # successor, committed once the seats were read and freed (paid-plans PP.1).
+        # Cloudflare first, the successor and the survey after: the session carries
+        # them, committed once the seats were read and freed (paid-plans PP.1, PP.2).
         async with factory() as session:
             handler = SeatMarginHandler(
                 seats=access_seats_from_settings(settings),
+                survey=SqlAlchemySeatSurvey(session),
                 queue=_job_queue(session, settings),
                 clock=SystemClock(),
                 interval_seconds=settings.access_seat_margin_interval_seconds,

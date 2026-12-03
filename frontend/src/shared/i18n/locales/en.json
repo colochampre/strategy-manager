@@ -191,6 +191,7 @@
       "user": "User",
       "name": "Name",
       "identity": "Identity",
+      "plan": "Plan",
       "subscriptions": "Subs.",
       "positions": "Positions",
       "actions": "Actions"
@@ -226,7 +227,59 @@
     "liftBody": "They can open positions and subscribe again.",
     "failed": "The suspension could not be changed.",
     "yourself": "You cannot suspend your own account.",
-    "accountChanged": "The account changed while it was being suspended. Try again."
+    "accountChanged": "The account changed while it was being suspended. Try again.",
+    "positionsNote": "The dot is the mode the user chose: teal when live, grey in simulation. The brake is on: everyone trades in simulation, whatever mode they chose.",
+    "seats": {
+      "title": "Access seats",
+      "held": "{{held}} of {{limit}} seats held",
+      "without_one": "{{count}} user without a seat",
+      "without_other": "{{count}} users without a seat",
+      "withoutTip": "Cloudflare Access frees the seat of anyone who goes a month without signing in. They get it back when they sign in again, if seats are free.",
+      "legend": "Seats by plan",
+      "admin": "Admin",
+      "premium": "Premium",
+      "pro": "Pro",
+      "free": "Free",
+      "empty": "Free seats",
+      "margin": "Margin",
+      "marginTip": "At least {{margin}} seats are kept free. When fewer are left, the seat of whoever has gone longest without signing in is freed, Free users first."
+    },
+    "plan": {
+      "free": "Free",
+      "pro": "Pro",
+      "premium": "Premium",
+      "noLimit": "No limit",
+      "change": "Change the plan",
+      "until": "{{plan}} until {{date}}.",
+      "noSeat": "No seat.",
+      "noSeatSince": "No seat since {{date}}: {{reason}}.",
+      "MARGIN": "freed to keep the margin",
+      "EXPIRED": "a month without signing in",
+      "getsItBack": "They get it back when they sign in again."
+    },
+    "planPanel": {
+      "title": "Plan of {{name}}",
+      "today": "Today: {{plan}}.",
+      "todayUntil": "Today: {{plan}} until {{date}}.",
+      "group": "Plan",
+      "until": "Until",
+      "plusMonth": "+1 month",
+      "plusYear": "+1 year",
+      "fromDate": "Counted from {{date}}, the date in force.",
+      "fromToday": "Counted from today.",
+      "recorded": "Every change is recorded.",
+      "toFree": "Moves to Free now, with no date. Whatever goes past {{strategies}} strategies and {{subscriptions}} subscriptions stops opening positions, the newest first; its closes keep running.",
+      "toFreeUnknown": "Moves to Free now, with no date. Whatever goes past Free's limits stops opening positions, the newest first; its closes keep running.",
+      "past": "The date has to be after today.",
+      "cancel": "Cancel",
+      "save": "Save",
+      "saving": "Saving…",
+      "needsEndDate": "A paid plan needs an end date.",
+      "endDatePassed": "The date has to be after today.",
+      "freeHasNoEndDate": "Free has no end date.",
+      "notFound": "That user no longer exists.",
+      "failed": "The plan could not be changed."
+    }
   },
   "suspension": {
     "title": "Your account is suspended",
@@ -1577,6 +1630,7 @@
         "acceptances": "Every acceptance of the terms and of this policy: which version you accepted and when.",
         "suspension": "If the administrator suspends your account, the date of the suspension.",
         "plan": "Your plan and the date it runs until, and every plan the administrator assigns you: which plan, until when and when it was assigned.",
+        "seat": "Whether you hold one of the service's access seats, the last sign-in Cloudflare Access reports, and, if you lose the seat, when and why. It is checked every ten minutes.",
         "logs": "A technical log of the requests the server answers: when each happened, what was asked and the result.",
         "messages": "What you write to us, and the address you write from.",
         "never": "The app never stores a password, images of identity documents or payment details, and it uses no analytics, advertising or tracking tools."
@@ -1593,7 +1647,7 @@
         "body": "Your display name, next to the strategies you make public. For each public strategy: its name, its description, its record computed from your real trades (return, drawdown, win rate, closed trades), its number of subscribers, and the capital traded with it as one sum of the author's and the subscribers'.",
         "subscribers": "As a subscriber, your capital counts toward that sum, but your name, e-mail and own figures are never shown to the author or to anyone else.",
         "private": "A private strategy is seen only by its author and its subscribers; one shared by link, also by whoever holds the link.",
-        "admin": "The administrator of the service sees the list of users: e-mail, first and last name, CUIT, country, display name, mode, which exchanges have a key, how many subscriptions and open positions, the last sign-in, and the plan with its date. No amounts."
+        "admin": "The administrator of the service sees the list of users: e-mail, first and last name, CUIT, country, display name, mode, which exchanges have a key, how many subscriptions and open positions, the last sign-in, the plan with its date, and the access seat. No amounts."
       },
       "others": {
         "title": "Who else handles it",

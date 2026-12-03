@@ -404,6 +404,36 @@ async def test_deleting_the_account_erases_the_identity_and_keeps_the_acceptance
     assert tuple(row) == (None, None, None, None, None, None, 1)
 
 
+async def test_deleting_the_account_erases_its_seat_survey_row(
+    client: AsyncClient, factory: async_sessionmaker[AsyncSession]
+) -> None:
+    """Paid-plans D8: the seat survey keeps a user's last sign-in. It names an account
+    that no longer exists once deleted, so it goes with the e-mail and the name."""
+    async with factory() as session:
+        await session.execute(
+            text(
+                "INSERT INTO user_seats (user_id, held, last_sign_in, observed_at) "
+                "SELECT id, true, now(), now() FROM users WHERE email = :email"
+            ),
+            {"email": ADMIN_EMAIL},
+        )
+        await session.commit()
+
+    response = await client.delete("/api/me", headers=ADMIN_HEADERS)
+
+    assert response.status_code == 204, response.text
+    async with factory() as session:
+        left = (
+            await session.execute(
+                text(
+                    "SELECT count(*) FROM user_seats s JOIN users u ON u.id = s.user_id "
+                    "WHERE u.deleted_at IS NOT NULL"
+                )
+            )
+        ).scalar_one()
+    assert left == 0
+
+
 NAME = "/api/me/profile/name"
 
 
