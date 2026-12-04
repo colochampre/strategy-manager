@@ -1696,7 +1696,7 @@
         "depositAddress": "Su propia dirección de depósito en cada red, asignada la primera vez que usted paga y que nunca cambia. Se deriva de una clave pública: el servidor no guarda ninguna clave que pueda mover lo que llega allí.",
         "logs": "Un registro técnico de los pedidos que responde el servidor: cuándo ocurrió cada uno, qué se pidió y el resultado.",
         "messages": "Lo que nos escriba, y la dirección desde la que escribe.",
-        "never": "La app nunca guarda contraseñas, imágenes de documentos de identidad ni datos de pago, y no usa herramientas de analítica, publicidad ni seguimiento."
+        "never": "La app nunca guarda contraseñas, imágenes de documentos de identidad ni datos de tarjetas o de cuentas bancarias, y no usa herramientas de analítica, publicidad ni seguimiento."
       },
       "use": {
         "title": "Para qué se usa",

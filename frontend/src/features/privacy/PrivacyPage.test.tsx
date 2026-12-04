@@ -97,6 +97,14 @@ describe("privacy policy page", () => {
     expect(screen.getByText(/encrypted before they are stored/i)).toBeInTheDocument();
   });
 
+  it("does not say payments go unstored, now that each payment's network and transaction are kept (PP.5)", () => {
+    renderAt(<PrivacyPage />);
+
+    const never = screen.getByText(/never stores a password/i);
+    expect(never).not.toHaveTextContent(/payment details/i);
+    expect(never).toHaveTextContent(/card or bank account details/i);
+  });
+
   it("names the identity asked at sign-up, says it is required, and records each acceptance", () => {
     renderAt(<PrivacyPage />);
 

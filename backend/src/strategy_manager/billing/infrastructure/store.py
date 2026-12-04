@@ -18,7 +18,7 @@ from strategy_manager.billing.domain.period import Period
 from strategy_manager.billing.domain.purchase import Standing
 from strategy_manager.billing.infrastructure.models import BillingAccountRow, BillingEntryRow
 from strategy_manager.identity.domain.plan import Plan
-from strategy_manager.identity.infrastructure.models import UserRow
+from strategy_manager.identity.infrastructure.models import PlanAssignmentRow, UserRow
 
 
 def _account(row: BillingAccountRow) -> BillingAccount:
@@ -57,9 +57,12 @@ class _Reads:
         self._session = session
 
     async def last_purchase_period(self, user_id: UUID) -> Period | None:
-        period = (
+        """The period of the last purchase, or ``None`` when the admin assigned a plan
+        after it: that plan was not bought by any period, so a move up converts it at a
+        month's prices (D20)."""
+        last = (
             await self._session.execute(
-                select(BillingEntryRow.period)
+                select(BillingEntryRow.period, BillingEntryRow.created_at)
                 .where(
                     BillingEntryRow.user_id == user_id,
                     BillingEntryRow.kind == EntryKind.PURCHASE.value,
@@ -67,8 +70,20 @@ class _Reads:
                 .order_by(BillingEntryRow.seq.desc())
                 .limit(1)
             )
-        ).scalar_one_or_none()
-        return Period(period) if period is not None else None
+        ).first()
+        if last is None or last.period is None:
+            return None
+        assigned_after = (
+            await self._session.execute(
+                select(PlanAssignmentRow.id)
+                .where(
+                    PlanAssignmentRow.user_id == user_id,
+                    PlanAssignmentRow.assigned_at > last.created_at,
+                )
+                .limit(1)
+            )
+        ).first()
+        return None if assigned_after is not None else Period(last.period)
 
 
 class SqlAlchemyBillingStore(_Reads):

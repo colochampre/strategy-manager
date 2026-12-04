@@ -32,7 +32,9 @@ from strategy_manager.billing.domain.period import Period
 from strategy_manager.billing.domain.prices import Prices
 from strategy_manager.billing.domain.purchase import BillingRefusal, BillingRefusedError
 from strategy_manager.billing.infrastructure.store import SqlAlchemyBillingStore
+from strategy_manager.identity.application.assign_plan import AssignPlan
 from strategy_manager.identity.domain.plan import GRACE, Plan
+from strategy_manager.identity.infrastructure.plan_assignments import SqlAlchemyPlanAssignments
 from tests.ledger.infrastructure.conftest import pg_engine, pg_session_factory  # noqa: F401
 from tests.owner import seed_user
 
@@ -541,6 +543,27 @@ async def test_moving_up_uses_the_period_of_the_last_purchase(factory: Factory) 
     # A year of Pro (100) is a quarter of a year of Premium (400) at the year's prices.
     assert moved.until < _at(2027, 3, 10)
     assert moved.until > _at(2027, 2, 20)
+
+
+async def test_moving_up_a_plan_the_admin_assigned_after_a_purchase_converts_at_a_month(
+    factory: Factory,
+) -> None:
+    # D20: "a month when the plan was assigned by the admin", even after a year bought
+    # long before. At these prices a month converts at 1/2 and a year at 1/4.
+    prices = Prices({**PRICES.table, (Plan.PREMIUM, Period.YEAR): Decimal("400")})
+    long_ago = datetime(2025, 1, 1, 12, tzinfo=UTC)
+    user = await _user(factory)
+    await _credit(factory, user, "100", "tx-1", now=long_ago, prices=prices)
+    assert (await _arm(factory, user, Plan.PRO, Period.YEAR, now=long_ago, prices=prices)).bought
+    now = datetime(2026, 12, 4, 23, 59, 59, tzinfo=UTC)
+    async with factory() as session:  # ten days of Pro, assigned by the admin
+        await AssignPlan(SqlAlchemyPlanAssignments(session), session).execute(
+            admin_id=user, user_id=user, plan=Plan.PRO, until=_at(2026, 12, 14), now=now
+        )
+
+    moved = await _move_up(factory, user, Plan.PREMIUM, now=now, prices=prices)
+
+    assert moved.until == _at(2026, 12, 9)  # five days, at the month's ratio
 
 
 async def test_moving_up_clears_the_move_down_chosen_before(factory: Factory) -> None:
