@@ -230,6 +230,26 @@ The order is a first cut; each task is planned when it starts.
     reads; migration 0057; the privacy policy, covering everything PP.5 stores, with its version bumped. Route: one
     writer on Sonnet (context backstop: the parent session is long). Risk: item 1 (it moves users' plan dates and
     money), so an independent verifier runs after the gate.
+    - The writer added an append-only trigger on the ledger (UPDATE and DELETE refused), a `seq` column that orders
+      rows written in the same instant, and a sign-up gate on paying, moving up and the renewal; cancelling an armed
+      purchase is not gated. Refusals answer 409 with `{"detail": {"error": CODE}}`, as the plan routes do.
+    - The gate found that the unit's tests left users with a plan in the shared test database, and that a PP.4 test
+      left the owner on Pro until 2026-12-10, which failed the out-of-plan tests in the full suite until a week
+      after that date. Both now clean up.
+    - The independent verifier probed every rule on real PostgreSQL. One blocker: a move up converted at the period
+      of the last purchase even when the admin had assigned the plan after it; it now converts at a month then, as
+      D20 says, pinned by a regression test. At D12's prices the two ratios are equal, so it showed only with other
+      prices. The privacy policy said no payment details are stored; it now names card and bank account details.
+    - Its advisories, for the units that follow:
+      - Crediting a soft-deleted user is refused, so PP.5c must still record the payment (S8).
+      - The admin's assignment leaves a stored move down in place, so PP.5d buys it only while it is lower than the
+        plan in force.
+      - An armed purchase refused when a payment arrives stays armed, showing nothing missing, until the next
+        payment.
+      - A second "Pay" right after a purchase arms another one, which the next payment buys; PP.5e confirms before
+        arming while a plan was just bought.
+      - A purchase racing the user's own account deletion can still draw the balance: the account lock checks the
+        user row without locking it.
   - [ ] PP.5b (S7) The deposit addresses (D16, D19): BIP32 public derivation from one extended public key per
     network, TRON and BNB Chain addresses, the next index assigned the first time a user pays; and a script the owner
     runs at home that derives the extended keys from the seed and prints the first addresses. Risk: item 1 (a wrong
