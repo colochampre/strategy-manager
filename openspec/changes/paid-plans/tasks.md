@@ -223,7 +223,8 @@ The order is a first cut; each task is planned when it starts.
     since TradingView does not retry.
 - [ ] PP.5 (S7, S8) Charges, the network adapters, the balance. The grace notice gains a way to renew (D10).
   First the prototype of the Plan view, ex25 of `openspec/changes/panel-redesign/visual/project/Redesign.html`
-  (D13-D16). Route: inline, by the parent. Rendered with headless Edge before the owner saw it.
+  (D13-D17). Route: inline, by the parent. Rendered with headless Edge before the owner saw it. Approved 2026-12-04
+  (D18).
 - [ ] PP.6 (S8, S9) The guide, the terms and the privacy policy, with its version bumped.
 
 ## Decisions
@@ -327,3 +328,9 @@ The order is a first cut; each task is planned when it starts.
   instead is not needed on trusted computers and can be added later. Forwarding contracts, which let the server
   trigger a collection that can only reach the owner's address, wait until the volume justifies writing and
   deploying them on both networks.
+- D18 (2026-12-04) ex25 of `openspec/changes/panel-redesign/visual/project/Redesign.html` is the spec for the Plan
+  view, styles included: My account opens in the sidebar into General and Plan; the plan in force with its limits and
+  the balance; renewal from the balance with its period; the pending payment with the network, the user's own
+  address and the amount missing; the plans by month or year; the history of payments with the balance after each;
+  moving up and down (D15); the grace notice with Renew (D10); and the notices of a payment received, short, arriving
+  with no pending purchase, and of a renewal done or not done.
