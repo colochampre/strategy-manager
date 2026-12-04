@@ -62,15 +62,16 @@ afterEach(async () => {
   await i18n.changeLanguage("en");
 });
 
+/** In the order the user acts on them: the setup first, as it is done, then the rules for trading. */
 const EXCHANGE_TITLES_EN = [
   "Use a sub-account for the app",
-  "No sub-account: do not trade by hand the pairs of your open strategies",
-  "Two strategies on the same pair do not trade at once",
+  "A key that trades and does not withdraw",
+  "Restrict the key to the server's IP",
   "Keep the account in one-way mode",
   "Use isolated margin across the account",
   "Move what you deposit to the Unified Account",
-  "A key that trades and does not withdraw",
-  "Restrict the key to the server's IP",
+  "Two strategies on the same pair do not trade at once",
+  "No sub-account: do not trade by hand the pairs of your open strategies",
 ];
 const AUTHOR_TITLES_EN = [
   "TradingView alerts expire",
@@ -189,6 +190,8 @@ describe("the recommendations", () => {
     expect(tags(/^TradingView alerts expire/)).toEqual(["TradingView"]);
     expect(tags(/^Widening the stop/)).toEqual(["All"]);
     expect(within(screen.getByRole("button", { name: /^No sub-account/ })).queryByText("Recommended")).not.toBeInTheDocument();
+    expect(within(screen.getByRole("button", { name: /^Restrict the key/ })).queryByText("Recommended")).toBeInTheDocument();
+    expect(within(screen.getByRole("button", { name: /^A key that trades/ })).queryByText("Recommended")).not.toBeInTheDocument();
   });
 
   it("gives the sub-account its per-exchange notes", async () => {

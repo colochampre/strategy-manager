@@ -19,7 +19,11 @@ export interface GuideEntry {
   notes?: readonly ("binance" | "bybit")[];
 }
 
-/** "Su cuenta de exchange" (ex17), in the approved order. */
+/**
+ * "Su cuenta de exchange" (ex17). The entries go in the order the user acts on them: first the setup, in the order it
+ * is done (the sub-account, since the key is created inside it; the key; its IP; then the account's settings), and
+ * after it the rules for trading. A new entry takes its place by the same rule, not the end of the list.
+ */
 export const EXCHANGE_ENTRIES: readonly GuideEntry[] = [
   {
     id: "subaccount",
@@ -29,32 +33,6 @@ export const EXCHANGE_ENTRIES: readonly GuideEntry[] = [
     blocks: [{ kind: "p", key: "p1" }, { kind: "ul", keys: ["l1", "l2"] }, { kind: "p", key: "p2" }],
     notes: ["binance", "bybit"],
   },
-  {
-    id: "noSubaccount",
-    icon: TriangleAlert,
-    tags: ["binance", "bybit"],
-    blocks: [
-      { kind: "p", key: "p1" },
-      { kind: "p", key: "p2" },
-    ],
-  },
-  {
-    id: "samePair",
-    icon: TrendingUp,
-    tags: ["binance", "bybit"],
-    blocks: [{ kind: "p", key: "p1" }, { kind: "ul", keys: ["l1", "l2"] }, { kind: "p", key: "p2" }],
-  },
-  {
-    id: "oneWay",
-    icon: SlidersHorizontal,
-    tags: ["binance", "bybit"],
-    blocks: [
-      { kind: "p", key: "p1" },
-      { kind: "p", key: "p2" },
-    ],
-  },
-  { id: "isolated", icon: Shield, tags: ["bybit"], blocks: [{ kind: "p", key: "p1" }] },
-  { id: "unified", icon: Coins, tags: ["bybit"], blocks: [{ kind: "p", key: "p1" }] },
   {
     id: "key",
     icon: KeyRound,
@@ -68,12 +46,39 @@ export const EXCHANGE_ENTRIES: readonly GuideEntry[] = [
   {
     id: "keyIp",
     icon: Globe,
+    recommended: true,
     tags: ["all"],
     blocks: [
       { kind: "p", key: "p1" },
       { kind: "p", key: "p2" },
     ],
     notes: ["bybit"],
+  },
+  {
+    id: "oneWay",
+    icon: SlidersHorizontal,
+    tags: ["binance", "bybit"],
+    blocks: [
+      { kind: "p", key: "p1" },
+      { kind: "p", key: "p2" },
+    ],
+  },
+  { id: "isolated", icon: Shield, tags: ["bybit"], blocks: [{ kind: "p", key: "p1" }] },
+  { id: "unified", icon: Coins, tags: ["bybit"], blocks: [{ kind: "p", key: "p1" }] },
+  {
+    id: "samePair",
+    icon: TrendingUp,
+    tags: ["binance", "bybit"],
+    blocks: [{ kind: "p", key: "p1" }, { kind: "ul", keys: ["l1", "l2"] }, { kind: "p", key: "p2" }],
+  },
+  {
+    id: "noSubaccount",
+    icon: TriangleAlert,
+    tags: ["binance", "bybit"],
+    blocks: [
+      { kind: "p", key: "p1" },
+      { kind: "p", key: "p2" },
+    ],
   },
 ];
 
