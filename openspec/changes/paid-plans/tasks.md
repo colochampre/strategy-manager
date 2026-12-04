@@ -222,6 +222,8 @@ The order is a first cut; each task is planned when it starts.
     a deploy takes a couple of minutes, and a restart in the minutes after the close would lose a webhook for good,
     since TradingView does not retry.
 - [ ] PP.5 (S7, S8) Charges, the network adapters, the balance. The grace notice gains a way to renew (D10).
+  First the prototype of the Plan view, ex25 of `openspec/changes/panel-redesign/visual/project/Redesign.html`
+  (D13-D16). Route: inline, by the parent. Rendered with headless Edge before the owner saw it.
 - [ ] PP.6 (S8, S9) The guide, the terms and the privacy policy, with its version bumped.
 
 ## Decisions
@@ -306,3 +308,7 @@ The order is a first cut; each task is planned when it starts.
   plan waiting on a transfer. Months and years are calendar ones, as the admin's "+1 month" already counts them
   (`frontend/src/features/users/plan.ts`); the conversion is a ratio of prices, so a month's length does not enter
   it.
+- D16 (2026-12-03) A charge is open for 24 hours, and the view shows how long it has left. Its tag is not given to
+  another charge until 7 days after the charge closes, so a transfer an exchange held back for review still names
+  one user. One arriving in those 7 days is credited like any payment: the plan is bought if the balance covers it,
+  and otherwise it stays in the balance (S8).
