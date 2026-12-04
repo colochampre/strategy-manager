@@ -1691,6 +1691,9 @@
         "plan": "Su plan y la fecha hasta la que rige, y cada plan que el administrador le asigne: cuál, hasta cuándo y cuándo se asignó.",
         "planChoice": "Durante la gracia de un plan vencido, cuáles de sus estrategias y suscripciones elige mantener activas, y cuándo las eligió. La elección cuenta solo para la fecha de ese plan.",
         "seat": "Si usted ocupa uno de los asientos de acceso del servicio, el último inicio de sesión que informa Cloudflare Access y, si pierde el asiento, cuándo y por qué. Se revisa cada diez minutos.",
+        "billing": "Su saldo de pagos del plan y cada movimiento de él: cada pago recibido, con su red y su transacción, y cada plan comprado con él, con su fecha y su precio.",
+        "renewal": "Sus ajustes de renovación (si el plan se renueva solo con el saldo, por qué período y con qué plan) y la compra que dejó armada, si hay alguna, hasta que el saldo la cubra.",
+        "depositAddress": "Su propia dirección de depósito en cada red, asignada la primera vez que usted paga y que nunca cambia. Se deriva de una clave pública: el servidor no guarda ninguna clave que pueda mover lo que llega allí.",
         "logs": "Un registro técnico de los pedidos que responde el servidor: cuándo ocurrió cada uno, qué se pidió y el resultado.",
         "messages": "Lo que nos escriba, y la dirección desde la que escribe.",
         "never": "La app nunca guarda contraseñas, imágenes de documentos de identidad ni datos de pago, y no usa herramientas de analítica, publicidad ni seguimiento."

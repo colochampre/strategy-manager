@@ -121,6 +121,13 @@ _BODIES: dict[tuple[str, str], dict[str, Any]] = {
     },
     ("PATCH", "/api/subscriptions/{subscription_id}"): {"allocation_percent": "40"},
     ("PUT", "/api/me/plan/choice"): {"strategies": [], "subscriptions": []},
+    ("POST", "/api/me/billing/purchase"): {"plan": "PRO", "period": "MONTH"},
+    ("POST", "/api/me/billing/move-up"): {"plan": "PREMIUM"},
+    ("PUT", "/api/me/billing/renewal"): {
+        "auto_renew": True,
+        "period": "YEAR",
+        "renewal_plan": None,
+    },
     ("POST", "/api/me/mode"): {"mode": "SIMULATION"},
     ("PUT", "/api/me/display-name"): {"display_name": "The sweep's author"},
     ("PUT", "/api/me/profile"): {
@@ -161,6 +168,7 @@ _NO_BODY = {
     ("DELETE", "/api/strategies/{strategy_id}/invite-codes/{code_id}"),
     # The account deletion: its 409 names strategies and symbols, never a secret.
     ("DELETE", "/api/me"),
+    ("DELETE", "/api/me/billing/purchase"),
 }
 
 

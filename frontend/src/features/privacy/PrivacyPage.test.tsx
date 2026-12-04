@@ -169,6 +169,38 @@ describe("privacy policy page", () => {
     );
   });
 
+  it("says the balance, the renewal settings and the deposit addresses are stored, right after the seat, in both locales (PP.5)", async () => {
+    const { unmount } = renderAt(<PrivacyPage />);
+    const balance = screen.getByText(/^Your balance of the plan payments/);
+    expect(balance).toHaveTextContent(
+      "Your balance of the plan payments and every movement of it: each payment received, with its network and transaction, and each plan bought with it, with its date and price.",
+    );
+    expect(balance.previousElementSibling).toHaveTextContent(/^Whether you hold one of the service's access seats/);
+    const renewal = screen.getByText(/^Your renewal settings/);
+    expect(renewal).toHaveTextContent(
+      "Your renewal settings (whether the plan renews itself from the balance, for which period and with which plan) and the purchase you left armed, if any, until the balance covers it.",
+    );
+    expect(renewal.previousElementSibling).toBe(balance);
+    const address = screen.getByText(/^Your own deposit address on each network/);
+    expect(address).toHaveTextContent(
+      "Your own deposit address on each network, assigned the first time you pay and never changed. It is derived from a public key: the server holds no key that can move what arrives there.",
+    );
+    expect(address.previousElementSibling).toBe(renewal);
+    unmount();
+
+    await i18n.changeLanguage("es");
+    renderAt(<PrivacyPage />);
+    expect(screen.getByText(/^Su saldo de pagos del plan/)).toHaveTextContent(
+      "Su saldo de pagos del plan y cada movimiento de él: cada pago recibido, con su red y su transacción, y cada plan comprado con él, con su fecha y su precio.",
+    );
+    expect(screen.getByText(/^Sus ajustes de renovación/)).toHaveTextContent(
+      "Sus ajustes de renovación (si el plan se renueva solo con el saldo, por qué período y con qué plan) y la compra que dejó armada, si hay alguna, hasta que el saldo la cubra.",
+    );
+    expect(screen.getByText(/^Su propia dirección de depósito en cada red/)).toHaveTextContent(
+      "Su propia dirección de depósito en cada red, asignada la primera vez que usted paga y que nunca cambia. Se deriva de una clave pública: el servidor no guarda ninguna clave que pueda mover lo que llega allí.",
+    );
+  });
+
   it("lists the signals the subscriptions receive and what became of them, right after the orders, in both locales (SO.1)", async () => {
     const { unmount } = renderAt(<PrivacyPage />);
     const itemEn = screen.getByText(/^Every signal your subscriptions receive and what became of it:/);

@@ -272,6 +272,18 @@ PROBES: tuple[Probe, ...] = (
     # B's plan and B's choice: B is on Free, so there is no grace to choose in.
     Probe("GET", "/api/me/plan", answers=200),
     Probe("PUT", "/api/me/plan/choice", body={"strategies": [], "subscriptions": []}, answers=409),
+    # B's balance (PP.5a): B's purchase is armed on B's account, with nothing to draw;
+    # there is no plan of B's running to move up from; B's renewal is B's alone.
+    Probe("GET", "/api/me/billing", answers=200),
+    Probe("POST", "/api/me/billing/purchase", body={"plan": "PRO", "period": "MONTH"}, answers=200),
+    Probe("DELETE", "/api/me/billing/purchase", answers=204),
+    Probe("POST", "/api/me/billing/move-up", body={"plan": "PREMIUM"}, answers=409),
+    Probe(
+        "PUT",
+        "/api/me/billing/renewal",
+        body={"auto_renew": False, "period": "MONTH", "renewal_plan": None},
+        answers=204,
+    ),
     Probe("POST", "/api/me/mode", body={"mode": "SIMULATION"}, answers=200),
     Probe("PUT", "/api/me/display-name", body={"display_name": "Somebody"}, answers=200),
     # B signs up as B: the profile and the acceptance land on B's row alone.
