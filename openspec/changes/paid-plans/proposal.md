@@ -42,19 +42,17 @@ priority over free ones).
    subscriptions alike, up to the plan's limit. Subscribers of an out-of-plan strategy are notified, as they are of a
    suspended author's.
 5. **Payment.** Every payment is credited to a USDT balance, which does not refund; a plan is drawn from it and what
-   is left carries over. To pay, the user asks for a charge and gets an amount of their own, the plan's price with a
-   tag in its last decimals (10.0137), unique among the open charges on both networks, valid for a limited time. The
-   worker reads the transfers that reach the service's two addresses through each network's public explorer API, and
-   credits one when:
+   is left carries over. Each user pays into a deposit address of their own on each network, derived from an
+   extended public key, so the server holds no key that can move funds (D16). The worker reads the transfers that
+   reach the users' addresses through each network's public explorer API, and credits one when:
    - the token is the network's official USDT contract, never one merely named USDT;
    - the network reports it final;
-   - its amount carries an open charge's tag;
    - its hash was never credited before.
    An amount short of the price (an exchange's fee taken from it) is still credited, and the plan waits for the next
-   payment; the tag survives a round fee. The sender's address proves nothing (an exchange sends from a wallet many
-   share), and anyone can read the transfers an address receives, so a hash the user types could be someone else's.
-   That is why the tag ties a transfer to its user. Each network is an adapter, so one can be turned off or another
-   added on its own. USDT has 6 decimals on TRON and 18 on BNB Chain; a 4-decimal tag fits both.
+   payment. The sender's address proves nothing (an exchange sends from a wallet many share), and anyone can read the
+   transfers an address receives, so a hash the user types could be someone else's. That is why the address a
+   transfer reaches ties it to its user. Each network is an adapter, so one can be turned off or another added on its
+   own. The owner collects what arrives with a script run at home (D17).
 6. **The guide and the terms.** The guide explains choosing the network, copying the exact address and checking the
    amount that arrives, which exchanges show before confirming; and what happens if less arrives. The terms say the
    balance is not refunded. The privacy policy names what a payment stores (the plan, the balance, the transfers'
@@ -62,7 +60,5 @@ priority over free ones).
 
 ## Open
 
-- Whether a deposit whose tag a fee broke may be credited by a written rule (for example, the only open charge in its
-  time window), or waits for the admin.
 - For the lawyer: a balance that does not refund, against the consumer's right to withdraw from a contract made at a
   distance; and whether receiving USDT for the service changes anything in LQ1.

@@ -21,8 +21,8 @@ One branch per PR, cut from an up-to-date `main`. Runners: backend `uv run pytes
 - **S6 What stays active by default.** If the user chose nothing when the grace ends, the oldest stay active,
   strategies and subscriptions alike, up to the plan's limit (on Free, the two oldest of each).
 - **S7 Payment in USDT, verified on-chain.** On TRON (TRC20) and BNB Chain (BEP20), both offered, since which is
-  cheaper changes over time. The system verifies a payment; the admin never approves one by hand. A tagged amount per
-  charge, not a hash the user types, ties a transfer to its user.
+  cheaper changes over time. The system verifies a payment; the admin never approves one by hand. Each user's own
+  deposit address, not a hash the user types nor a tagged amount, ties a transfer to its user (D16).
 - **S8 A balance that does not refund.** Every payment is credited, a short one included; a plan is drawn from the
   balance, and what is left carries over. An underpayment waits for the next payment, since an exchange's minimum
   withdrawal rules out sending the difference.
@@ -222,6 +222,9 @@ The order is a first cut; each task is planned when it starts.
     a deploy takes a couple of minutes, and a restart in the minutes after the close would lose a webhook for good,
     since TradingView does not retry.
 - [ ] PP.5 (S7, S8) Charges, the network adapters, the balance. The grace notice gains a way to renew (D10).
+  First the prototype of the Plan view, ex25 of `openspec/changes/panel-redesign/visual/project/Redesign.html`
+  (D13-D17). Route: inline, by the parent. Rendered with headless Edge before the owner saw it. Approved 2026-12-04
+  (D18).
 - [ ] PP.6 (S8, S9) The guide, the terms and the privacy policy, with its version bumped.
 
 ## Decisions
@@ -284,3 +287,50 @@ The order is a first cut; each task is planned when it starts.
   limits are (D5), so it changes without a release. Pro is below TradingView's cheapest plan with webhook alerts,
   which an author already pays and a subscriber does not need. Premium costs twice Pro for two and a half times the
   limits, so each strategy or subscription costs less there. `docs/advantages.md` keeps that comparison.
+- D13 (2026-12-03) The plan is managed on a view of its own, "Plan", under My account, which becomes an expandable
+  entry of the sidebar. The view shows the plan in force with its limits, changing it, the balance, paying (the
+  charge, the network, the address and the amount) and the history of payments. It is named "Plan" and not
+  "Subscriptions", which already names subscribing to a strategy. A card in My account was rejected: the history of
+  payments needs room of its own. The renewal the grace notice offers (D10) leads here.
+- D14 (2026-12-03) A plan can renew itself from the balance. It is off by default, and a tooltip says that turning it
+  on, with the next period deposited, renews the plan by itself. The user chooses the period, a month or a year, and
+  the view shows what the balance buys of each, so nobody renews by the month without seeing that a year gives more.
+  On the plan's date exactly that period of the plan in force is drawn; if the balance does not cover it, nothing is
+  drawn and the grace starts. Another period is never drawn instead: the user decides about their money and their
+  account. Turning it off is cancelling: the plan runs until its date, then the grace.
+- D15 (2026-12-03) Moving up a plan applies at once and moves the date: the time left is converted at the ratio of
+  the two prices, of the same period as the one paid, and nothing is charged. 10 days left of Pro (10 USDT) become 5
+  of Premium (20). It is rounded up to a whole day, in the user's favour, since a plan ends at the end of a day.
+  Before confirming, the view says what the remaining days become and the new date, and that every renewal from
+  there is a full period. Moving down applies at the end of the period: the user chooses the plan the next renewal
+  buys and keeps what they paid for until its date; moving down at once would leave out of plan what exceeds the new
+  plan in the middle of a paid period. Charging the difference and keeping the date was rejected: a difference of a
+  few USDT is often below an exchange's minimum withdrawal, pays its full withdrawal fee, and would leave the new
+  plan waiting on a transfer. Months and years are calendar ones, as the admin's "+1 month" already counts them
+  (`frontend/src/features/users/plan.ts`); the conversion is a ratio of prices, so a month's length does not enter
+  it.
+- D16 (2026-12-03) Each user pays into a deposit address of their own on each network, so a transfer is theirs by
+  where it arrives and its amount can be exactly the price. The addresses are derived from an extended public key per
+  network (BIP32): the first time a user pays, the next index is assigned to them, with nothing opened by hand. The
+  server holds no private key and cannot move what arrives; a leak of the extended key shows the payments and moves
+  nothing. A user's address never changes, so it can be saved in an exchange's list of allowed withdrawal addresses.
+  Paying a plan arms its purchase and shows the address and what is missing (the price less the balance); whatever
+  arrives is credited (S8), and the armed purchase is made once the balance covers it. Nothing expires. A tagged
+  amount per charge (the price with an identifying tag in its last decimals, sent to one shared address) was
+  rejected: the amount sent would differ from the published price, and the tag would stay behind as a balance of a
+  few hundredths that a user trying one month never asked for.
+- D17 (2026-12-03) What arrives is collected by a script the owner runs on their own computers at home: it lists the
+  addresses holding funds, signs locally with the seed typed at run time and never stored, and sends everything to
+  the owner's main wallet. On TRON each transfer out of an address burns energy paid in TRX, so the script collects
+  only the addresses worth it. The server collecting by itself was rejected: it would need the seed, and the server
+  would become the first place able to move funds, where today a break-in can trade but not withdraw (a key with
+  withdraw permission is refused) and the seed would also control every future address. A hardware wallet signing
+  instead is not needed on trusted computers and can be added later. Forwarding contracts, which let the server
+  trigger a collection that can only reach the owner's address, wait until the volume justifies writing and
+  deploying them on both networks.
+- D18 (2026-12-04) ex25 of `openspec/changes/panel-redesign/visual/project/Redesign.html` is the spec for the Plan
+  view, styles included: My account opens in the sidebar into General and Plan; the plan in force with its limits and
+  the balance; renewal from the balance with its period; the pending payment with the network, the user's own
+  address and the amount missing; the plans by month or year; the history of payments with the balance after each;
+  moving up and down (D15); the grace notice with Renew (D10); and the notices of a payment received, short, arriving
+  with no pending purchase, and of a renewal done or not done.
