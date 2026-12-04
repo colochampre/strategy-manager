@@ -117,6 +117,43 @@ function tick(label: string) {
   fireEvent.click(found(screen.queryByLabelText<HTMLInputElement>(label), label));
 }
 
+describe("the IP to restrict the key to", () => {
+  const IP_HELP =
+    "When you create the key at Bybit, allow only this IP: it is the app's server, which sends every read and every order of yours. With any other IP, Bybit refuses them.";
+
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, "clipboard");
+  });
+
+  it("shows the server's IP under its label, with its help", () => {
+    renderForm();
+
+    const ip = found(screen.queryByLabelText("IP to allow"), "IP to allow");
+    expect(ip).toHaveTextContent("159.195.148.136");
+    expect(ip).toHaveAccessibleDescription(IP_HELP);
+  });
+
+  it("copies the IP from its button, and the button says Copied", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    renderForm();
+
+    fireEvent.click(found(screen.queryByRole("button", { name: "Copy IP" }), "Copy IP"));
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("159.195.148.136"));
+    expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
+  });
+
+  it("names the exchange in Spanish, in usted", async () => {
+    await i18n.changeLanguage("es");
+    renderForm();
+
+    expect(found(screen.queryByLabelText("IP para permitir"), "IP para permitir")).toHaveAccessibleDescription(
+      "Al crear la clave en Bybit, permita solo esta IP: es la del servidor de la app, desde donde salen todas sus lecturas y sus órdenes. Con cualquier otra IP, Bybit las rechaza.",
+    );
+  });
+});
+
 describe("the form's shape (design § F)", () => {
   it.each([
     [false, "Add a Bybit key"],
@@ -267,7 +304,9 @@ describe("the form's shape (design § F)", () => {
     const close = found(screen.queryByRole("button", { name: "Close" }), "Close");
     expect(close).toHaveAttribute("type", "button");
     expect(screen.queryByRole("button", { name: /Saved|Cancel/ })).not.toBeInTheDocument();
-    expect(screen.queryAllByRole("button")).toHaveLength(2);
+    // The third is Copy IP, which copies and never submits the form.
+    expect(found(screen.queryByRole("button", { name: "Copy IP" }), "Copy IP")).toHaveAttribute("type", "button");
+    expect(screen.queryAllByRole("button")).toHaveLength(3);
   });
 
   it("draws ShieldCheck left of Check and save and X left of Close, aria-hidden, the names unchanged", () => {

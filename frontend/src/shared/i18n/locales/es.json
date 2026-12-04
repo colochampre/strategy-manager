@@ -1356,6 +1356,12 @@
         "binance": "La app no puede leer los permisos de la clave desde su servidor: los confirma usted al vincularla.",
         "bybit": "La app lee los permisos de la clave al vincularla."
       },
+      "keyIp": {
+        "title": "Restrinja la clave a la IP del servidor",
+        "p1": "Al crear la clave, permita solo la IP <num>{{ip}}</num>: es la del servidor de la app, desde donde salen todas sus lecturas y sus órdenes. Con cualquier otra IP, incluida la suya, el exchange las rechaza.",
+        "p2": "Además, una clave restringida no le sirve a nadie que la obtenga: solo funciona desde el servidor.",
+        "bybit": "Una clave sin restricción de IP vence a los 3 meses."
+      },
       "alertsExpire": {
         "title": "Las alertas de TradingView vencen",
         "p1": "Con los planes Essential y Plus una alerta dura como máximo <b>2 meses</b>. Al vencer deja de enviar señales, y TradingView no avisa antes. Una posición abierta conserva su stop en el exchange, pero no recibe la señal de cierre.",
@@ -1496,6 +1502,9 @@
       "helpVerified": "Antes de guardarla, la clave se prueba con una lectura real en {{exchange}}. Una clave que puede retirar fondos se rechaza. Una clave que no puede operar se guarda con una advertencia.",
       "helpConfirmed": "Antes de guardarla, la clave se prueba con una lectura real en {{exchange}}. {{exchange}} no permite que este panel compruebe qué puede hacer la clave, así que usted lo confirma aquí.",
       "replaceNote": "Al guardar se reemplaza la clave guardada ahora, incluso cuando la nueva clave no puede operar.",
+      "ipLabel": "IP para permitir",
+      "ipHelp": "Al crear la clave en {{exchange}}, permita solo esta IP: es la del servidor de la app, desde donde salen todas sus lecturas y sus órdenes. Con cualquier otra IP, {{exchange}} las rechaza.",
+      "copyIp": "Copiar IP",
       "confirm": {
         "legend": "Lo que usted comprobó en {{exchange}}",
         "withdrawals_disabled_confirmed": "Confirmé en {{exchange}} que esta clave tiene los retiros desactivados",

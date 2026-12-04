@@ -1,4 +1,4 @@
-import { Calendar, Coins, Gauge, KeyRound, Shield, SlidersHorizontal, TrendingUp, TriangleAlert, Wallet } from "lucide-react";
+import { Calendar, Coins, Gauge, Globe, KeyRound, Shield, SlidersHorizontal, TrendingUp, TriangleAlert, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 /** Who a recommendation applies to: an exchange, every exchange, or TradingView. */
@@ -64,6 +64,16 @@ export const EXCHANGE_ENTRIES: readonly GuideEntry[] = [
       { kind: "p", key: "p2" },
     ],
     notes: ["binance", "bybit"],
+  },
+  {
+    id: "keyIp",
+    icon: Globe,
+    tags: ["all"],
+    blocks: [
+      { kind: "p", key: "p1" },
+      { kind: "p", key: "p2" },
+    ],
+    notes: ["bybit"],
   },
 ];
 
