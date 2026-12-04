@@ -1356,6 +1356,12 @@
         "binance": "The app cannot read the key's permissions from its server: you confirm them when you link it.",
         "bybit": "The app reads the key's permissions when you link it."
       },
+      "keyIp": {
+        "title": "Restrict the key to the server's IP",
+        "p1": "When you create the key, allow only the IP <num>{{ip}}</num>: it is the app's server, which sends every read and every order of yours. With any other IP, your own included, the exchange refuses them.",
+        "p2": "A restricted key is also useless to anyone who gets hold of it: it works only from the server.",
+        "bybit": "A key without an IP restriction expires after 3 months."
+      },
       "alertsExpire": {
         "title": "TradingView alerts expire",
         "p1": "With the Essential and Plus plans an alert lasts at most <b>2 months</b>. When it expires it stops sending signals, and TradingView does not warn beforehand. An open position keeps its stop on the exchange, but does not receive the close signal.",
@@ -1476,7 +1482,7 @@
         "withdrawNotVerified": "withdraw not verified"
       },
       "confirmedInfo": "About what you confirmed",
-      "confirmedHint": "\"Confirmed\" is what you told this panel on that day. {{exchange}} does not let the panel check what a key may do, so orders are sent on your confirmation. If the key cannot trade futures, {{exchange}} rejects the first live order and you get a Telegram alert. Nothing checks the withdrawal setting.",
+      "confirmedHint": "\"Confirmed\" is what you told this panel on that day. {{exchange}} does not let the panel check what a key may do, so orders are sent on your confirmation. If the key cannot trade futures, {{exchange}} refuses every live opening and no position is opened. Nothing checks the withdrawal setting.",
       "unrecordedHint": "Stored before the system recorded how a key was checked. Enter it again to have it checked.",
       "readOnly": "This key cannot trade. In live mode, opening signals for {{exchange}} are refused until you add a key that can trade futures.",
       "empty": "No key stored. Add one to read and trade on {{exchange}} from here.",
@@ -1497,11 +1503,14 @@
       "helpVerified": "Before saving, the key is tried with a real read at {{exchange}}. A key that can withdraw funds is refused. A key that cannot trade is saved with a warning.",
       "helpConfirmed": "Before saving, the key is tried with a real read at {{exchange}}. {{exchange}} does not let this panel check what the key may do, so you confirm it here.",
       "replaceNote": "Saving replaces the key stored now, also when the new key cannot trade.",
+      "ipLabel": "IP to allow",
+      "ipHelp": "When you create the key at {{exchange}}, allow only this IP: it is the app's server, which sends every read and every order of yours. With any other IP, {{exchange}} refuses them.",
+      "copyIp": "Copy IP",
       "confirm": {
         "legend": "What you checked in {{exchange}}",
         "withdrawals_disabled_confirmed": "I confirmed in {{exchange}} that this key has withdrawals disabled",
         "futures_enabled_confirmed": "I confirmed in {{exchange}} that this key has Enable Futures",
-        "help": "If the key lacks Enable Futures, {{exchange}} rejects the first live order and you get a Telegram alert. Nothing checks the withdrawal setting: it rests on your word."
+        "help": "If the key lacks Enable Futures, {{exchange}} refuses every live opening and no position is opened. Nothing checks the withdrawal setting: it rests on your word."
       },
       "emptied": "The fields were emptied. Enter the key again to retry.",
       "error": {

@@ -62,14 +62,16 @@ afterEach(async () => {
   await i18n.changeLanguage("en");
 });
 
+/** In the order the user acts on them: the setup first, as it is done, then the rules for trading. */
 const EXCHANGE_TITLES_EN = [
   "Use a sub-account for the app",
-  "No sub-account: do not trade by hand the pairs of your open strategies",
-  "Two strategies on the same pair do not trade at once",
+  "A key that trades and does not withdraw",
+  "Restrict the key to the server's IP",
   "Keep the account in one-way mode",
   "Use isolated margin across the account",
   "Move what you deposit to the Unified Account",
-  "A key that trades and does not withdraw",
+  "Two strategies on the same pair do not trade at once",
+  "No sub-account: do not trade by hand the pairs of your open strategies",
 ];
 const AUTHOR_TITLES_EN = [
   "TradingView alerts expire",
@@ -122,7 +124,7 @@ describe("who sees which card", () => {
 });
 
 describe("the recommendations", () => {
-  it("lists the seven of the exchange account, in order, then the two of the author", async () => {
+  it("lists the eight of the exchange account, in order, then the two of the author", async () => {
     serve([strategy()]);
     open();
     await authorReady();
@@ -131,7 +133,21 @@ describe("the recommendations", () => {
     EXCHANGE_TITLES_EN.concat(AUTHOR_TITLES_EN).forEach((title, index) => {
       expect(titles[index], title).toContain(title);
     });
-    expect(titles).toHaveLength(9);
+    expect(titles).toHaveLength(10);
+  });
+
+  it("gives the IP to restrict the key to, the server's, for every exchange, and says a Bybit key without it expires", async () => {
+    serve([]);
+    open();
+
+    const ip = await screen.findByRole("button", { name: /^Restrict the key to the server's IP/ });
+    expect(within(ip).queryAllByText(/^(Binance|Bybit|All)$/).map((node) => node.textContent)).toEqual(["All"]);
+    fireEvent.click(ip);
+    const body = document.getElementById(ip.getAttribute("aria-controls") ?? "") as HTMLElement;
+    expect(body).toHaveTextContent(
+      "When you create the key, allow only the IP 159.195.148.136: it is the app's server, which sends every read and every order of yours. With any other IP, your own included, the exchange refuses them.",
+    );
+    expect(body).toHaveTextContent("A key without an IP restriction expires after 3 months.");
   });
 
   it("opens only the first of each card, and toggles on a click", async () => {
@@ -174,6 +190,8 @@ describe("the recommendations", () => {
     expect(tags(/^TradingView alerts expire/)).toEqual(["TradingView"]);
     expect(tags(/^Widening the stop/)).toEqual(["All"]);
     expect(within(screen.getByRole("button", { name: /^No sub-account/ })).queryByText("Recommended")).not.toBeInTheDocument();
+    expect(within(screen.getByRole("button", { name: /^Restrict the key/ })).queryByText("Recommended")).toBeInTheDocument();
+    expect(within(screen.getByRole("button", { name: /^A key that trades/ })).queryByText("Recommended")).not.toBeInTheDocument();
   });
 
   it("gives the sub-account its per-exchange notes", async () => {
@@ -216,6 +234,7 @@ describe("the recommendations", () => {
       "Use margen aislado en toda la cuenta",
       "Pase a la Cuenta Unificada lo que deposite",
       "Una clave que opere y que no retire",
+      "Restrinja la clave a la IP del servidor",
       "Las alertas de TradingView vencen",
       "Ampliar el stop baja el apalancamiento de sus suscriptores",
     ]) {

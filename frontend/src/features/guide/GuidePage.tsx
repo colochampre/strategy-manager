@@ -3,6 +3,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { EXCHANGE_ENTRIES, type GuideEntry, type GuideTag, STRATEGY_ENTRIES } from "@/features/guide/items";
 import { useStrategies } from "@/shared/api/strategies";
 import { exchangeName } from "@/shared/exchanges/exchange-name";
+import { SERVER_IP } from "@/shared/server-ip";
 import { cn } from "@/shared/lib/cn";
 import { Card } from "@/shared/ui/Card";
 import { FoldableItem } from "@/shared/ui/FoldableItem";
@@ -55,7 +56,7 @@ function Recommendation({ entry, open }: { entry: GuideEntry; open: boolean }) {
         {entry.blocks.map((block) =>
           block.kind === "p" ? (
             <p key={block.key}>
-              <Trans i18nKey={`${prefix}.${block.key}`} components={components} />
+              <Trans i18nKey={`${prefix}.${block.key}`} components={components} values={{ ip: SERVER_IP }} />
             </p>
           ) : (
             <ul key={block.keys.join()} className="flex list-disc flex-col gap-1 pl-[18px]">

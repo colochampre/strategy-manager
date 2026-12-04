@@ -19,7 +19,7 @@ const HELP_CONFIRMED =
   "Before saving, the key is tried with a real read at Binance. Binance does not let this panel check what the key may do, so you confirm it here.";
 const REPLACE_NOTE = "Saving replaces the key stored now, also when the new key cannot trade.";
 const CONFIRM_HELP =
-  "If the key lacks Enable Futures, Binance rejects the first live order and you get a Telegram alert. Nothing checks the withdrawal setting: it rests on your word.";
+  "If the key lacks Enable Futures, Binance refuses every live opening and no position is opened. Nothing checks the withdrawal setting: it rests on your word.";
 const WITHDRAWALS = "I confirmed in Binance that this key has withdrawals disabled";
 const FUTURES = "I confirmed in Binance that this key has Enable Futures";
 const BINANCE_CONFIRMATIONS = ["withdrawals_disabled_confirmed", "futures_enabled_confirmed"] as const;
@@ -117,6 +117,55 @@ function tick(label: string) {
   fireEvent.click(found(screen.queryByLabelText<HTMLInputElement>(label), label));
 }
 
+describe("the IP to restrict the key to", () => {
+  const IP_HELP =
+    "When you create the key at Bybit, allow only this IP: it is the app's server, which sends every read and every order of yours. With any other IP, Bybit refuses them.";
+
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, "clipboard");
+  });
+
+  it("shows the server's IP under its label, with its help", () => {
+    renderForm();
+
+    const ip = found(screen.queryByLabelText("IP to allow"), "IP to allow");
+    expect(ip).toHaveTextContent("159.195.148.136");
+    expect(ip).toHaveAccessibleDescription(IP_HELP);
+  });
+
+  it("copies the IP from its button, and the button says Copied", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    renderForm();
+
+    fireEvent.click(found(screen.queryByRole("button", { name: "Copy IP" }), "Copy IP"));
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("159.195.148.136"));
+    expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
+  });
+
+  it("says in Spanish what a Binance key without Enable Futures does, with no Telegram alert, which only the operator gets", async () => {
+    await i18n.changeLanguage("es");
+    renderForm({ exchange: "binance", name: "Binance", confirmations: BINANCE_CONFIRMATIONS });
+
+    expect(
+      screen.queryByText(
+        "Si la clave no tiene «Enable Futures» (habilitar futuros), Binance rechaza cada apertura real y no se abre ninguna posición. Nada comprueba el ajuste de retiros: depende de lo que usted indique.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Telegram/)).not.toBeInTheDocument();
+  });
+
+  it("names the exchange in Spanish, in usted", async () => {
+    await i18n.changeLanguage("es");
+    renderForm();
+
+    expect(found(screen.queryByLabelText("IP para permitir"), "IP para permitir")).toHaveAccessibleDescription(
+      "Al crear la clave en Bybit, permita solo esta IP: es la del servidor de la app, desde donde salen todas sus lecturas y sus órdenes. Con cualquier otra IP, Bybit las rechaza.",
+    );
+  });
+});
+
 describe("the form's shape (design § F)", () => {
   it.each([
     [false, "Add a Bybit key"],
@@ -202,7 +251,7 @@ describe("the form's shape (design § F)", () => {
     }
     // "Rests on your word" is said once, about the withdrawal setting; Enable Futures is what the exchange rejects.
     expect(found(screen.queryByText(CONFIRM_HELP), "the confirmation help")).toHaveClass("text-ink-3");
-    expect(CONFIRM_HELP).toMatch(/rejects the first live order/);
+    expect(CONFIRM_HELP).toMatch(/refuses every live opening/);
     expect(CONFIRM_HELP).toMatch(/Nothing checks the withdrawal setting: it rests on your word/);
   });
 
@@ -267,7 +316,9 @@ describe("the form's shape (design § F)", () => {
     const close = found(screen.queryByRole("button", { name: "Close" }), "Close");
     expect(close).toHaveAttribute("type", "button");
     expect(screen.queryByRole("button", { name: /Saved|Cancel/ })).not.toBeInTheDocument();
-    expect(screen.queryAllByRole("button")).toHaveLength(2);
+    // The third is Copy IP, which copies and never submits the form.
+    expect(found(screen.queryByRole("button", { name: "Copy IP" }), "Copy IP")).toHaveAttribute("type", "button");
+    expect(screen.queryAllByRole("button")).toHaveLength(3);
   });
 
   it("draws ShieldCheck left of Check and save and X left of Close, aria-hidden, the names unchanged", () => {

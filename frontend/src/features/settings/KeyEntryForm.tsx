@@ -3,7 +3,10 @@ import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { ShieldCheck, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { CopyAction, type CopyResult } from "@/features/strategies/CopyAction";
 import { type SaveRefusal, type SaveResult, saveCredential } from "@/shared/api/credentials";
+import { copyText } from "@/shared/lib/clipboard";
+import { SERVER_IP } from "@/shared/server-ip";
 import { GAIN_OUTLINE } from "@/shared/ui/button-styles";
 import { StatusButton } from "@/shared/ui/StatusButton";
 
@@ -52,6 +55,13 @@ export function KeyEntryForm({ id, exchange, name, hasKey, confirmations, onClos
   const keyId = useId();
   const secretId = useId();
   const helpId = useId();
+  const ipLabelId = useId();
+  const ipHelpId = useId();
+  const [ipCopied, setIpCopied] = useState<CopyResult>("none");
+
+  async function copyIp() {
+    setIpCopied((await copyText(SERVER_IP)) ? "copied" : "failed");
+  }
   const keyRef = useRef<HTMLInputElement>(null);
   const secretRef = useRef<HTMLInputElement>(null);
   const inFlight = useRef(false);
@@ -165,6 +175,26 @@ export function KeyEntryForm({ id, exchange, name, hasKey, confirmations, onClos
         {title}
       </h4>
       <form noValidate onSubmit={submit} className="flex flex-col gap-3.5">
+        {/* Before the fields: the key is restricted to this IP when it is created, before there is anything to paste. */}
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <span id={ipLabelId} className={LABEL}>
+            {t("settings.form.ipLabel")}
+          </span>
+          <div className="flex flex-wrap items-start gap-2">
+            <code
+              aria-labelledby={ipLabelId}
+              aria-describedby={ipHelpId}
+              className="flex min-h-11 items-center rounded-md border border-rule bg-ground px-3 font-mono text-sm text-ink select-all"
+            >
+              {SERVER_IP}
+            </code>
+            <CopyAction label={t("settings.form.copyIp")} result={ipCopied} onCopy={copyIp} disabled={checking} />
+          </div>
+          <p id={ipHelpId} className={HELP}>
+            {t("settings.form.ipHelp", { exchange: name })}
+          </p>
+        </div>
+
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-1.5">
             <label htmlFor={keyId} className={LABEL}>
