@@ -224,7 +224,28 @@ The order is a first cut; each task is planned when it starts.
 - [ ] PP.5 (S7, S8) Charges, the network adapters, the balance. The grace notice gains a way to renew (D10).
   First the prototype of the Plan view, ex25 of `openspec/changes/panel-redesign/visual/project/Redesign.html`
   (D13-D17). Route: inline, by the parent. Rendered with headless Edge before the owner saw it. Approved 2026-12-04
-  (D18).
+  (D18). The rest is delivered as six units, one PR each, in order; users see nothing until PP.5e ships the view:
+  - [ ] PP.5a (S8) The balance and the prices, by the rules of D20: a `billing` module with its ledger, the
+    purchase, moving up, the armed purchase, the renewal settings and the credit of a payment; the API the Plan view
+    reads; migration 0057; the privacy policy, covering everything PP.5 stores, with its version bumped. Route: one
+    writer on Sonnet (context backstop: the parent session is long). Risk: item 1 (it moves users' plan dates and
+    money), so an independent verifier runs after the gate.
+  - [ ] PP.5b (S7) The deposit addresses (D16, D19): BIP32 public derivation from one extended public key per
+    network, TRON and BNB Chain addresses, the next index assigned the first time a user pays; and a script the owner
+    runs at home that derives the extended keys from the seed and prints the first addresses. Risk: item 1 (a wrong
+    address loses what is sent to it, for good), so before any user sees an address the owner compares the first
+    ones with their own wallet.
+  - [ ] PP.5c (S7, S8) Reading payments: a recurring job reads the USDT transfers to each address through each
+    network's public explorer API (D2), waits for confirmations, credits each transfer once, and makes the armed
+    purchase; the notices of a payment received, short, or with no purchase pending. The explorers' current terms are
+    checked first: BNB Chain's may need a key. Risk: items 1 and 4.
+  - [ ] PP.5d (D14, D15) The renewal: on the plan's date a job renews from the balance when the renewal is on and
+    the balance covers it, applies a move down chosen for the next period, and notices a renewal done or not done.
+    Risk: item 1.
+  - [ ] PP.5e (D10, D13, D18) The Plan view as ex25: My account opens into General and Plan, the view itself, Renew
+    in the grace notice, and the new notices.
+  - [ ] PP.5f (D17) The collection script, run by the owner at home. It may follow the launch: what arrives waits
+    in each address.
 - [ ] PP.6 (S8, S9) The guide, the terms and the privacy policy, with its version bumped.
 
 ## Decisions
@@ -334,3 +355,32 @@ The order is a first cut; each task is planned when it starts.
   address and the amount missing; the plans by month or year; the history of payments with the balance after each;
   moving up and down (D15); the grace notice with Renew (D10); and the notices of a payment received, short, arriving
   with no pending purchase, and of a renewal done or not done.
+- D19 (2026-12-04) Deriving the addresses adds one dependency, `pycryptodome`, for Keccak-256, which both networks'
+  addresses hash with; the standard library's SHA3-256 pads differently and gives other addresses. The point
+  addition of BIP32's public derivation and Base58Check are written in the code, on public data only, and pinned by
+  BIP32's published test vectors. `bip_utils` was rejected: it brings many dependencies for the little used here.
+- D20 (2026-12-04) How the balance buys a plan, reading S5, S8, D14-D16. A plan date is the last second of its day
+  in UTC, and a period adds one or twelve calendar months, the day clamped to the target month's last, as the admin's
+  "+1 month" does.
+  - **The ledger.** Every movement of the balance is a row that is never changed: a payment adds, a purchase
+    subtracts, a move up subtracts nothing, and each row keeps the balance after it, never below zero. A payment is
+    credited once, by its network and transaction.
+  - **What a purchase extends.** Buying a plan for a period draws its price, the price at the moment of buying, and
+    sets the date:
+    - with no plan in force (Free, or past the grace), from the end of today;
+    - while the same plan runs, from its date;
+    - during the grace, from the old date, whichever plan is bought, so paying late gains nothing;
+    - for a higher plan while a lower one runs, from the date the move up gives (below).
+  - **Lower plans.** Buying a lower plan while a higher one runs is refused: a move down applies at the end of the
+    period (D15), so it is chosen as the plan the renewal buys.
+  - **Moving up.** It is only possible while the plan runs, before its date; during the grace there is no time left
+    to convert. The time left is multiplied by the ratio of the two plans' prices for the period of the last
+    purchase, a month when the plan was assigned by the admin, and rounded up to the end of its day. It clears a
+    move down chosen before.
+  - **Purchases and the move down.** A purchase clears a move down chosen before: buying names the plan wanted.
+  - **The armed purchase.** Paying arms one purchase per user, replacing any other, with the same rules checked when
+    it is armed. When the balance already covers it, it is bought at once and nothing stays armed. Otherwise it
+    waits, with what is missing, the price less the balance, until a credited payment covers it; it can be
+    cancelled, and nothing expires.
+  - **The renewal settings.** The renewal is off by default, with a month as its period. The move down is the plan
+    the next renewal buys, lower than the plan in force; none means the same plan.
