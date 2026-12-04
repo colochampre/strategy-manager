@@ -19,7 +19,7 @@ const HELP_CONFIRMED =
   "Before saving, the key is tried with a real read at Binance. Binance does not let this panel check what the key may do, so you confirm it here.";
 const REPLACE_NOTE = "Saving replaces the key stored now, also when the new key cannot trade.";
 const CONFIRM_HELP =
-  "If the key lacks Enable Futures, Binance rejects the first live order and you get a Telegram alert. Nothing checks the withdrawal setting: it rests on your word.";
+  "If the key lacks Enable Futures, Binance refuses every live opening and no position is opened. Nothing checks the withdrawal setting: it rests on your word.";
 const WITHDRAWALS = "I confirmed in Binance that this key has withdrawals disabled";
 const FUTURES = "I confirmed in Binance that this key has Enable Futures";
 const BINANCE_CONFIRMATIONS = ["withdrawals_disabled_confirmed", "futures_enabled_confirmed"] as const;
@@ -144,6 +144,18 @@ describe("the IP to restrict the key to", () => {
     expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
   });
 
+  it("says in Spanish what a Binance key without Enable Futures does, with no Telegram alert, which only the operator gets", async () => {
+    await i18n.changeLanguage("es");
+    renderForm({ exchange: "binance", name: "Binance", confirmations: BINANCE_CONFIRMATIONS });
+
+    expect(
+      screen.queryByText(
+        "Si la clave no tiene «Enable Futures» (habilitar futuros), Binance rechaza cada apertura real y no se abre ninguna posición. Nada comprueba el ajuste de retiros: depende de lo que usted indique.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Telegram/)).not.toBeInTheDocument();
+  });
+
   it("names the exchange in Spanish, in usted", async () => {
     await i18n.changeLanguage("es");
     renderForm();
@@ -239,7 +251,7 @@ describe("the form's shape (design § F)", () => {
     }
     // "Rests on your word" is said once, about the withdrawal setting; Enable Futures is what the exchange rejects.
     expect(found(screen.queryByText(CONFIRM_HELP), "the confirmation help")).toHaveClass("text-ink-3");
-    expect(CONFIRM_HELP).toMatch(/rejects the first live order/);
+    expect(CONFIRM_HELP).toMatch(/refuses every live opening/);
     expect(CONFIRM_HELP).toMatch(/Nothing checks the withdrawal setting: it rests on your word/);
   });
 

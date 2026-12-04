@@ -1482,7 +1482,7 @@
         "withdrawNotVerified": "withdraw not verified"
       },
       "confirmedInfo": "About what you confirmed",
-      "confirmedHint": "\"Confirmed\" is what you told this panel on that day. {{exchange}} does not let the panel check what a key may do, so orders are sent on your confirmation. If the key cannot trade futures, {{exchange}} rejects the first live order and you get a Telegram alert. Nothing checks the withdrawal setting.",
+      "confirmedHint": "\"Confirmed\" is what you told this panel on that day. {{exchange}} does not let the panel check what a key may do, so orders are sent on your confirmation. If the key cannot trade futures, {{exchange}} refuses every live opening and no position is opened. Nothing checks the withdrawal setting.",
       "unrecordedHint": "Stored before the system recorded how a key was checked. Enter it again to have it checked.",
       "readOnly": "This key cannot trade. In live mode, opening signals for {{exchange}} are refused until you add a key that can trade futures.",
       "empty": "No key stored. Add one to read and trade on {{exchange}} from here.",
@@ -1510,7 +1510,7 @@
         "legend": "What you checked in {{exchange}}",
         "withdrawals_disabled_confirmed": "I confirmed in {{exchange}} that this key has withdrawals disabled",
         "futures_enabled_confirmed": "I confirmed in {{exchange}} that this key has Enable Futures",
-        "help": "If the key lacks Enable Futures, {{exchange}} rejects the first live order and you get a Telegram alert. Nothing checks the withdrawal setting: it rests on your word."
+        "help": "If the key lacks Enable Futures, {{exchange}} refuses every live opening and no position is opened. Nothing checks the withdrawal setting: it rests on your word."
       },
       "emptied": "The fields were emptied. Enter the key again to retry.",
       "error": {

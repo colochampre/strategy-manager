@@ -457,7 +457,7 @@ const DAY = "2026-10-02T09:30:00Z";
 const OTHER_DAY = "2026-10-03T09:30:00Z";
 const FACTS = "What is known about this key";
 const CONFIRMED_HINT =
-  "\"Confirmed\" is what you told this panel on that day. Binance does not let the panel check what a key may do, so orders are sent on your confirmation. If the key cannot trade futures, Binance rejects the first live order and you get a Telegram alert. Nothing checks the withdrawal setting.";
+  "\"Confirmed\" is what you told this panel on that day. Binance does not let the panel check what a key may do, so orders are sent on your confirmation. If the key cannot trade futures, Binance refuses every live opening and no position is opened. Nothing checks the withdrawal setting.";
 const UNRECORDED_HINT = "Stored before the system recorded how a key was checked. Enter it again to have it checked.";
 
 /** A Binance key whose trade and withdrawal facts are the owner's word, each with its own day. */
@@ -795,7 +795,7 @@ describe("the card in Spanish, with the fixed texts of design § J", () => {
     fireEvent.click(button as HTMLElement);
     expect(
       screen.queryByText(
-        "«Confirmado» es lo que usted indicó a este panel ese día. Binance no permite que el panel compruebe qué puede hacer una clave, así que las órdenes se envían con su confirmación. Si la clave no puede operar futuros, Binance rechaza la primera orden real y usted recibe una alerta de Telegram. Nada comprueba el ajuste de retiros.",
+        "«Confirmado» es lo que usted indicó a este panel ese día. Binance no permite que el panel compruebe qué puede hacer una clave, así que las órdenes se envían con su confirmación. Si la clave no puede operar futuros, Binance rechaza cada apertura real y no se abre ninguna posición. Nada comprueba el ajuste de retiros.",
       ),
     ).toBeInTheDocument();
   });
