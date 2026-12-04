@@ -559,7 +559,6 @@ button.pill.pp:hover,button.pill.pp.on{box-shadow:0 0 0 2px color-mix(in srgb,va
 .charge .col{display:flex;flex-direction:column;gap:16px;min-width:0}
 .charge .lab{font-size:12.5px;color:var(--ink-3);margin-bottom:6px}
 .ro.big{height:54px;font-size:24px;color:var(--ink)}
-.ro.big .tg{color:var(--gain-bright)}
 .ro.big small{font-size:14px;color:var(--ink-3);margin-left:10px}
 .ro.ad{font-size:13.5px;color:var(--ink)}
 .wait{display:flex;align-items:center;gap:10px;padding:11px 14px;border:1px dashed var(--rule-strong);border-radius:8px;font-size:13px;color:var(--ink-2)}
@@ -2707,7 +2706,7 @@ td .xs{display:block;margin-top:2px}
 
 <!-- ============ ex25 ============ -->
 <section class="screen" id="ex25">
-<p class="cap">ex25 — PROPUESTA (paid-plans PP.5, S7, S8, D10, D13-D16): la vista Plan. Mi cuenta pasa a desplegarse en la barra lateral, como Estrategias, con "General" (la página de hoy) y "Plan". Se llama Plan y no Suscripciones, que ya nombra suscribirse a una estrategia. María tiene Pro hasta el 15 dic 2026 y un saldo de 9,0912 USDT; hoy es 3 dic y acaba de pedir pagar 1 año de Pro. Arriba, su plan: cuál, hasta cuándo, cuánto tiene activo de lo que permite y el saldo, que no se reembolsa. Debajo, la renovación automática, desactivada por defecto: al activarla elige mensual o anual, y la vista dice qué cubre su saldo; al vencer se debita exactamente ese período, y si el saldo no alcanza no se debita nada y empieza la gracia (D14). El pago en curso: la red (TRON o BNB Chain), la dirección y el monto exacto, cuyos últimos decimales (la etiqueta, en otro color) dicen de quién es la transferencia; vale 24 horas, con la cuenta regresiva arriba (D16). Al llegar, el plan se extiende desde su fecha, no desde el pago (S5). Los planes, con su precio mensual o anual (el año cuesta 10 meses, D12) y sus límites. El historial: cada pago recibido, cada plan comprado con el saldo y el saldo después de cada uno; un pago que llegó corto se acredita igual (S8). Las direcciones y los hashes son ficticios. Debajo, otros estados: subir a Premium (rige al instante y acorta la fecha, D15), bajar a Pro (rige al vencer, D15), la renovación activada con saldo corto, el aviso de gracia con "Renovar" (D10), un pago vencido sin transferencia y los avisos de Notificaciones.</p>
+<p class="cap">ex25 — PROPUESTA (paid-plans PP.5, S7, S8, D10, D13-D17): la vista Plan. Mi cuenta pasa a desplegarse en la barra lateral, como Estrategias, con "General" (la página de hoy) y "Plan". Se llama Plan y no Suscripciones, que ya nombra suscribirse a una estrategia. María tiene Pro hasta el 15 dic 2026 y su saldo está en 0; hoy es 3 dic y acaba de tocar "Pagar 1 año" de Pro. Arriba, su plan: cuál, hasta cuándo, cuánto tiene activo de lo que permite y el saldo, que no se reembolsa. Debajo, la renovación automática, desactivada por defecto: al activarla elige mensual o anual, y la vista dice qué cubre su saldo; al vencer se debita exactamente ese período, y si el saldo no alcanza no se debita nada y empieza la gracia (D14). El pago pendiente: la red (TRON o BNB Chain), su dirección de depósito, que es solo suya y no cambia, y el monto, que es el precio exacto menos su saldo; lo que llegue a esa dirección es de ella, así que no hay etiqueta ni vencimiento (D16). Al llegar, el plan se extiende desde su fecha, no desde el pago (S5). Los planes, con su precio mensual o anual (el año cuesta 10 meses, D12) y sus límites. El historial: cada pago recibido, cada plan comprado con el saldo y el saldo después de cada uno; un pago que llegó corto se acredita igual (S8). Las direcciones y los hashes son ficticios. Debajo, otros estados: subir a Premium (rige al instante y acorta la fecha, D15), bajar a Pro (rige al vencer, D15), la renovación activada con saldo corto, el aviso de gracia con "Renovar" (D10) y los avisos de Notificaciones, entre ellos un pago que llega sin compra pendiente.</p>
 <div class="frame">
   <aside class="side">
     <div class="side-top">
@@ -2749,7 +2748,7 @@ td .xs{display:block;margin-top:2px}
         <div class="stat"><small>Plan</small><span class="num">Pro</span><span class="s2">10 USDT por mes</span></div>
         <div class="stat"><small>Vigente hasta</small><span class="num">15 dic 2026</span><span class="s2">dentro de 12 días</span></div>
         <div class="stat"><small>Activo</small><span class="num">4 de 10 · 3 de 10</span><span class="s2">estrategias propias · suscripciones</span></div>
-        <div class="stat"><small>Saldo <i class="ic i-info" title="Cada pago se acredita a su saldo y cada plan se paga con él. Lo que sobra queda para el próximo. El saldo no se reembolsa."></i></small><span class="num">9,0912<span class="u">USDT</span></span><span class="s2">no se reembolsa</span></div>
+        <div class="stat"><small>Saldo <i class="ic i-info" title="Cada pago se acredita a su saldo y cada plan se paga con él. Lo que sobra queda para el próximo. El saldo no se reembolsa."></i></small><span class="num">0,00<span class="u">USDT</span></span><span class="s2">no se reembolsa</span></div>
       </div>
       <div class="ren">
         <div class="l"><b>Renovación automática <i class="ic i-info" title="Desactivada. Si la activa y deposita antes del 15 dic 2026 lo que cuesta el período que elija, su plan se renueva solo desde su saldo."></i></b><span>Al vencer, debita de su saldo el período que elija. Si el saldo no alcanza, no debita nada y empieza la gracia.</span></div>
@@ -2758,25 +2757,26 @@ td .xs{display:block;margin-top:2px}
     </div>
 
     <div class="card">
-      <div class="card-h"><h2>Pago en curso: 1 año de Pro</h2><span class="chip-n tm">Vence en 23 h 12 min</span></div>
+      <div class="card-h"><h2>Pago pendiente: 1 año de Pro</h2><span class="chip-n tm">Esperando la transferencia</span></div>
       <div class="charge">
         <div class="col">
           <div><div class="lab">Red</div><div class="seg big"><button class="on">TRON (TRC20)</button><button>BNB Chain (BEP20)</button></div></div>
-          <div><div class="lab">Dirección de Strategy Manager en TRON</div>
+          <div><div class="lab">Su dirección de depósito en TRON</div>
             <div class="ar"><div class="ro ad">TPm8bK3vQx7RfYs2Lw9NcJd4HzUe6Ga1Wt</div><button class="icon-btn" aria-label="Copiar la dirección" title="Copiar la dirección"><i class="ic i-copy"></i></button></div></div>
-          <div><div class="lab">Monto exacto a enviar</div>
-            <div class="ar"><div class="ro big">100,<span class="tg">0137</span><small>USDT</small></div><button class="icon-btn" aria-label="Copiar el monto" title="Copiar el monto"><i class="ic i-copy"></i></button></div></div>
-          <div class="wait"><i class="dt"></i>Esperando la transferencia. Se acredita sola cuando la red la confirma; puede cerrar esta página.</div>
+          <div><div class="lab">Monto a enviar</div>
+            <div class="ar"><div class="ro big">100,00<small>USDT</small></div><button class="icon-btn" aria-label="Copiar el monto" title="Copiar el monto"><i class="ic i-copy"></i></button></div>
+            <div class="xs" style="margin-top:6px">1 año de Pro: 100,00 · su saldo: 0,00 · falta: 100,00</div></div>
+          <div class="wait"><i class="dt"></i>Se acredita sola cuando la red confirma la transferencia; puede cerrar esta página.</div>
         </div>
         <div class="col">
           <ol class="steps">
             <li><i class="n">1</i><span>En su exchange, retire <b>USDT por la red TRON (TRC20)</b>. Otra red u otro token no llegan.</span></li>
-            <li><i class="n">2</i><span>Pegue la dirección completa y verifique que empiece y termine igual que la de arriba.</span></li>
-            <li><i class="n">3</i><span>Antes de confirmar, revise el monto que llega. Los decimales <b>,0137</b> identifican su pago: si el exchange descuenta su comisión del monto, súmela.</span></li>
-            <li><i class="n">4</i><span>Si llega menos, se acredita igual a su saldo y el plan espera el próximo pago.</span></li>
+            <li><i class="n">2</i><span>Pegue su dirección completa. Es solo suya y no cambia: puede agendarla en su exchange.</span></li>
+            <li><i class="n">3</i><span>Antes de confirmar, revise el monto que llega: si el exchange descuenta su comisión del monto, súmela para que lleguen <b>100,00</b>.</span></li>
+            <li><i class="n">4</i><span>Si llega menos, se acredita igual a su saldo y la compra espera lo que falta.</span></li>
           </ol>
           <div class="ext">Al llegar, su plan Pro se extiende un año desde el 15 dic 2026: hasta el 15 dic 2027.</div>
-          <div class="acts"><button class="btn sm"><i class="ic i-book"></i>Guía de pago</button><button class="btn sm danger">Cancelar el pago</button></div>
+          <div class="acts"><button class="btn sm"><i class="ic i-book"></i>Guía de pago</button><button class="btn sm danger">Cancelar la compra</button></div>
         </div>
       </div>
     </div>
@@ -2814,11 +2814,11 @@ td .xs{display:block;margin-top:2px}
       <div class="tbl-w t"><table>
         <thead><tr><th>Fecha</th><th>Movimiento</th><th>Red</th><th>Transacción</th><th class="r">Monto (USDT)</th><th class="r">Saldo (USDT)</th></tr></thead>
         <tbody>
-          <tr><td>14 nov 2026</td><td>Plan Pro, 1 mes<span class="xs">hasta el 15 dic 2026</span></td><td class="mute">—</td><td class="mute">—</td><td class="r num">−10,0000</td><td class="r num">9,0912</td></tr>
-          <tr><td>14 nov 2026</td><td>Pago recibido</td><td>TRON</td><td><a class="tx" title="Ver en el explorador de TRON">a91f0c…e83c07</a></td><td class="r num gain">+10,0384</td><td class="r num">19,0912</td></tr>
-          <tr><td>12 oct 2026</td><td>Plan Pro, 1 mes<span class="xs">hasta el 15 nov 2026</span></td><td class="mute">—</td><td class="mute">—</td><td class="r num">−10,0000</td><td class="r num">9,0528</td></tr>
-          <tr><td>12 oct 2026</td><td>Pago recibido</td><td>BNB Chain</td><td><a class="tx" title="Ver en el explorador de BNB Chain">0x5d27b1…4f9a02</a></td><td class="r num gain">+10,0261</td><td class="r num">19,0528</td></tr>
-          <tr><td>10 oct 2026</td><td>Pago recibido<span class="xs">Llegó menos que el precio (10,0267): quedó en el saldo.</span></td><td>BNB Chain</td><td><a class="tx" title="Ver en el explorador de BNB Chain">0xc4e810…77b1d6</a></td><td class="r num gain">+9,0267</td><td class="r num">9,0267</td></tr>
+          <tr><td>14 nov 2026</td><td>Plan Pro, 1 mes<span class="xs">hasta el 15 dic 2026</span></td><td class="mute">—</td><td class="mute">—</td><td class="r num">−10,00</td><td class="r num">0,00</td></tr>
+          <tr><td>14 nov 2026</td><td>Pago recibido</td><td>TRON</td><td><a class="tx" title="Ver en el explorador de TRON">a91f0c…e83c07</a></td><td class="r num gain">+10,00</td><td class="r num">10,00</td></tr>
+          <tr><td>12 oct 2026</td><td>Plan Pro, 1 mes<span class="xs">hasta el 15 nov 2026</span></td><td class="mute">—</td><td class="mute">—</td><td class="r num">−10,00</td><td class="r num">0,00</td></tr>
+          <tr><td>12 oct 2026</td><td>Pago recibido<span class="xs">Completó lo que faltaba para 1 mes de Pro.</span></td><td>BNB Chain</td><td><a class="tx" title="Ver en el explorador de BNB Chain">0x5d27b1…4f9a02</a></td><td class="r num gain">+1,00</td><td class="r num">10,00</td></tr>
+          <tr><td>10 oct 2026</td><td>Pago recibido<span class="xs">Llegó menos que el precio (10,00): quedó en el saldo.</span></td><td>BNB Chain</td><td><a class="tx" title="Ver en el explorador de BNB Chain">0xc4e810…77b1d6</a></td><td class="r num gain">+9,00</td><td class="r num">9,00</td></tr>
         </tbody></table></div>
       <div style="height:16px"></div>
     </div>
@@ -2833,7 +2833,7 @@ td .xs{display:block;margin-top:2px}
       <p class="d">Premium rige desde hoy, con 25 estrategias propias y 25 suscripciones. Sus 12 días restantes de Pro equivalen a 6 días de Premium, que cuesta el doble, así que su plan vence antes. No se cobra nada ahora.</p>
       <div class="mv"><div><small>Hoy</small><b>Pro hasta el 15 dic 2026</b></div><i class="ic i-right"></i><div><small>Al confirmar</small><b>Premium hasta el 9 dic 2026</b></div></div>
       <p class="d">Desde el 9 dic 2026, cada renovación es un período completo de Premium: 20 USDT por mes o 200 por año.</p>
-      <div class="ft"><span class="xs">El pago en curso de 1 año de Pro se cancela.</span><span style="display:flex;gap:8px"><button class="btn sm">Cancelar</button><button class="btn sm line">Pasar a Premium</button></span></div>
+      <div class="ft"><span class="xs">La compra pendiente de 1 año de Pro se cancela.</span><span style="display:flex;gap:8px"><button class="btn sm">Cancelar</button><button class="btn sm line">Pasar a Premium</button></span></div>
     </div>
   </div>
   <div style="display:flex;flex-direction:column;gap:10px">
@@ -2853,23 +2853,19 @@ td .xs{display:block;margin-top:2px}
         <div class="l"><b>Renovación automática <i class="ic i-info" title="Activada: el 15 dic 2026 se debita 1 año de Pro de su saldo, si lo cubre."></i></b><span>El 15 dic 2026 se debitan 100 USDT de su saldo por 1 año de Pro.</span></div>
         <div class="r"><div class="seg"><button>Mensual</button><button class="on">Anual</button></div><span class="sw on" role="switch" aria-checked="true" aria-label="Renovación automática"></span></div>
       </div>
-      <div class="ren-n warn">Su saldo de 9,0912 USDT no cubre un año de Pro (100 USDT). Si no deposita lo que falta antes del 15 dic 2026, no se debita nada y empieza la gracia.</div>
+      <div class="ren-n warn">Su saldo de 40,00 USDT no cubre un año de Pro (100 USDT). Si no deposita lo que falta antes del 15 dic 2026, no se debita nada y empieza la gracia.</div>
     </div>
     <span class="lbl">El aviso de gracia, con Renovar (D10)</span>
     <div class="grace" style="margin:0">
       <div class="gx"><i class="ic i-alert"></i><div><b>Su plan Pro venció el 15 dic 2026. La gracia dura hasta el 22 dic 2026.</b><span class="t">Hasta entonces todo sigue funcionando. Renuévelo y no cambia nada; si no, con Free siguen activas 2 estrategias propias y 2 suscripciones, y hoy tiene 4 y 3.</span></div></div>
       <span style="display:flex;gap:8px"><button class="btn line">Renovar</button><button class="btn dec">Elegir qué sigue activo</button></span>
     </div>
-    <span class="lbl">Un pago vencido sin transferencia</span>
-    <div class="grace done" style="margin:0">
-      <div class="gx"><i class="ic i-info"></i><div><b>El pago de 1 año de Pro venció sin recibir la transferencia.</b><span class="t">Si ya la envió, se acredita igual a su saldo si llega antes del 11 dic 2026. Para pagar de nuevo, elija el plan otra vez: el monto tendrá otros decimales.</span></div></div>
-      <button class="btn sm">Pagar de nuevo</button>
-    </div>
     <span class="lbl">Los avisos de Notificaciones</span>
-    <div class="grace done" style="margin:0"><div class="gx"><i class="ic i-bell"></i><div><b>Recibimos su pago de 100,0137 USDT por TRON.</b><span class="t">Su plan Pro se extendió un año, hasta el 15 dic 2027. Saldo: 9,1049 USDT.</span></div></div></div>
-    <div class="grace done" style="margin:0"><div class="gx"><i class="ic i-bell"></i><div><b>Recibimos 9,0267 USDT, menos que el precio (10,0267).</b><span class="t">Quedó en su saldo, que ahora es de 9,0267 USDT. Su plan se extiende cuando el saldo alcance.</span></div></div></div>
-    <div class="grace done" style="margin:0"><div class="gx"><i class="ic i-bell"></i><div><b>Su plan Pro se renovó solo.</b><span class="t">Se debitaron 100 USDT de su saldo: Pro hasta el 15 dic 2027. Saldo: 9,1049 USDT.</span></div></div></div>
-    <div class="grace done" style="margin:0"><div class="gx"><i class="ic i-bell"></i><div><b>No se pudo renovar su plan Pro.</b><span class="t">Su saldo de 9,0912 USDT no cubre 1 año (100 USDT) y no se debitó nada. Empieza la gracia, hasta el 22 dic 2026.</span></div></div></div>
+    <div class="grace done" style="margin:0"><div class="gx"><i class="ic i-bell"></i><div><b>Recibimos su pago de 100,00 USDT por TRON.</b><span class="t">Su plan Pro se extendió un año, hasta el 15 dic 2027. Saldo: 0,00 USDT.</span></div></div></div>
+    <div class="grace done" style="margin:0"><div class="gx"><i class="ic i-bell"></i><div><b>Recibimos 9,00 USDT, menos que el precio (10,00).</b><span class="t">Quedó en su saldo, que ahora es de 9,00 USDT. La compra de 1 mes de Pro espera 1,00 USDT más.</span></div></div></div>
+    <div class="grace done" style="margin:0"><div class="gx"><i class="ic i-bell"></i><div><b>Recibimos 40,00 USDT por BNB Chain.</b><span class="t">No tenía una compra pendiente: quedó en su saldo, que ahora es de 40,00 USDT, para su próximo pago o la renovación automática.</span></div></div></div>
+    <div class="grace done" style="margin:0"><div class="gx"><i class="ic i-bell"></i><div><b>Su plan Pro se renovó solo.</b><span class="t">Se debitaron 100 USDT de su saldo: Pro hasta el 15 dic 2027. Saldo: 5,00 USDT.</span></div></div></div>
+    <div class="grace done" style="margin:0"><div class="gx"><i class="ic i-bell"></i><div><b>No se pudo renovar su plan Pro.</b><span class="t">Su saldo de 40,00 USDT no cubre 1 año (100 USDT) y no se debitó nada. Empieza la gracia, hasta el 22 dic 2026.</span></div></div></div>
   </div>
 </div>
 </section>

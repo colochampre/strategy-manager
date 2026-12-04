@@ -21,8 +21,8 @@ One branch per PR, cut from an up-to-date `main`. Runners: backend `uv run pytes
 - **S6 What stays active by default.** If the user chose nothing when the grace ends, the oldest stay active,
   strategies and subscriptions alike, up to the plan's limit (on Free, the two oldest of each).
 - **S7 Payment in USDT, verified on-chain.** On TRON (TRC20) and BNB Chain (BEP20), both offered, since which is
-  cheaper changes over time. The system verifies a payment; the admin never approves one by hand. A tagged amount per
-  charge, not a hash the user types, ties a transfer to its user.
+  cheaper changes over time. The system verifies a payment; the admin never approves one by hand. Each user's own
+  deposit address, not a hash the user types nor a tagged amount, ties a transfer to its user (D16).
 - **S8 A balance that does not refund.** Every payment is credited, a short one included; a plan is drawn from the
   balance, and what is left carries over. An underpayment waits for the next payment, since an exchange's minimum
   withdrawal rules out sending the difference.
@@ -308,7 +308,22 @@ The order is a first cut; each task is planned when it starts.
   plan waiting on a transfer. Months and years are calendar ones, as the admin's "+1 month" already counts them
   (`frontend/src/features/users/plan.ts`); the conversion is a ratio of prices, so a month's length does not enter
   it.
-- D16 (2026-12-03) A charge is open for 24 hours, and the view shows how long it has left. Its tag is not given to
-  another charge until 7 days after the charge closes, so a transfer an exchange held back for review still names
-  one user. One arriving in those 7 days is credited like any payment: the plan is bought if the balance covers it,
-  and otherwise it stays in the balance (S8).
+- D16 (2026-12-03) Each user pays into a deposit address of their own on each network, so a transfer is theirs by
+  where it arrives and its amount can be exactly the price. The addresses are derived from an extended public key per
+  network (BIP32): the first time a user pays, the next index is assigned to them, with nothing opened by hand. The
+  server holds no private key and cannot move what arrives; a leak of the extended key shows the payments and moves
+  nothing. A user's address never changes, so it can be saved in an exchange's list of allowed withdrawal addresses.
+  Paying a plan arms its purchase and shows the address and what is missing (the price less the balance); whatever
+  arrives is credited (S8), and the armed purchase is made once the balance covers it. Nothing expires. A tagged
+  amount per charge (the price with an identifying tag in its last decimals, sent to one shared address) was
+  rejected: the amount sent would differ from the published price, and the tag would stay behind as a balance of a
+  few hundredths that a user trying one month never asked for.
+- D17 (2026-12-03) What arrives is collected by a script the owner runs on their own computers at home: it lists the
+  addresses holding funds, signs locally with the seed typed at run time and never stored, and sends everything to
+  the owner's main wallet. On TRON each transfer out of an address burns energy paid in TRX, so the script collects
+  only the addresses worth it. The server collecting by itself was rejected: it would need the seed, and the server
+  would become the first place able to move funds, where today a break-in can trade but not withdraw (a key with
+  withdraw permission is refused) and the seed would also control every future address. A hardware wallet signing
+  instead is not needed on trusted computers and can be added later. Forwarding contracts, which let the server
+  trigger a collection that can only reach the owner's address, wait until the volume justifies writing and
+  deploying them on both networks.
