@@ -85,6 +85,7 @@ class NodeRealBscReader:
     async def read(
         self, addresses: Sequence[str], after_block: int | None
     ) -> AsyncIterator[TransferBatch]:
+        kind = ""
         try:
             async with httpx.AsyncClient(
                 timeout=self._timeout_seconds, transport=self._transport
@@ -105,26 +106,37 @@ class NodeRealBscReader:
         except DepositReadError:
             raise
         except Exception as error:
-            raise DepositReadError(f"BNB Chain: unexpected {type(error).__name__}") from None
+            kind = type(error).__name__
+        else:
+            return
+        # Raised outside the ``except``, so the original error is not kept in ``__context__``.
+        raise DepositReadError(f"BNB Chain: unexpected {kind}")
 
     async def _call(self, http: httpx.AsyncClient, method: str, params: list[Any]) -> Any:
         self._calls += 1
+        # The raise sits outside each ``except``: raised inside it, the library's error would
+        # stay in ``__context__``, and its message names the URL, which holds the key.
+        failure: str | None = None
+        response: httpx.Response | None = None
         try:
             response = await http.post(
                 self._url,
                 json={"jsonrpc": "2.0", "id": self._calls, "method": method, "params": params},
             )
         except httpx.HTTPError as error:
-            # The library's message names the URL, which holds the key.
-            raise DepositReadError(
-                f"BNB Chain {method}: the request failed ({type(error).__name__})"
-            ) from None
+            failure = type(error).__name__
+        if response is None:
+            raise DepositReadError(f"BNB Chain {method}: the request failed ({failure})")
         if response.status_code != httpx.codes.OK:
             raise DepositReadError(f"BNB Chain {method}: HTTP {response.status_code}")
+        body: Any = None
+        readable = True
         try:
             body = response.json()
         except ValueError:
-            raise DepositReadError(f"BNB Chain {method}: the answer is not JSON") from None
+            readable = False
+        if not readable:
+            raise DepositReadError(f"BNB Chain {method}: the answer is not JSON")
         if not isinstance(body, dict):
             raise DepositReadError(f"BNB Chain {method}: the answer is not an object")
         error_body = body.get("error")

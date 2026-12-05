@@ -33,7 +33,6 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import AwareDatetime, BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from strategy_manager.billing.infrastructure.prices import plan_prices
 from strategy_manager.identity.domain.user import User
 from strategy_manager.identity.infrastructure.dependencies import current_user, is_admin
 from strategy_manager.notifications.application.read_notifications import (
@@ -105,7 +104,7 @@ def get_read_notifications(
         SqlAlchemyVenueMismatchSource(session, settings),
         SqlAlchemyAlertExpirySource(session),
         SqlAlchemyPlanLapseSource(session),
-        SqlAlchemyPaymentSource(session, plan_prices(settings)),
+        SqlAlchemyPaymentSource(session),
         clock,
     )
 

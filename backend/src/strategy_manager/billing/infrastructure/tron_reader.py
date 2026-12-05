@@ -116,19 +116,26 @@ class TronGridReader:
         }
         if fingerprint is not None:
             params["fingerprint"] = fingerprint
+        # The raise sits outside each ``except``: raised inside it, the library's error would
+        # stay in ``__context__``, and its message names the URL.
+        failure: str | None = None
+        response: httpx.Response | None = None
         try:
             response = await http.get(f"/v1/accounts/{address}/transactions/trc20", params=params)
         except httpx.HTTPError as error:
-            # The library's message names the URL; this one names only the kind of failure.
-            raise DepositReadError(
-                f"TronGrid: the request failed ({type(error).__name__})"
-            ) from None
+            failure = type(error).__name__
+        if response is None:
+            raise DepositReadError(f"TronGrid: the request failed ({failure})")
         if response.status_code != httpx.codes.OK:
             raise DepositReadError(f"TronGrid answered HTTP {response.status_code}")
+        body: Any = None
+        readable = True
         try:
             body = response.json()
         except ValueError:
-            raise DepositReadError("TronGrid: the answer is not JSON") from None
+            readable = False
+        if not readable:
+            raise DepositReadError("TronGrid: the answer is not JSON")
         if not isinstance(body, dict) or body.get("success") is not True:
             raise DepositReadError("TronGrid: the answer is not a successful one")
         return body

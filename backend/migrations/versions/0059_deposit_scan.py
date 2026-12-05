@@ -8,9 +8,15 @@
   never negative.
 * Upgrading stores nothing: the first scan of a network starts a bounded lookback behind its
   latest finalized block.
+* ``billing_entries.armed_price``: the price of the armed purchase a payment found when it
+  arrived, kept beside its ``plan`` and ``period`` so the payment's notice never changes
+  when a price setting does. It is set only on a ``PAYMENT`` that has a plan and a period,
+  and is positive. It is nullable and never backfilled: a payment written before it has no
+  price recorded.
 
-**Downgrade.** Drops the table. The next scan would start the lookback again, and a transfer
-older than it would no longer be found, so it is meant for a database that never scanned.
+**Downgrade.** Drops the column and the table. The next scan would start the lookback again,
+and a transfer older than it would no longer be found, so it is meant for a database that
+never scanned.
 """
 
 from collections.abc import Sequence
@@ -34,7 +40,18 @@ def upgrade() -> None:
         sa.CheckConstraint("network IN ('TRON', 'BSC')", name="ck_deposit_scan_cursors_network"),
         sa.CheckConstraint("last_block >= 0", name="ck_deposit_scan_cursors_block"),
     )
+    op.add_column(
+        "billing_entries", sa.Column("armed_price", sa.Numeric(38, 18), nullable=True)
+    )
+    op.create_check_constraint(
+        "ck_billing_entries_armed_price",
+        "billing_entries",
+        "armed_price IS NULL OR "
+        "(kind = 'PAYMENT' AND plan IS NOT NULL AND period IS NOT NULL AND armed_price > 0)",
+    )
 
 
 def downgrade() -> None:
+    op.drop_constraint("ck_billing_entries_armed_price", "billing_entries", type_="check")
+    op.drop_column("billing_entries", "armed_price")
     op.drop_table("deposit_scan_cursors")

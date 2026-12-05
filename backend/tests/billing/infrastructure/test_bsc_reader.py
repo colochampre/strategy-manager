@@ -299,6 +299,21 @@ async def test_a_failure_of_the_connection_carries_no_key_whatever_the_library_s
     assert "ConnectError" in str(error.value)
 
 
+async def test_the_error_keeps_no_trace_of_the_library_error_that_held_the_key() -> None:
+    # ``from None`` hides the original error from a traceback but keeps it in __context__,
+    # where a logger or a debugger that walks the chain would print the keyed URL.
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError(f"cannot reach {request.url} with {KEY}")
+
+    with pytest.raises(DepositReadError) as error:
+        await _read(_reader(handler), [ADDRESS], after=1)
+
+    assert error.value.__cause__ is None
+    assert error.value.__context__ is None
+    assert KEY not in str(error.value)
+    assert KEY not in repr(error.value)
+
+
 async def test_the_key_appears_in_no_log_line_on_a_read_or_a_failure(
     caplog: pytest.LogCaptureFixture,
 ) -> None:

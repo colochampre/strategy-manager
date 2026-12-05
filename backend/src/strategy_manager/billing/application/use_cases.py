@@ -263,6 +263,7 @@ class CreditPayment:
                 created_at=now,
                 plan=armed.plan if armed else None,
                 period=armed.period if armed else None,
+                armed_price=self._prices.of(armed.plan, armed.period) if armed else None,
                 network=network,
                 tx_id=tx_id,
             ),

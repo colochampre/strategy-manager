@@ -88,7 +88,9 @@ class _Clock:
 
 @asynccontextmanager
 async def _feed(
-    factory: async_sessionmaker[AsyncSession], user_id: UUID
+    factory: async_sessionmaker[AsyncSession],
+    user_id: UUID,
+    settings_update: dict[str, Any] | None = None,
 ) -> AsyncIterator[AsyncClient]:
     app = create_app()
 
@@ -98,7 +100,7 @@ async def _feed(
 
     app.dependency_overrides[shared_db.get_session] = _session
     app.dependency_overrides[get_settings] = lambda: get_settings().model_copy(
-        update={"dry_run": False}
+        update={"dry_run": False, **(settings_update or {})}
     )
     app.dependency_overrides[get_clock] = lambda: _Clock()
     act_as(app, user_id)
@@ -205,6 +207,25 @@ async def test_a_payment_short_of_the_armed_purchase_says_what_is_missing(
         "price": "10",
         "missing": "1",
     }
+
+
+@pytest.mark.parametrize("new_price", [Decimal("5"), Decimal("4"), Decimal("1")])
+async def test_a_short_notice_keeps_the_price_it_was_credited_at_when_prices_change_later(
+    pg_session_factory: async_sessionmaker[AsyncSession], new_price: Decimal
+) -> None:
+    user = await _user(pg_session_factory)
+    await _arm(pg_session_factory, user, Plan.PRO, Period.MONTH)
+    await _pay(pg_session_factory, user, "4", "tx-1", network="BSC")
+
+    # The price setting changes after the payment: the notice must not.
+    async with _feed(
+        pg_session_factory, user, {"plan_pro_month_price": new_price}
+    ) as client:
+        [item] = _payments(await _get(client, headers=OTHER_HEADERS))
+
+    assert item["event"] == "PAYMENT_SHORT"
+    assert item["detail"]["price"] == "10"
+    assert item["detail"]["missing"] == "6"
 
 
 async def test_a_payment_with_no_purchase_armed_stays_in_the_balance(

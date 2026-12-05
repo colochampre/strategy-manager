@@ -29,8 +29,6 @@ from uuid import UUID
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from strategy_manager.billing.domain.period import Period
-from strategy_manager.billing.domain.prices import Prices
 from strategy_manager.execution.domain.execution_attempt import ExecutionCause
 from strategy_manager.execution.domain.fill import RECONCILED_FILL_ID_PREFIX
 from strategy_manager.execution.domain.mode_origin import Origin
@@ -38,7 +36,6 @@ from strategy_manager.execution.infrastructure.mode_origin_reader import (
     SqlAlchemyModeOriginReader,
 )
 from strategy_manager.execution.infrastructure.models import ExecutionAttemptRow
-from strategy_manager.identity.domain.plan import Plan
 from strategy_manager.ledger.infrastructure.models import LedgerEntryRow
 from strategy_manager.notifications.application.ports import (
     AlertExpiryFacts,
@@ -491,17 +488,18 @@ class SqlAlchemyPaymentSource:
     What a payment bought is the ``PURCHASE`` row written in the same transaction, which is
     the next row of that user at the very same instant. Ledger rows are never changed, so a
     payment's notice never changes with the purchase armed later: ``armed_*`` is what the
-    payment row itself recorded, priced at today's prices."""
+    payment row itself recorded, price included. It is never priced from today's settings,
+    which would change the notice, or flip it to ``PAYMENT_BALANCE``, with a price change."""
 
-    def __init__(self, session: AsyncSession, prices: Prices) -> None:
+    def __init__(self, session: AsyncSession) -> None:
         self._session = session
-        self._prices = prices
 
     async def payments(self, user_id: UUID) -> Sequence[PaymentFacts]:
         rows = await self._session.execute(
             text(
                 "SELECT e.id, e.created_at, e.network, e.amount, e.balance_after, "
-                "e.plan, e.period, p.plan, p.period, p.plan_until_after, p.balance_after "
+                "e.plan, e.period, p.plan, p.period, p.plan_until_after, p.balance_after, "
+                "e.armed_price "
                 "FROM billing_entries e "
                 "JOIN users u ON u.id = e.user_id AND u.deleted_at IS NULL "
                 "LEFT JOIN LATERAL ("
@@ -520,11 +518,7 @@ class SqlAlchemyPaymentSource:
 
     def _facts(self, row: Any) -> PaymentFacts:
         armed_plan, armed_period = row[5], row[6]
-        armed_price = (
-            self._prices.of(Plan(armed_plan), Period(armed_period))
-            if armed_plan is not None and armed_period is not None
-            else None
-        )
+        armed_price = row[11]
         bought = (
             None
             if row[7] is None

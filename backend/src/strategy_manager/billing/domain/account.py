@@ -57,6 +57,8 @@ class Entry:
     created_at: datetime
     plan: Plan | None = None
     period: Period | None = None
+    #: A payment's armed purchase's price at that moment; ``None`` on every other row.
+    armed_price: Decimal | None = None
     plan_until_before: datetime | None = None
     plan_until_after: datetime | None = None
     automatic: bool = False

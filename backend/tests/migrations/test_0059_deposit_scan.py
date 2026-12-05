@@ -3,6 +3,8 @@
 * ``deposit_scan_cursors``: one row per network, the last block read; the network is TRON
   or BSC and the block is never negative.
 * Upgrading stores nothing, and downgrading drops the table cleanly.
+* ``billing_entries.armed_price``: nullable, set only on a payment that has a plan and a
+  period, positive; the downgrade drops the column.
 
 Real PostgreSQL, seeded at ``0058``. PostgreSQL's messages are localized, so a refusal is
 matched by the constraint's name.
@@ -16,6 +18,7 @@ from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import text
@@ -117,8 +120,94 @@ def test_a_cursor_moves_forward_by_update(at_0059: str) -> None:
     assert _query(at_0059, "SELECT last_block FROM deposit_scan_cursors") == [(20,)]
 
 
-def test_downgrade_drops_the_table(at_0059: str) -> None:
+def _armed_column(url: str) -> list[tuple[Any, ...]]:
+    return _query(
+        url,
+        "SELECT is_nullable FROM information_schema.columns "
+        "WHERE table_name = 'billing_entries' AND column_name = 'armed_price'",
+    )
+
+
+def _user(url: str) -> UUID:
+    user = uuid4()
+    _query(url, "INSERT INTO users (id, email) VALUES (:id, :e)", {"id": user, "e": f"{user}@x.io"})
+    return user
+
+
+def _entry(url: str, user: UUID, **values: Any) -> None:
+    row: dict[str, Any] = {
+        "id": uuid4(),
+        "user_id": user,
+        "kind": "PAYMENT",
+        "amount": 10,
+        "balance_after": 10,
+        "created_at": _AT,
+        **values,
+    }
+    _query(
+        url,
+        f"INSERT INTO billing_entries ({', '.join(row)}) "
+        f"VALUES ({', '.join(f':{name}' for name in row)})",
+        row,
+    )
+
+
+def test_upgrade_adds_the_nullable_armed_price_and_leaves_old_payments_without_one(
+    at_0058: str,
+) -> None:
+    assert _armed_column(at_0058) == []
+    user = _user(at_0058)
+    _entry(at_0058, user, plan="PRO", period="MONTH", network="TRON", tx_id="old")
+
+    result = _alembic(at_0058, "upgrade", "0059")
+
+    assert result.returncode == 0, result.stderr
+    assert _armed_column(at_0058) == [("YES",)]
+    assert _query(at_0058, "SELECT armed_price FROM billing_entries") == [(None,)]
+
+
+def test_a_payment_with_an_armed_purchase_keeps_its_price(at_0059: str) -> None:
+    user = _user(at_0059)
+    _entry(at_0059, user, plan="PRO", period="MONTH", armed_price=10, network="TRON", tx_id="a")
+    _entry(at_0059, user, network="TRON", tx_id="b")  # nothing armed: no price
+
+    assert _query(at_0059, "SELECT armed_price FROM billing_entries ORDER BY tx_id") == [
+        (10,),
+        (None,),
+    ]
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"armed_price": 10, "network": "TRON", "tx_id": "x"},  # no plan and period
+        {"armed_price": 10, "plan": "PRO", "network": "TRON", "tx_id": "x"},  # no period
+        {"armed_price": 0, "plan": "PRO", "period": "MONTH", "network": "TRON", "tx_id": "x"},
+        {"armed_price": -1, "plan": "PRO", "period": "MONTH", "network": "TRON", "tx_id": "x"},
+        {
+            "kind": "PURCHASE",
+            "amount": -10,
+            "balance_after": 0,
+            "armed_price": 10,
+            "plan": "PRO",
+            "period": "MONTH",
+        },  # not a payment
+    ],
+    ids=["no-plan", "no-period", "zero", "negative", "not-a-payment"],
+)
+def test_an_armed_price_is_set_only_on_a_payment_with_a_plan_and_period_and_is_positive(
+    at_0059: str, values: dict[str, Any]
+) -> None:
+    user = _user(at_0059)
+
+    _refused(
+        "ck_billing_entries_armed_price", lambda: _entry(at_0059, user, **values)
+    )
+
+
+def test_downgrade_drops_the_table_and_the_column(at_0059: str) -> None:
     result = _alembic(at_0059, "downgrade", "0058")
 
     assert result.returncode == 0, result.stderr
     assert _query(at_0059, "SELECT to_regclass('deposit_scan_cursors') IS NULL") == [(True,)]
+    assert _armed_column(at_0059) == []
