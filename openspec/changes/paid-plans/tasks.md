@@ -225,7 +225,7 @@ The order is a first cut; each task is planned when it starts.
   First the prototype of the Plan view, ex25 of `openspec/changes/panel-redesign/visual/project/Redesign.html`
   (D13-D17). Route: inline, by the parent. Rendered with headless Edge before the owner saw it. Approved 2026-12-04
   (D18). The rest is delivered as six units, one PR each, in order; users see nothing until PP.5e ships the view:
-  - [ ] PP.5a (S8) The balance and the prices, by the rules of D20: a `billing` module with its ledger, the
+  - [x] PP.5a (S8) The balance and the prices, by the rules of D20: a `billing` module with its ledger, the
     purchase, moving up, the armed purchase, the renewal settings and the credit of a payment; the API the Plan view
     reads; migration 0057; the privacy policy, covering everything PP.5 stores, with its version bumped. Route: one
     writer on Sonnet (context backstop: the parent session is long). Risk: item 1 (it moves users' plan dates and
@@ -250,6 +250,18 @@ The order is a first cut; each task is planned when it starts.
         arming while a plan was just bought.
       - A purchase racing the user's own account deletion can still draw the balance: the account lock checks the
         user row without locking it.
+
+    Delivered: PR #197, merged as `a28e516e80d7`.
+    - Rehearsed on 2026-12-05 on a copy restored from a fresh backup (4 active users, none deleted). The upgrade took
+      604 ms and created both tables with their 19 named constraints and the append-only trigger, empty; every
+      existing row was unchanged. On the copy, a probe payment was inserted, and an UPDATE, a DELETE and a second
+      credit of the same transaction were each refused. A downgrade and an upgrade again left the existing rows
+      unchanged. Copy dropped.
+    - Deployed on 2026-12-05 at 14:04 UTC: a fresh backup, 0056 to 0057 with the rehearsal's counts and no billing
+      row stored, both services restarted and active, and the panel bundle `a28e516e80d7` published (pps.6).
+      Afterwards the panel answered 200, `GET /api/me/billing` 401 without identity, and no ERROR, CRITICAL or
+      Traceback line was logged since the restart. The privacy version is now `2026-12-04-draft-13`, so every user
+      accepts the policy again.
   - [ ] PP.5b (S7) The deposit addresses (D16, D19): BIP32 public derivation from one extended public key per
     network, TRON and BNB Chain addresses, the next index assigned the first time a user pays; and a script the owner
     runs at home that derives the extended keys from the seed and prints the first addresses. Risk: item 1 (a wrong
