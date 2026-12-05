@@ -338,6 +338,29 @@ The order is a first cut; each task is planned when it starts.
     - `scripts/check_deposit_readers.py`, run on the server once the keys are set: reads one known public address on
       each network and prints what each reader understood (counts, amounts, confirmations), so the payload shapes are
       confirmed against the live services before a user pays.
+
+    Built: RED seen on an assertion for the settings, the migration, the amounts, the deleted-user credit, the scan,
+    both readers, the handler, the wiring, the script and the notices; the type, token and `removed` filters, the
+    rollback, the cursor saved after the credits, the address normalization and the deleted-account filter proven by
+    mutation. Backend and frontend gates green. TronGrid's payload shape was confirmed by one unkeyed request;
+    NodeReal's is the standard JSON-RPC log shape, not yet seen live.
+    - A payment row keeps the plan, period and price of the purchase armed when it arrived, so its notice can tell
+      a short payment from one with nothing pending after the purchase is cleared.
+    - A transaction paying one TRON address twice is credited once, for the sum, as D22's identity implies. TRON
+      reads at most ten pages per address per run, with a warning when it stops there.
+    - The independent verifier probed the readers with crafted payloads, and the scan on real PostgreSQL: four
+      concurrent scans credited each transfer once, one transaction paying two users credited both, and a credit
+      failing mid-range left the cursor at the last complete chunk, from where the next run went on without a double
+      credit. Neither key appeared in any log or exception. One blocker: the short notice priced the armed purchase
+      at the current prices, so a later price change rewrote it, and could even turn it into "nothing pending". The
+      price is now stored on the payment row, pinned by a regression test. The readers' errors also no longer carry
+      the library's exception, whose message could hold NodeReal's keyed URL.
+    - Its advisories:
+      - A payment whose purchase was refused although the balance covered it reads "no purchase pending".
+      - A BNB Chain range the provider refuses, or a USDT log that cannot be read, stops that network's scan on
+        every run, with an error logged each time, until it is looked at.
+      - Once a reader key is unset, payments to addresses already given on that network are not read.
+      - The TRON sample was read from the contract's own history, so `only_to` was not exercised live.
   - [ ] PP.5d (D14, D15) The renewal: on the plan's date a job renews from the balance when the renewal is on and
     the balance covers it, applies a move down chosen for the next period, and notices a renewal done or not done.
     Risk: item 1.
