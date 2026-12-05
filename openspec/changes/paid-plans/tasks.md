@@ -266,7 +266,24 @@ The order is a first cut; each task is planned when it starts.
     network, TRON and BNB Chain addresses, the next index assigned the first time a user pays; and a script the owner
     runs at home that derives the extended keys from the seed and prints the first addresses. Risk: item 1 (a wrong
     address loses what is sent to it, for good), so before any user sees an address the owner compares the first
-    ones with their own wallet.
+    ones with their own wallet. Built by the rules of D21. Route: one writer on Sonnet (context backstop: the parent
+    session is long); the parent runs the full gate, then an independent verifier, since the risk is item 1.
+    - Domain, no framework: secp256k1 on public points only (decompression, addition, multiplication of the
+      generator), BIP32 public child derivation, the `xpub` encoding with its Base58Check, Keccak-256 from
+      `pycryptodome`, a TRON address (Base58Check of `0x41` and the last 20 bytes of the hash) and a BNB Chain address
+      (`0x` and the same 20 bytes, EIP-55 mixed case). Pinned by BIP32's published vectors and by addresses known
+      for BIP39's published mnemonic, cross-checked once against an independent library in a scratch environment.
+    - Migration 0058, `deposit_addresses`: user, network, index, address; unique per user and network, per network
+      and index, and per network and address. A user's address is never changed or deleted.
+    - `POST /api/me/billing/deposit-address {network}` returns the user's address on that network, assigning the
+      next index the first time, under a per-network lock so two users never get the same index. It requires a
+      complete profile. A network with no extended key configured is refused (`NETWORK_NOT_CONFIGURED`), and an
+      extended key that does not parse is logged as an error. `GET /api/me/billing` lists the addresses assigned.
+    - `scripts/derive_deposit_keys.py`, run by the owner at home: the BIP39 mnemonic typed without echo, BIP32
+      private derivation to each network's account, and prints each account's `xpub` and its first addresses. It
+      stores nothing and writes no file.
+    - `scripts/print_deposit_addresses.py`, run on the server: prints the first addresses of each configured
+      extended key, which the owner compares with their wallet before any user sees one.
   - [ ] PP.5c (S7, S8) Reading payments: a recurring job reads the USDT transfers to each address through each
     network's public explorer API (D2), waits for confirmations, credits each transfer once, and makes the armed
     purchase; the notices of a payment received, short, or with no purchase pending. The explorers' current terms are
@@ -416,3 +433,17 @@ The order is a first cut; each task is planned when it starts.
     cancelled, and nothing expires.
   - **The renewal settings.** The renewal is off by default, with a month as its period. The move down is the plan
     the next renewal buys, lower than the plan in force; none means the same plan.
+- D21 (2026-12-05) How the deposit addresses are derived, reading D16, D17 and D19.
+  - **The paths are BIP44's.** TRON uses `m/44'/195'/0'`, and BNB Chain uses `m/44'/60'/0'`, Ethereum's path, as
+    the wallets that hold BEP20 tokens do. The server holds each account's extended public key, and a user's address
+    is `0/index` below it. With the standard paths, a common wallet restored from the same mnemonic shows the same
+    addresses, which is how the owner checks them and how PP.5f's collection can be cross-checked.
+  - **The networks are named `TRON` and `BSC`** in storage and in the API. The settings `DEPOSIT_XPUB_TRON` and
+    `DEPOSIT_XPUB_BSC` hold the extended keys. Either may be unset, and then that network is not offered.
+  - **The address is stored when it is assigned**, with its index. PP.5c reads the stored addresses rather than
+    deriving them again. Replacing an extended key later leaves the addresses already given unchanged, and they
+    still belong to the old key.
+  - **Indexes start at 0** and are never reused. The next index is the highest assigned on that network plus one,
+    decided under a per-network advisory lock.
+  - **Assignment takes a request**, never a read. Opening the Plan view assigns nothing. The address is assigned
+    when the user asks for it to pay.
