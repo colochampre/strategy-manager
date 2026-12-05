@@ -1,0 +1,169 @@
+"""Reading the payments into the balance (paid-plans PP.5c, S7, S8, D22).
+
+``ScanDeposits`` reads each network on its own through its reader, matches every transfer's
+recipient to an address given to a user, and credits it through ``CreditPayment``: the one
+place that knows a payment is credited once, by its network and transaction, whatever its
+amount. This module decides nothing about money.
+
+What it keeps:
+
+* **One network failing does not stop the other.** A reader that fails, and anything else that
+  goes wrong on that network, is logged with the network's name and left for the next run,
+  which reads the same ground again: crediting is idempotent, so a repeated read costs nothing.
+* **A cursor moves only forward, and only after the credits it covers were committed.** A
+  network read by block range hands over one batch per range; the range's credits are
+  committed one by one, then the cursor, in that order. A credit that fails stops the network
+  there, with the cursor where the last good range left it.
+* **Unknown recipients and amounts of zero are ignored**, not credited and not errors: a
+  transfer to an address nobody was given is none of ours, and zero adds nothing to a balance.
+"""
+
+import logging
+from collections.abc import AsyncIterator, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime
+from decimal import Decimal
+from typing import Protocol
+from uuid import UUID
+
+from strategy_manager.billing.application.use_cases import CreditOutcome
+from strategy_manager.billing.domain.deposit import Network
+from strategy_manager.billing.domain.transfers import IncomingTransfer, normalize_address
+from strategy_manager.shared.application.ports import ClockPort
+
+logger = logging.getLogger(__name__)
+
+
+class DepositReadError(RuntimeError):
+    """A reader could not read its network: the service refused, or answered something it
+    cannot read. The message names no URL and no key: it is logged as it is."""
+
+
+@dataclass(frozen=True, slots=True)
+class TransferBatch:
+    """What one read gave. ``through_block`` is the last block the batch covers, ``None`` for
+    a network read with no cursor: once the batch's credits are committed, the next run may
+    start after it."""
+
+    transfers: tuple[IncomingTransfer, ...]
+    through_block: int | None = None
+
+
+class DepositReader(Protocol):
+    """One network's confirmed incoming USDT transfers to the given addresses, as stored."""
+
+    network: Network
+
+    def read(
+        self, addresses: Sequence[str], after_block: int | None
+    ) -> AsyncIterator[TransferBatch]:
+        """Batches in order. ``after_block`` is the cursor, ``None`` before the first run."""
+        ...
+
+
+class DepositScanStore(Protocol):
+    async def addresses(self, network: Network) -> Mapping[str, UUID]:
+        """Every address given on the network, as stored, with the user it belongs to."""
+        ...
+
+    async def cursor(self, network: Network) -> int | None: ...
+
+    async def save_cursor(self, network: Network, block: int, now: datetime) -> None:
+        """Moves the cursor to ``block`` when that is forward of where it is, and only then."""
+        ...
+
+
+class Crediting(Protocol):
+    async def execute(
+        self, user_id: UUID, *, amount: Decimal, network: str, tx_id: str, now: datetime
+    ) -> CreditOutcome: ...
+
+
+class TransactionPort(Protocol):
+    async def commit(self) -> None: ...
+
+    async def rollback(self) -> None: ...
+
+
+@dataclass(slots=True)
+class NetworkScan:
+    network: Network
+    #: Transfers credited by this run, and transfers read that were already credited.
+    credited: int = 0
+    already_credited: int = 0
+    #: Transfers ignored: to an address nobody was given, or of zero.
+    ignored: int = 0
+    failed: bool = False
+
+
+@dataclass(slots=True)
+class ScanReport:
+    networks: list[NetworkScan] = field(default_factory=list)
+
+
+class ScanDeposits:
+    def __init__(
+        self,
+        readers: Sequence[DepositReader],
+        store: DepositScanStore,
+        credit: Crediting,
+        transaction: TransactionPort,
+        clock: ClockPort,
+    ) -> None:
+        self._readers = readers
+        self._store = store
+        self._credit = credit
+        self._transaction = transaction
+        self._clock = clock
+
+    async def execute(self) -> ScanReport:
+        report = ScanReport()
+        for reader in self._readers:
+            scan = NetworkScan(reader.network)
+            report.networks.append(scan)
+            try:
+                await self._read(reader, scan)
+            except Exception as error:
+                # Whatever it was, this network is left for the next run and the others go on.
+                # The reader's own errors name no URL and no key; the rest cannot carry one.
+                await self._transaction.rollback()
+                scan.failed = True
+                logger.error(
+                    "deposit scan: reading %s failed, and is left for the next run: %s: %s",
+                    reader.network.value,
+                    type(error).__name__,
+                    error,
+                )
+        return report
+
+    async def _read(self, reader: DepositReader, scan: NetworkScan) -> None:
+        network = reader.network
+        given = await self._store.addresses(network)
+        if not given:
+            # Nobody was given an address here, so there is nothing to read, and a cursor
+            # moved past blocks nobody looked at would hide a payment to the first address.
+            return
+        owners = {normalize_address(network, address): user for address, user in given.items()}
+        after = await self._store.cursor(network)
+        async for batch in reader.read(list(given), after):
+            for transfer in batch.transfers:
+                owner = owners.get(normalize_address(network, transfer.recipient))
+                if owner is None or transfer.amount <= 0:
+                    scan.ignored += 1
+                    continue
+                outcome = await self._credit.execute(
+                    owner,
+                    amount=transfer.amount,
+                    network=network.value,
+                    tx_id=transfer.tx_id,
+                    now=self._clock.now(),
+                )
+                if outcome.credited:
+                    scan.credited += 1
+                else:
+                    scan.already_credited += 1
+            if batch.through_block is not None:
+                # After the batch's credits, which committed one by one: a failure above
+                # leaves the cursor where the last good batch put it.
+                await self._store.save_cursor(network, batch.through_block, self._clock.now())
+                await self._transaction.commit()

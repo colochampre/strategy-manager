@@ -57,6 +57,10 @@ class JobKind(StrEnum):
     # Keeps a margin of free Cloudflare Access seats by freeing the oldest sign-ins
     # (paid-plans PP.1). A recurring chain, seeded and watched through ``RECURRING_KINDS``.
     ACCESS_SEAT_MARGIN = "access.seat_margin"
+    # Reads each network's confirmed USDT transfers to the users' deposit addresses and
+    # credits them (paid-plans PP.5c). A recurring chain, seeded and watched through
+    # ``RECURRING_KINDS``.
+    DEPOSIT_SCAN = "deposit.scan"
 
 
 @dataclass(frozen=True, slots=True)

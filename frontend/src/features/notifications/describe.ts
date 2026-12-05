@@ -1,4 +1,4 @@
-import { ArrowLeftRight, CalendarClock, Gauge, Hourglass, Info, KeyRound, Shield, ShieldAlert, TriangleAlert, User } from "lucide-react";
+import { ArrowLeftRight, CalendarClock, Gauge, Hourglass, Info, KeyRound, Shield, ShieldAlert, TriangleAlert, User, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { TFunction, i18n as I18nInstance } from "i18next";
 
@@ -199,6 +199,67 @@ export function describeItem(item: NotificationItem, t: TFunction, i18n: I18nIns
         sentence: [{ key: item.event, values }],
         link: { to: "/strategies/authored", labelKey: "nav.authored" },
       };
+    }
+  }
+
+  // A payment arrived (paid-plans PP.5c, ex25): it bought the plan, it fell short of the purchase armed, or nothing was
+  // armed and it stays in the balance. Read from the ledger at request time; the figures are USDT, the one currency.
+  if (
+    item.event === "PAYMENT_PURCHASED" ||
+    item.event === "PAYMENT_SHORT" ||
+    item.event === "PAYMENT_BALANCE"
+  ) {
+    const usdt = (name: string) => {
+      const raw = item.detail[name];
+      const value = raw === undefined ? null : parseDecimal(raw);
+      return value === null ? null : amountText(value, "USDT", locale);
+    };
+    const network = item.detail.network === "TRON" || item.detail.network === "BSC" ? item.detail.network : null;
+    const amount = usdt("amount");
+    const balance = usdt("balance");
+    const planKey = (plan: string | undefined) =>
+      plan === "PRO" ? "users.plan.pro" : plan === "PREMIUM" ? "users.plan.premium" : null;
+    const periodOf = (period: string | undefined) => (period === "MONTH" || period === "YEAR" ? period : null);
+    if (network !== null && amount !== null && balance !== null) {
+      const networkName = t(`notifications.paymentNetwork.${network}`);
+      const common = { ...base, icon: Wallet };
+      if (item.event === "PAYMENT_BALANCE") {
+        const values = { amount, network: networkName, balance };
+        return { ...common, titleKey: "PAYMENT_BALANCE", titleValues: values, sentence: [{ key: "PAYMENT_BALANCE", values }] };
+      }
+      const pk = planKey(item.detail.plan);
+      const period = periodOf(item.detail.period);
+      if (pk !== null && period !== null) {
+        const plan = t(pk);
+        if (item.event === "PAYMENT_SHORT") {
+          const price = usdt("price");
+          const missing = usdt("missing");
+          if (price !== null && missing !== null) {
+            const values = {
+              amount,
+              price,
+              balance,
+              missing,
+              plan,
+              period: t(`notifications.paymentPeriod.${period}`),
+            };
+            return { ...common, titleKey: "PAYMENT_SHORT", titleValues: values, sentence: [{ key: "PAYMENT_SHORT", values }] };
+          }
+        } else {
+          const until = item.detail.plan_until;
+          if (until !== undefined && !Number.isNaN(Date.parse(until))) {
+            const values = {
+              amount,
+              network: networkName,
+              balance,
+              plan,
+              extension: t(`notifications.paymentExtension.${period}`),
+              until: instantDayText(until, locale),
+            };
+            return { ...common, titleKey: "PAYMENT_PURCHASED", titleValues: values, sentence: [{ key: "PAYMENT_PURCHASED", values }] };
+          }
+        }
+      }
     }
   }
 

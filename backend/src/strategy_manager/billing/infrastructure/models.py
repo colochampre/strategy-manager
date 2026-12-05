@@ -104,6 +104,21 @@ class DepositAddressRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
+class DepositScanCursorRow(Base):
+    """The last block of a network the deposit scan read (migration ``0059``, D22)."""
+
+    __tablename__ = "deposit_scan_cursors"
+    __table_args__ = (
+        PrimaryKeyConstraint("network", name="pk_deposit_scan_cursors"),
+        CheckConstraint("network IN ('TRON', 'BSC')", name="ck_deposit_scan_cursors_network"),
+        CheckConstraint("last_block >= 0", name="ck_deposit_scan_cursors_block"),
+    )
+
+    network: Mapped[str] = mapped_column(Text, nullable=False)
+    last_block: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 class BillingEntryRow(Base):
     """One movement of the balance. Never changed once written."""
 

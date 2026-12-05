@@ -93,13 +93,11 @@ class _Reads:
 
 
 class SqlAlchemyBillingStore(_Reads):
-    async def lock(self, user_id: UUID) -> BillingAccount | None:
-        alive = (
-            await self._session.execute(
-                select(UserRow.id).where(UserRow.id == user_id, UserRow.deleted_at.is_(None))
-            )
-        ).first()
-        if alive is None:
+    async def lock(self, user_id: UUID, *, include_deleted: bool = False) -> BillingAccount | None:
+        exists = select(UserRow.id).where(UserRow.id == user_id)
+        if not include_deleted:
+            exists = exists.where(UserRow.deleted_at.is_(None))
+        if (await self._session.execute(exists)).first() is None:
             return None
         await self._session.execute(
             pg_insert(BillingAccountRow).values(user_id=user_id).on_conflict_do_nothing()
@@ -113,6 +111,12 @@ class SqlAlchemyBillingStore(_Reads):
             )
         ).scalar_one()
         return _account(row)
+
+    async def is_deleted(self, user_id: UUID) -> bool:
+        deleted_at = (
+            await self._session.execute(select(UserRow.deleted_at).where(UserRow.id == user_id))
+        ).scalar_one()
+        return deleted_at is not None
 
     async def standing(self, user_id: UUID) -> Standing:
         plan, until = (

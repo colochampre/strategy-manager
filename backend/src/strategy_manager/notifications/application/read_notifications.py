@@ -63,6 +63,8 @@ from strategy_manager.notifications.application.ports import (
     NoticeSourcePort,
     OperationFacts,
     OperationSourcePort,
+    PaymentFacts,
+    PaymentSourcePort,
     PlanLapseFacts,
     PlanLapseSourcePort,
     ReconciledCloseFacts,
@@ -127,10 +129,12 @@ class ReadNotifications:
         venue_mismatches: VenueMismatchSourcePort,
         alert_expiries: AlertExpirySourcePort,
         plan_lapses: PlanLapseSourcePort,
+        payments: PaymentSourcePort,
         clock: ClockPort,
     ) -> None:
         self._alert_expiries = alert_expiries
         self._plan_lapses = plan_lapses
+        self._payments = payments
         self._clock = clock
         self._venue_mismatches = venue_mismatches
         self._manual_positions = manual_positions
@@ -188,6 +192,7 @@ class ReadNotifications:
                 lapse = await self._plan_lapses.plan_lapse(user_id)
                 if lapse is not None:
                     items += _plan_grace_items(lapse, self._clock.now())
+            items += [_payment_item(p) for p in await self._payments.payments(user_id)]
             # An admin already has the DISCREPANCY item for every such row, their own
             # included; the notice is for the user who cannot see the admin's page.
             if not is_admin:
@@ -412,6 +417,55 @@ def _plan_grace_items(lapse: PlanLapseFacts, now: datetime) -> list[Notification
             )
         )
     return items
+
+
+def _plain(amount: Decimal) -> str:
+    """A money figure as plain decimal text with no trailing zeros: ``10`` and ``0.5``, never
+    ``1E+1`` nor the ledger's 18 places."""
+    return format(amount.normalize(), "f")
+
+
+def _payment_item(payment: PaymentFacts) -> NotificationItem:
+    """One credited payment (paid-plans PP.5c, S8, ex25), told by what it found when it arrived:
+    it bought the plan (``PAYMENT_PURCHASED``), it left an armed purchase short
+    (``PAYMENT_SHORT``, with what is missing), or nothing was armed and it stays in the
+    balance (``PAYMENT_BALANCE``). A purchase armed whose price the balance already covered,
+    refused when the payment came, is told as the last: the payment bought nothing and
+    nothing is missing."""
+    detail = {"amount": _plain(payment.amount), "network": payment.network}
+    bought, price = payment.bought, payment.armed_price
+    if bought is not None:
+        event = NotificationEvent.PAYMENT_PURCHASED
+        detail |= {
+            "plan": bought.plan,
+            "period": bought.period,
+            "plan_until": bought.plan_until.astimezone(UTC).isoformat(),
+            "balance": _plain(bought.balance),
+        }
+    elif (
+        price is not None
+        and payment.armed_plan is not None
+        and payment.armed_period is not None
+        and payment.balance < price
+    ):
+        event = NotificationEvent.PAYMENT_SHORT
+        detail |= {
+            "balance": _plain(payment.balance),
+            "plan": payment.armed_plan,
+            "period": payment.armed_period,
+            "price": _plain(price),
+            "missing": _plain(price - payment.balance),
+        }
+    else:
+        event = NotificationEvent.PAYMENT_BALANCE
+        detail |= {"balance": _plain(payment.balance)}
+    return NotificationItem(
+        id=f"payment:{payment.payment_id}",
+        kind=NotificationKind.NOTICE,
+        event=event,
+        occurred_at=payment.occurred_at,
+        detail=detail,
+    )
 
 
 #: The one reason a lowered seat gives: the author's stop moved the cap under it.

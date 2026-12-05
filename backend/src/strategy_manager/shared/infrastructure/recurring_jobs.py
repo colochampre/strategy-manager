@@ -67,6 +67,11 @@ RECURRING_KINDS: tuple[JobKind, ...] = (
     # Keeps a margin of free Access seats (paid-plans PP.1). A dead chain is silent
     # until the seats fill and Access blocks every new sign-in before the app sees it.
     JobKind.ACCESS_SEAT_MARGIN,
+    # Reads the USDT transfers to every user's deposit address and credits them
+    # (paid-plans PP.5c). A dead chain is silent and costly: a user would have paid and
+    # watch nothing happen, the one failure this money flow cannot show by itself. Seeded,
+    # revived and watched like the others.
+    JobKind.DEPOSIT_SCAN,
 )
 
 LIVE_STATUSES: tuple[str, ...] = ("PENDING", "CLAIMED")

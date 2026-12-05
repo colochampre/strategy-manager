@@ -203,6 +203,16 @@ class Settings(BaseSettings):
     # Unset means the network is not offered.
     deposit_xpub_tron: str | None = None
     deposit_xpub_bsc: str | None = None
+    # The keys of the services payments are read through (paid-plans D22): TronGrid for
+    # TRON, NodeReal's MegaNode for BNB Chain. Neither is an exchange key, and neither is
+    # sealed in the vault. NodeReal's travels in the URL path, TronGrid's in a header, so
+    # neither value is ever logged or printed. A network is offered, and read, only when
+    # both its extended key and its reader key are set.
+    nodereal_api_key: str | None = None
+    trongrid_api_key: str | None = None
+    # How often ``deposit.scan`` reads both networks for payments. A payment waits for its
+    # network's confirmations anyway, so a few minutes costs the user nothing.
+    deposit_scan_interval_seconds: float = Field(default=300.0, gt=0)
     # Ten minutes: each sign-in takes a seat, so a margin of two lasts two
     # sign-ins, and one read a run is nothing against Cloudflare's rate limit.
     access_seat_margin_interval_seconds: float = Field(default=600.0, gt=0)

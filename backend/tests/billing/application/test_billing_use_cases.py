@@ -760,3 +760,96 @@ async def test_the_balance_is_never_drawn_twice_by_two_purchases_at_once(factory
     assert account["balance"] == Decimal("0")
     assert account["plan_until"] == _at(2027, 1, 4)
     assert (account["armed_plan"], account["armed_period"]) == ("PRO", "MONTH")
+
+
+# --- a payment to a deleted account, and what a payment arrived against (PP.5c) -----------
+
+
+async def _delete(factory: Factory, user: UUID) -> None:
+    async with factory() as session:
+        await session.execute(
+            text(
+                "UPDATE users SET email = 'deleted-' || id::text || '@invalid', "
+                "display_name = NULL, deleted_at = now() WHERE id = :id"
+            ),
+            {"id": user},
+        )
+        await session.commit()
+
+
+async def test_a_payment_to_a_deleted_account_is_recorded_and_buys_nothing(
+    factory: Factory,
+) -> None:
+    user = await _user(factory)
+    await _arm(factory, user, Plan.PRO, Period.MONTH)  # armed, and the payment would cover it
+    await _delete(factory, user)
+
+    outcome = await _credit(factory, user, "25", "tx-1")
+
+    assert outcome == CreditOutcome(credited=True, purchased=False)
+    account = await _account(factory, user)
+    assert (account["balance"], account["plan"], account["plan_until"]) == (
+        Decimal("25"),
+        "FREE",
+        None,
+    )
+    [entry] = await _entries(factory, user)
+    assert (entry["kind"], entry["amount"], entry["network"], entry["tx_id"]) == (
+        "PAYMENT",
+        Decimal("25"),
+        "TRON",
+        "tx-1",
+    )
+
+
+async def test_a_payment_to_a_deleted_account_is_credited_once(factory: Factory) -> None:
+    user = await _user(factory)
+    await _delete(factory, user)
+    await _credit(factory, user, "10", "tx-1")
+
+    again = await _credit(factory, user, "10", "tx-1")
+
+    assert again == CreditOutcome(credited=False, purchased=False)
+    assert (await _account(factory, user))["balance"] == Decimal("10")
+    assert len(await _entries(factory, user)) == 1
+
+
+async def test_a_payment_to_a_user_that_does_not_exist_is_still_refused(factory: Factory) -> None:
+    with pytest.raises(BillingRefusedError) as refused:
+        await _credit(factory, uuid4(), "10", "tx-1")
+
+    assert refused.value.refusal is BillingRefusal.USER_NOT_FOUND
+
+
+async def test_a_payment_remembers_the_purchase_it_arrived_against(factory: Factory) -> None:
+    user = await _user(factory)
+    await _arm(factory, user, Plan.PRO, Period.YEAR)
+
+    await _credit(factory, user, "40", "tx-1")
+
+    [payment] = await _entries(factory, user)
+    assert (payment["plan"], payment["period"]) == ("PRO", "YEAR")
+
+
+async def test_a_payment_with_no_purchase_armed_remembers_none(factory: Factory) -> None:
+    user = await _user(factory)
+
+    await _credit(factory, user, "40", "tx-1")
+
+    [payment] = await _entries(factory, user)
+    assert (payment["plan"], payment["period"]) == (None, None)
+
+
+async def test_the_payment_that_buys_the_plan_is_followed_by_its_purchase_in_the_same_instant(
+    factory: Factory,
+) -> None:
+    user = await _user(factory)
+    await _arm(factory, user, Plan.PRO, Period.MONTH)
+
+    await _credit(factory, user, "10", "tx-1")
+
+    payment, purchase = await _entries(factory, user)
+    assert (payment["plan"], payment["period"]) == ("PRO", "MONTH")
+    assert purchase["kind"] == "PURCHASE"
+    assert purchase["created_at"] == payment["created_at"]
+    assert purchase["seq"] > payment["seq"]

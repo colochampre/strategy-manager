@@ -57,9 +57,14 @@ SessionDep = Annotated[AsyncSession, Depends(get_session)]
 
 
 def deposit_keys(settings: SettingsDep) -> dict[Network, str | None]:
-    """The extended public key of each network, ``None`` where it is not configured.
-    A dependency so a test injects its own key and never touches ``Settings``."""
-    return {Network.TRON: settings.deposit_xpub_tron, Network.BSC: settings.deposit_xpub_bsc}
+    """The extended public key of each network, ``None`` where the network is not offered:
+    its extended key is not set, or the key of the service its payments are read through is
+    not (paid-plans D22), since an address nothing reads would take a user's money without
+    ever crediting it. A dependency so a test injects its own key."""
+    return {
+        Network.TRON: settings.deposit_xpub_tron if settings.trongrid_api_key else None,
+        Network.BSC: settings.deposit_xpub_bsc if settings.nodereal_api_key else None,
+    }
 
 
 DepositKeysDep = Annotated[dict[Network, str | None], Depends(deposit_keys)]
