@@ -315,7 +315,29 @@ The order is a first cut; each task is planned when it starts.
   - [ ] PP.5c (S7, S8) Reading payments: a recurring job reads the USDT transfers to each address through each
     network's public explorer API (D2), waits for confirmations, credits each transfer once, and makes the armed
     purchase; the notices of a payment received, short, or with no purchase pending. The explorers' current terms are
-    checked first: BNB Chain's may need a key. Risk: items 1 and 4.
+    checked first: BNB Chain's may need a key. Risk: items 1 and 4. Built by the rules of D22. Route: one writer on
+    Sonnet (context backstop: the parent session is long); the parent runs the full gates, then an independent
+    verifier.
+    - A recurring job, `DEPOSIT_SCAN`, seeded and watched like the other chains. Each run reads both networks; a
+      network whose reader fails is logged and retried on the next run, and the other network goes on.
+    - TRON, through TronGrid: for each assigned TRON address, its confirmed incoming TRC20 transfers of the USDT
+      contract (`TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t`, 6 decimals). Only `Transfer` records count: the endpoint also
+      lists approvals.
+    - BNB Chain, through NodeReal: one `eth_getLogs` per block range, over the USDT contract
+      (`0x55d398326f99059fF775485246999027B3197955`, 18 decimals), the `Transfer` topic and every assigned address
+      as recipient, up to the `finalized` block. The last block read is stored per network (migration 0059), and
+      ranges are read in bounded chunks.
+    - A transfer is identified by its transaction and its place in it: `<hash>:<log index>` on BNB Chain and
+      `<transaction id>:<recipient>` on TRON, so one transaction paying two users credits both. The existing unique
+      `(network, tx_id)` credits each once.
+    - Every transfer above zero is credited through `CreditPayment`, which makes the armed purchase when the balance
+      covers it. A transfer to a deleted user's address is still recorded in the ledger (S8), and buys nothing.
+    - The notices, as ex25 shows them: a payment received (and what it bought), a payment short of the armed
+      purchase (what is missing), and a payment with no purchase pending (it stays in the balance). They are read
+      from the ledger, like the other notices, in both locales.
+    - `scripts/check_deposit_readers.py`, run on the server once the keys are set: reads one known public address on
+      each network and prints what each reader understood (counts, amounts, confirmations), so the payload shapes are
+      confirmed against the live services before a user pays.
   - [ ] PP.5d (D14, D15) The renewal: on the plan's date a job renews from the balance when the renewal is on and
     the balance covers it, applies a move down chosen for the next period, and notices a renewal done or not done.
     Risk: item 1.
@@ -475,3 +497,10 @@ The order is a first cut; each task is planned when it starts.
     decided under a per-network advisory lock.
   - **Assignment takes a request**, never a read. Opening the Plan view assigns nothing. The address is assigned
     when the user asks for it to pay.
+- D22 (2026-12-05) Where payments are read, revising D2 for BNB Chain. BscScan's free API was retired, and Etherscan's
+  API V2 serves BNB Chain only on a paid plan. BNB Chain's own public nodes refuse the log query that finds transfers.
+  So BNB Chain is read through NodeReal's MegaNode, the provider BNB Chain's migration guide names, on its free plan.
+  TRON is read through TronGrid, with a free key for a higher rate limit. Each key is a setting of the system,
+  `NODEREAL_API_KEY` and `TRONGRID_API_KEY`, created by the owner. Neither is an exchange key, and neither goes to
+  the vault. D2's reason stands: no exchange's deposit history is read. A network whose key is missing is not read,
+  and it is not offered either.
