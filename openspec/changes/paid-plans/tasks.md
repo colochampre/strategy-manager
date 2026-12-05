@@ -262,7 +262,7 @@ The order is a first cut; each task is planned when it starts.
       Afterwards the panel answered 200, `GET /api/me/billing` 401 without identity, and no ERROR, CRITICAL or
       Traceback line was logged since the restart. The privacy version is now `2026-12-04-draft-13`, so every user
       accepts the policy again.
-  - [ ] PP.5b (S7) The deposit addresses (D16, D19): BIP32 public derivation from one extended public key per
+  - [x] PP.5b (S7) The deposit addresses (D16, D19): BIP32 public derivation from one extended public key per
     network, TRON and BNB Chain addresses, the next index assigned the first time a user pays; and a script the owner
     runs at home that derives the extended keys from the seed and prints the first addresses. Risk: item 1 (a wrong
     address loses what is sent to it, for good), so before any user sees an address the owner compares the first
@@ -298,6 +298,20 @@ The order is a first cut; each task is planned when it starts.
     - Its advisories: a key of any depth parses, so a key exported at the wrong level gives addresses that look
       valid but are not the account's, which the comparison with the wallet catches; an extra body field is ignored,
       as on the other routes; the mnemonic's checksum is not validated, as the script says.
+
+    Delivered: PR #199, merged as `445158503151`.
+    - Rehearsed on 2026-12-05 on a copy restored from a fresh backup (4 active users, none deleted). The upgrade took
+      597 ms and created the table with its 7 named constraints and its guard trigger, empty; every existing row was
+      unchanged. On the copy, a probe address was inserted, and an UPDATE, a DELETE and a second address at the same
+      index were each refused. A downgrade and an upgrade again left the existing rows unchanged. Copy dropped.
+    - Deployed on 2026-12-05 at 16:11 UTC: a fresh backup, 0057 to 0058 with the rehearsal's counts and no address
+      stored, both services restarted and active. The frontend did not change, so the panel bundle stays
+      `a28e516e80d7`. Afterwards the panel answered 200, `GET /api/me/billing` and the deposit-address route 401
+      without identity, and no ERROR, CRITICAL or Traceback line was logged since the restart.
+    - Pending, before PP.5e shows any address: the owner derives the two extended keys at home with
+      `derive_deposit_keys.py`, sets `DEPOSIT_XPUB_TRON` and `DEPOSIT_XPUB_BSC` on the server, restarts the API, and
+      compares what `print_deposit_addresses.py` prints there with their own wallet. Until then the route answers
+      `NETWORK_NOT_CONFIGURED`.
   - [ ] PP.5c (S7, S8) Reading payments: a recurring job reads the USDT transfers to each address through each
     network's public explorer API (D2), waits for confirmations, credits each transfer once, and makes the armed
     purchase; the notices of a payment received, short, or with no purchase pending. The explorers' current terms are
