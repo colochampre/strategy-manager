@@ -284,6 +284,20 @@ The order is a first cut; each task is planned when it starts.
       stores nothing and writes no file.
     - `scripts/print_deposit_addresses.py`, run on the server: prints the first addresses of each configured
       extended key, which the owner compares with their wallet before any user sees one.
+
+    Built: RED seen on an assertion for the derivation, the migration, the use case, the route and both scripts; the
+    lock, the re-read under it, the hardened-index guard, the checksum, EIP-55 and the gate proven by mutation.
+    `pycryptodome` also gives RIPEMD-160 for a key's fingerprint, since `hashlib` may lack it under OpenSSL 3. The
+    address rows are guarded like the ledger: a trigger refuses UPDATE and DELETE. A user's address is still given
+    after its network's key is unset. Backend gate green.
+    - The independent verifier compared the code with two independent libraries over four seeds (BIP39's published
+      mnemonic with and without a passphrase, and two random ones, one with a non-ASCII passphrase), at indexes 0 to
+      9, 1000, 65535 and 2^31-1: 116 values, all equal. It found no blocker. Twelve users asking at once got indexes
+      0 to 11, and one user asking several times at once got one address. Every malformed key was refused, and no
+      body answered 500.
+    - Its advisories: a key of any depth parses, so a key exported at the wrong level gives addresses that look
+      valid but are not the account's, which the comparison with the wallet catches; an extra body field is ignored,
+      as on the other routes; the mnemonic's checksum is not validated, as the script says.
   - [ ] PP.5c (S7, S8) Reading payments: a recurring job reads the USDT transfers to each address through each
     network's public explorer API (D2), waits for confirmations, credits each transfer once, and makes the armed
     purchase; the notices of a payment received, short, or with no purchase pending. The explorers' current terms are
