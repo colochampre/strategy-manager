@@ -5,6 +5,7 @@ from typing import Protocol
 from uuid import UUID
 
 from strategy_manager.billing.domain.account import BillingAccount, Entry
+from strategy_manager.billing.domain.deposit import AssignedAddress, Network
 from strategy_manager.billing.domain.period import Period
 from strategy_manager.billing.domain.purchase import Standing
 
@@ -41,8 +42,33 @@ class BillingStore(Protocol):
     async def append(self, user_id: UUID, entry: Entry) -> None: ...
 
 
+class DepositAddressStore(Protocol):
+    """The addresses given to users. An address is written once and never changed."""
+
+    async def user_exists(self, user_id: UUID) -> bool:
+        """``False`` for a user that does not exist or was deleted."""
+        ...
+
+    async def address_of(self, user_id: UUID, network: Network) -> AssignedAddress | None: ...
+
+    async def lock_network(self, network: Network) -> None:
+        """A per-network transaction advisory lock, held until the transaction ends: the
+        next index is read and written under it, so two users never get the same one."""
+        ...
+
+    async def next_index(self, network: Network) -> int:
+        """The highest index given on the network plus one; ``0`` when none was given."""
+        ...
+
+    async def add(self, user_id: UUID, address: AssignedAddress, now: datetime) -> None: ...
+
+
 class BillingReader(Protocol):
     """Reads for the screen: no lock, no write."""
+
+    async def deposit_addresses(self, user_id: UUID) -> list[AssignedAddress]:
+        """The addresses given to the user, one per network at most, by network."""
+        ...
 
     async def account(self, user_id: UUID) -> BillingAccount: ...
 

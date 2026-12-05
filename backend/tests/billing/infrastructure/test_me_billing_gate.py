@@ -65,6 +65,7 @@ async def client(factory: Factory) -> AsyncIterator[AsyncClient]:
     [
         ("POST", f"{BILLING}/purchase", {"plan": "PRO", "period": "MONTH"}),
         ("POST", f"{BILLING}/move-up", {"plan": "PREMIUM"}),
+        ("POST", f"{BILLING}/deposit-address", {"network": "TRON"}),
         (
             "PUT",
             f"{BILLING}/renewal",
@@ -84,6 +85,11 @@ async def test_a_user_who_has_not_signed_up_cannot_spend_or_arrange_the_balance(
             await session.execute(text("SELECT count(*) FROM billing_accounts"))
         ).scalar_one()
     assert accounts == 0  # the gate answered before anything was locked or written
+    async with factory() as session:
+        addresses = (
+            await session.execute(text("SELECT count(*) FROM deposit_addresses"))
+        ).scalar_one()
+    assert addresses == 0
 
 
 async def test_reading_and_cancelling_are_open_to_a_user_who_has_not_signed_up(

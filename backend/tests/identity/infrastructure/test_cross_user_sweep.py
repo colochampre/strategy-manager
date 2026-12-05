@@ -284,6 +284,9 @@ PROBES: tuple[Probe, ...] = (
         body={"auto_renew": False, "period": "MONTH", "renewal_plan": None},
         answers=204,
     ),
+    # B's deposit address (PP.5b): the sweep configures no extended key, so the network is
+    # not offered and nothing is assigned: B's request touches no row of A's.
+    Probe("POST", "/api/me/billing/deposit-address", body={"network": "TRON"}, answers=409),
     Probe("POST", "/api/me/mode", body={"mode": "SIMULATION"}, answers=200),
     Probe("PUT", "/api/me/display-name", body={"display_name": "Somebody"}, answers=200),
     # B signs up as B: the profile and the acceptance land on B's row alone.

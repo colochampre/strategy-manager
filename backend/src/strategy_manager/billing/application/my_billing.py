@@ -7,6 +7,7 @@ from uuid import UUID
 
 from strategy_manager.billing.application.ports import BillingReader
 from strategy_manager.billing.domain.account import Entry
+from strategy_manager.billing.domain.deposit import AssignedAddress
 from strategy_manager.billing.domain.period import Period
 from strategy_manager.billing.domain.prices import Prices
 from strategy_manager.billing.domain.purchase import BillingRefusedError, Standing, move_up, rank
@@ -44,6 +45,8 @@ class MyBilling:
     last_purchase_period: Period | None
     move_up: MoveUpPreview | None
     entries: list[Entry]
+    #: The addresses already given to the user, one per network at most (PP.5b, D21).
+    deposit_addresses: list[AssignedAddress]
 
 
 class ReadMyBilling:
@@ -77,6 +80,7 @@ class ReadMyBilling:
             last_purchase_period=last_period,
             move_up=self._preview(standing.plan, standing.until, last_period, now),
             entries=await self._reader.entries(user_id, ENTRIES_LIMIT),
+            deposit_addresses=await self._reader.deposit_addresses(user_id),
         )
 
     def _preview(

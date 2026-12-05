@@ -198,6 +198,11 @@ class Settings(BaseSettings):
     plan_pro_year_price: Decimal = Field(default=Decimal("100"), gt=0)
     plan_premium_month_price: Decimal = Field(default=Decimal("20"), gt=0)
     plan_premium_year_price: Decimal = Field(default=Decimal("200"), gt=0)
+    # The extended public key of each network's deposit account (paid-plans D16, D21):
+    # TRON at m/44'/195'/0', BNB Chain at m/44'/60'/0'. Public data, no private key.
+    # Unset means the network is not offered.
+    deposit_xpub_tron: str | None = None
+    deposit_xpub_bsc: str | None = None
     # Ten minutes: each sign-in takes a seat, so a margin of two lasts two
     # sign-ins, and one read a run is nothing against Cloudflare's rate limit.
     access_seat_margin_interval_seconds: float = Field(default=600.0, gt=0)

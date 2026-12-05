@@ -17,6 +17,8 @@ class BillingRefusal(StrEnum):
     NOT_A_MOVE_UP = "NOT_A_MOVE_UP"
     MOVE_UP_APPLIES_AT_ONCE = "MOVE_UP_APPLIES_AT_ONCE"
     USER_NOT_FOUND = "USER_NOT_FOUND"
+    #: No usable extended key for the network: unset, or one that does not parse (PP.5b).
+    NETWORK_NOT_CONFIGURED = "NETWORK_NOT_CONFIGURED"
 
 
 class BillingRefusedError(Exception):

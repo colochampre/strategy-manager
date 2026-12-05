@@ -50,6 +50,7 @@ OPEN_TO_ANY_USER = {
     "/api/me/billing/purchase",
     "/api/me/billing/move-up",
     "/api/me/billing/renewal",
+    "/api/me/billing/deposit-address",
 }
 #: Owner decision 16: the routes any signed-in user reaches, each answering that
 #: user's own rows only. Listed explicitly, so a new route cannot join the set by
@@ -127,6 +128,8 @@ GATED_UNTIL_SIGNED_UP = {
     ("POST", "/api/me/billing/purchase"),
     ("POST", "/api/me/billing/move-up"),
     ("PUT", "/api/me/billing/renewal"),
+    # Asking for a deposit address assigns the next index of a network (PP.5b).
+    ("POST", "/api/me/billing/deposit-address"),
 }
 #: Gated like the set above, with one way out: a body of exactly
 #: ``{"enabled": false}``. An author who has not signed up can stop their strategy
