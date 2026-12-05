@@ -1691,9 +1691,12 @@
         "plan": "Your plan and the date it runs until, and every plan the administrator assigns you: which plan, until when and when it was assigned.",
         "planChoice": "During the grace of a plan that lapsed, which of your strategies and subscriptions you choose to keep active, and when you chose. The choice counts only for that plan's date.",
         "seat": "Whether you hold one of the service's access seats, the last sign-in Cloudflare Access reports, and, if you lose the seat, when and why. It is checked every ten minutes.",
+        "billing": "Your balance of the plan payments and every movement of it: each payment received, with its network and transaction, and each plan bought with it, with its date and price.",
+        "renewal": "Your renewal settings (whether the plan renews itself from the balance, for which period and with which plan) and the purchase you left armed, if any, until the balance covers it.",
+        "depositAddress": "Your own deposit address on each network, assigned the first time you pay and never changed. It is derived from a public key: the server holds no key that can move what arrives there.",
         "logs": "A technical log of the requests the server answers: when each happened, what was asked and the result.",
         "messages": "What you write to us, and the address you write from.",
-        "never": "The app never stores a password, images of identity documents or payment details, and it uses no analytics, advertising or tracking tools."
+        "never": "The app never stores a password, images of identity documents or card or bank account details, and it uses no analytics, advertising or tracking tools."
       },
       "use": {
         "title": "What it is used for",

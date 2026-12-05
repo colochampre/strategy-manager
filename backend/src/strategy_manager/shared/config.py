@@ -4,6 +4,7 @@ Every value is read from the environment. Nothing here has a production-safe
 default except the safety switches, which default to the safe position.
 """
 
+from decimal import Decimal
 from functools import lru_cache
 
 from pydantic import Field
@@ -190,6 +191,13 @@ class Settings(BaseSettings):
     plan_pro_subscriptions: int = Field(default=10, ge=0)
     plan_premium_strategies: int = Field(default=25, ge=0)
     plan_premium_subscriptions: int = Field(default=25, ge=0)
+    # What each paid plan costs in USDT (paid-plans D12): Pro 10 a month, Premium 20,
+    # each also sold by the year at the price of ten months. Settings, so a price
+    # changes on the server without a release.
+    plan_pro_month_price: Decimal = Field(default=Decimal("10"), gt=0)
+    plan_pro_year_price: Decimal = Field(default=Decimal("100"), gt=0)
+    plan_premium_month_price: Decimal = Field(default=Decimal("20"), gt=0)
+    plan_premium_year_price: Decimal = Field(default=Decimal("200"), gt=0)
     # Ten minutes: each sign-in takes a seat, so a margin of two lasts two
     # sign-ins, and one read a run is nothing against Cloudflare's rate limit.
     access_seat_margin_interval_seconds: float = Field(default=600.0, gt=0)

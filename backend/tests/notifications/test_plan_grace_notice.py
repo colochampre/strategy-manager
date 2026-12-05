@@ -217,8 +217,20 @@ async def test_the_admin_gets_none(pg_session_factory: async_sessionmaker[AsyncS
         )
         await session.commit()
 
-    async with _feed(pg_session_factory, _Clock(UNTIL + timedelta(days=3)), OWNER_ID) as client:
-        assert await _ids(client, ADMIN_HEADERS) == []
+    try:
+        async with _feed(
+            pg_session_factory, _Clock(UNTIL + timedelta(days=3)), OWNER_ID
+        ) as client:
+            assert await _ids(client, ADMIN_HEADERS) == []
+    finally:
+        # The owner's row outlives this module: later ones read the owner as a Free author,
+        # and a plan left here would be in force for them until a week after UNTIL.
+        async with pg_session_factory() as session:
+            await session.execute(
+                text("UPDATE users SET plan = 'FREE', plan_until = NULL WHERE id = :id"),
+                {"id": OWNER_ID},
+            )
+            await session.commit()
 
 
 async def test_a_deleted_account_gets_none(

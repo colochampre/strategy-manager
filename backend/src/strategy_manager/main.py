@@ -86,6 +86,9 @@ from strategy_manager.allocation.infrastructure.reservation_gateway import (
     ReservationGatewayAdapter,
 )
 from strategy_manager.allocation.infrastructure.user_mode import SqlAlchemyUserMode
+from strategy_manager.billing.infrastructure.me_billing_router import (
+    router as me_billing_router,
+)
 from strategy_manager.execution.application.assert_mode_matches_ledger import (
     assert_mode_matches_ledger,
 )
@@ -2708,6 +2711,7 @@ def create_app() -> FastAPI:
     api_router.include_router(webhook_origin_router)
     api_router.include_router(credentials_router)
     api_router.include_router(me_router)
+    api_router.include_router(me_billing_router)
     api_router.include_router(admin_users_router)
     app.include_router(api_router)
 

@@ -46,6 +46,10 @@ OPEN_TO_ANY_USER = {
     "/api/me/acceptance",
     "/api/me/plan",
     "/api/me/plan/choice",
+    "/api/me/billing",
+    "/api/me/billing/purchase",
+    "/api/me/billing/move-up",
+    "/api/me/billing/renewal",
 }
 #: Owner decision 16: the routes any signed-in user reaches, each answering that
 #: user's own rows only. Listed explicitly, so a new route cannot join the set by
@@ -119,6 +123,10 @@ GATED_UNTIL_SIGNED_UP = {
     ("POST", "/api/strategies/{strategy_id}/webhook-secret"),
     ("POST", "/api/strategies/{strategy_id}/invite-codes"),
     ("POST", "/api/me/mode"),
+    # Paying a plan, moving up and the renewal spend or arrange the user's money (PP.5a).
+    ("POST", "/api/me/billing/purchase"),
+    ("POST", "/api/me/billing/move-up"),
+    ("PUT", "/api/me/billing/renewal"),
 }
 #: Gated like the set above, with one way out: a body of exactly
 #: ``{"enabled": false}``. An author who has not signed up can stop their strategy
@@ -146,6 +154,8 @@ WAYS_OUT_AND_IN = {
     # What stays active when the user's own plan lapses (PP.4): their own strategies and
     # subscriptions, and only while a grace runs, which needs a plan they already hold.
     ("PUT", "/api/me/plan/choice"),
+    # Cancelling a purchase that waits for a payment spends nothing (PP.5a).
+    ("DELETE", "/api/me/billing/purchase"),
 }
 _WRITES = {"POST", "PUT", "PATCH", "DELETE"}
 

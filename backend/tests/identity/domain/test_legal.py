@@ -43,4 +43,4 @@ def test_the_privacy_version_names_the_plan_choice() -> None:
     strategies and subscriptions a user chooses to keep active, and when, are stored, so
     every user accepts it again. (draft-11 named the access seat survey; draft-10 the
     plan and its record.)"""
-    assert CURRENT_VERSIONS.privacy == "2026-12-03-draft-12"
+    assert CURRENT_VERSIONS.privacy == "2026-12-04-draft-13"
