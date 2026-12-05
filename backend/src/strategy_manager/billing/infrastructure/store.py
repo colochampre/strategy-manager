@@ -14,9 +14,15 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from strategy_manager.billing.domain.account import Armed, BillingAccount, Entry, EntryKind
+from strategy_manager.billing.domain.deposit import AssignedAddress
 from strategy_manager.billing.domain.period import Period
 from strategy_manager.billing.domain.purchase import Standing
-from strategy_manager.billing.infrastructure.models import BillingAccountRow, BillingEntryRow
+from strategy_manager.billing.infrastructure.deposit_store import assigned
+from strategy_manager.billing.infrastructure.models import (
+    BillingAccountRow,
+    BillingEntryRow,
+    DepositAddressRow,
+)
 from strategy_manager.identity.domain.plan import Plan
 from strategy_manager.identity.infrastructure.models import PlanAssignmentRow, UserRow
 
@@ -186,6 +192,16 @@ class SqlAlchemyBillingReader(_Reads):
             )
         ).one()
         return Standing(Plan(plan), until)
+
+    async def deposit_addresses(self, user_id: UUID) -> list[AssignedAddress]:
+        rows = (
+            await self._session.execute(
+                select(DepositAddressRow)
+                .where(DepositAddressRow.user_id == user_id)
+                .order_by(DepositAddressRow.network)
+            )
+        ).scalars()
+        return [assigned(row) for row in rows]
 
     async def entries(self, user_id: UUID, limit: int) -> list[Entry]:
         rows = (

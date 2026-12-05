@@ -160,6 +160,7 @@ async def test_a_new_user_reads_an_empty_balance_the_prices_and_nothing_pending(
         "last_purchase_period": None,
         "move_up": None,
         "entries": [],
+        "deposit_addresses": [],
     }
     assert response.headers["cache-control"] == "no-store"
 

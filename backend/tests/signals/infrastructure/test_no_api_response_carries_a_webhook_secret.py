@@ -123,6 +123,7 @@ _BODIES: dict[tuple[str, str], dict[str, Any]] = {
     ("PUT", "/api/me/plan/choice"): {"strategies": [], "subscriptions": []},
     ("POST", "/api/me/billing/purchase"): {"plan": "PRO", "period": "MONTH"},
     ("POST", "/api/me/billing/move-up"): {"plan": "PREMIUM"},
+    ("POST", "/api/me/billing/deposit-address"): {"network": "TRON"},
     ("PUT", "/api/me/billing/renewal"): {
         "auto_renew": True,
         "period": "YEAR",

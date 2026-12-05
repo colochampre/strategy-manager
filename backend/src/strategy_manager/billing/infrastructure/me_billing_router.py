@@ -2,8 +2,9 @@
 (paid-plans PP.5a, S8, D13-D16, D20).
 
 Every route is the signed-in user's own and takes no user id. The ones that spend or
-arrange the balance wait on the sign-up gate (``require_complete_profile``); reading it and
-cancelling an armed purchase are ways out and do not. A refusal answers 409 with
+arrange the balance, and the one that assigns a deposit address (PP.5b), wait on the
+sign-up gate (``require_complete_profile``); reading it and cancelling an armed purchase are
+ways out and do not. A refusal answers 409 with
 ``{"detail": {"error": "<CODE>"}}``, as the plan routes do, and writes nothing. The answers
 name a person's money, so they are never cached (``NoStoreMiddleware``).
 
@@ -19,6 +20,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from strategy_manager.billing.application.deposit_addresses import AssignDepositAddress
 from strategy_manager.billing.application.my_billing import ReadMyBilling
 from strategy_manager.billing.application.use_cases import (
     ArmPurchase,
@@ -27,8 +29,10 @@ from strategy_manager.billing.application.use_cases import (
     SetRenewal,
 )
 from strategy_manager.billing.domain.account import EntryKind
+from strategy_manager.billing.domain.deposit import Network
 from strategy_manager.billing.domain.period import Period
 from strategy_manager.billing.domain.purchase import BillingRefusal, BillingRefusedError
+from strategy_manager.billing.infrastructure.deposit_store import SqlAlchemyDepositAddressStore
 from strategy_manager.billing.infrastructure.prices import plan_prices
 from strategy_manager.billing.infrastructure.store import (
     SqlAlchemyBillingReader,
@@ -50,6 +54,15 @@ router = APIRouter(prefix="/me/billing", tags=["billing"])
 CurrentUserDep = Annotated[User, Depends(current_user)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
+
+
+def deposit_keys(settings: SettingsDep) -> dict[Network, str | None]:
+    """The extended public key of each network, ``None`` where it is not configured.
+    A dependency so a test injects its own key and never touches ``Settings``."""
+    return {Network.TRON: settings.deposit_xpub_tron, Network.BSC: settings.deposit_xpub_bsc}
+
+
+DepositKeysDep = Annotated[dict[Network, str | None], Depends(deposit_keys)]
 
 
 class ArmedBody(BaseModel):
@@ -75,6 +88,15 @@ class EntryBody(BaseModel):
     created_at: Instant
 
 
+class DepositAddressBody(BaseModel):
+    network: Network
+    address: str
+
+
+class DepositAddressRequest(BaseModel):
+    network: Network
+
+
 class MyBillingBody(BaseModel):
     balance: Money
     #: What each paid plan costs for each period, in USDT.
@@ -90,6 +112,8 @@ class MyBillingBody(BaseModel):
     move_up: MoveUpBody | None
     #: The ledger, newest first.
     entries: list[EntryBody]
+    #: The deposit addresses already given to the user, by network. Reading assigns none.
+    deposit_addresses: list[DepositAddressBody]
 
 
 class PurchaseBody(BaseModel):
@@ -164,7 +188,34 @@ async def my_billing(
             )
             for entry in billing.entries
         ],
+        deposit_addresses=[
+            DepositAddressBody(network=given.network, address=given.address)
+            for given in billing.deposit_addresses
+        ],
     )
+
+
+@router.post(
+    "/deposit-address",
+    response_model=DepositAddressBody,
+    dependencies=[Depends(require_complete_profile)],
+)
+async def deposit_address(
+    body: DepositAddressRequest,
+    user: CurrentUserDep,
+    xpubs: DepositKeysDep,
+    session: SessionDep,
+) -> DepositAddressBody:
+    """The user's own address on a network, assigned the first time it is asked for.
+
+    Opening the Plan view assigns nothing: only this request does (D21)."""
+    use_case = AssignDepositAddress(SqlAlchemyDepositAddressStore(session), xpubs, session)
+    try:
+        given = await use_case.execute(user.id, body.network, _now())
+    except BillingRefusedError as refused:
+        await session.rollback()
+        raise _refused(refused) from None
+    return DepositAddressBody(network=given.network, address=given.address)
 
 
 @router.post(

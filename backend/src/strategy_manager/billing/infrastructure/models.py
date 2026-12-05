@@ -76,6 +76,34 @@ class BillingAccountRow(Base):
     )
 
 
+class DepositAddressRow(Base):
+    """The address derived for one user on one network. Never changed once written.
+
+    The index is BIP32's non-hardened child index below ``0/`` of the network's account
+    key; the address is stored so it is read, never derived again (D21)."""
+
+    __tablename__ = "deposit_addresses"
+    __table_args__ = (
+        PrimaryKeyConstraint("id", name="pk_deposit_addresses"),
+        CheckConstraint("network IN ('TRON', 'BSC')", name="ck_deposit_addresses_network"),
+        CheckConstraint('"index" >= 0 AND "index" < 2147483648', name="ck_deposit_addresses_index"),
+        UniqueConstraint("user_id", "network", name="uq_deposit_addresses_user_network"),
+        UniqueConstraint("network", "index", name="uq_deposit_addresses_network_index"),
+        UniqueConstraint("network", "address", name="uq_deposit_addresses_network_address"),
+    )
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    user_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("users.id", name="fk_deposit_addresses_user"),
+        nullable=False,
+    )
+    network: Mapped[str] = mapped_column(Text, nullable=False)
+    index: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    address: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 class BillingEntryRow(Base):
     """One movement of the balance. Never changed once written."""
 
