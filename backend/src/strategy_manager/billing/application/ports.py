@@ -19,10 +19,13 @@ class BillingStore(Protocol):
     transaction: it takes the user's ``billing_accounts`` row, creating it when there is
     none. The user row (``standing``) is taken after it, always in that order."""
 
-    async def lock(self, user_id: UUID) -> BillingAccount | None:
+    async def lock(self, user_id: UUID, *, include_deleted: bool = False) -> BillingAccount | None:
         """The account, locked until the transaction ends. ``None`` for a user that does
-        not exist or was deleted."""
+        not exist, or was deleted unless ``include_deleted``: only a payment, which is
+        money already sent, reaches a deleted account."""
         ...
+
+    async def is_deleted(self, user_id: UUID) -> bool: ...
 
     async def standing(self, user_id: UUID) -> Standing:
         """The stored plan and date, locking the user row."""

@@ -239,6 +239,42 @@ class PlanLapseSourcePort(Protocol):
         ...
 
 
+@dataclass(frozen=True, slots=True)
+class PurchaseFacts:
+    """The plan a payment bought in the instant it arrived (paid-plans PP.5c): which plan and
+    period, until when it now runs, and the balance left after drawing its price."""
+
+    plan: str
+    period: str
+    plan_until: datetime
+    balance: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class PaymentFacts:
+    """One payment credited to the user (paid-plans PP.5c, S8): a row of the ledger.
+
+    ``balance`` is the balance right after the payment alone. ``armed_*`` is the purchase that
+    was armed when it arrived and what that purchase costs, ``None`` when nothing was armed;
+    ``bought`` is what the payment bought, ``None`` when it bought nothing."""
+
+    payment_id: UUID
+    occurred_at: datetime
+    network: str
+    amount: Decimal
+    balance: Decimal
+    armed_plan: str | None = None
+    armed_period: str | None = None
+    armed_price: Decimal | None = None
+    bought: PurchaseFacts | None = None
+
+
+class PaymentSourcePort(Protocol):
+    async def payments(self, user_id: UUID) -> Sequence[PaymentFacts]:
+        """The user's own payments, and nobody else's; none for a deleted account."""
+        ...
+
+
 class AlertExpirySourcePort(Protocol):
     async def alert_expiries(self, user_id: UUID) -> Sequence[AlertExpiryFacts]:
         """The strategies ``user_id`` AUTHORED, not archived, with an expiry date, and nobody

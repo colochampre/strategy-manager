@@ -53,6 +53,7 @@ from strategy_manager.notifications.infrastructure.sources import (
     SqlAlchemyManualPositionSource,
     SqlAlchemyNoticeSource,
     SqlAlchemyOperationSource,
+    SqlAlchemyPaymentSource,
     SqlAlchemyPlanLapseSource,
     SqlAlchemyReconciledCloseSource,
     SqlAlchemyRefusalSource,
@@ -103,6 +104,7 @@ def get_read_notifications(
         SqlAlchemyVenueMismatchSource(session, settings),
         SqlAlchemyAlertExpirySource(session),
         SqlAlchemyPlanLapseSource(session),
+        SqlAlchemyPaymentSource(session),
         clock,
     )
 
@@ -154,6 +156,9 @@ class NotificationBody(BaseModel):
         "ALERT_EXPIRING",
         "PLAN_GRACE_STARTED",
         "PLAN_GRACE_ENDING",
+        "PAYMENT_PURCHASED",
+        "PAYMENT_SHORT",
+        "PAYMENT_BALANCE",
         "DISCREPANCY",
     ]
     occurred_at: Instant

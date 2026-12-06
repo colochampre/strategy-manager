@@ -23,6 +23,7 @@ builds it. None of them writes, signs or calls an exchange.
 
 from collections.abc import Collection, Sequence
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import select, text
@@ -45,7 +46,9 @@ from strategy_manager.notifications.application.ports import (
     ManualPositionFacts,
     NoticeFacts,
     OperationFacts,
+    PaymentFacts,
     PlanLapseFacts,
+    PurchaseFacts,
     ReconciledCloseFacts,
     RefusalFacts,
     VenueMismatchFacts,
@@ -476,6 +479,62 @@ class SqlAlchemyPlanLapseSource:
             )
         ).one_or_none()
         return None if row is None else PlanLapseFacts(plan=row[0], plan_until=row[1])
+
+
+class SqlAlchemyPaymentSource:
+    """Implements ``PaymentSourcePort``: the user's own ``PAYMENT`` rows of the ledger
+    (paid-plans PP.5c). A deleted account is told nothing.
+
+    What a payment bought is the ``PURCHASE`` row written in the same transaction, which is
+    the next row of that user at the very same instant. Ledger rows are never changed, so a
+    payment's notice never changes with the purchase armed later: ``armed_*`` is what the
+    payment row itself recorded, price included. It is never priced from today's settings,
+    which would change the notice, or flip it to ``PAYMENT_BALANCE``, with a price change."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def payments(self, user_id: UUID) -> Sequence[PaymentFacts]:
+        rows = await self._session.execute(
+            text(
+                "SELECT e.id, e.created_at, e.network, e.amount, e.balance_after, "
+                "e.plan, e.period, p.plan, p.period, p.plan_until_after, p.balance_after, "
+                "e.armed_price "
+                "FROM billing_entries e "
+                "JOIN users u ON u.id = e.user_id AND u.deleted_at IS NULL "
+                "LEFT JOIN LATERAL ("
+                "  SELECT b.kind, b.created_at, b.plan, b.period, b.plan_until_after, "
+                "    b.balance_after "
+                "  FROM billing_entries b "
+                "  WHERE b.user_id = e.user_id AND b.seq > e.seq "
+                "  ORDER BY b.seq LIMIT 1"
+                ") p ON p.kind = 'PURCHASE' AND p.created_at = e.created_at "
+                "WHERE e.user_id = :id AND e.kind = 'PAYMENT' "
+                "ORDER BY e.seq"
+            ),
+            {"id": user_id},
+        )
+        return [self._facts(row) for row in rows.all()]
+
+    def _facts(self, row: Any) -> PaymentFacts:
+        armed_plan, armed_period = row[5], row[6]
+        armed_price = row[11]
+        bought = (
+            None
+            if row[7] is None
+            else PurchaseFacts(plan=row[7], period=row[8], plan_until=row[9], balance=row[10])
+        )
+        return PaymentFacts(
+            payment_id=row[0],
+            occurred_at=row[1],
+            network=row[2],
+            amount=row[3],
+            balance=row[4],
+            armed_plan=armed_plan,
+            armed_period=armed_period,
+            armed_price=armed_price,
+            bought=bought,
+        )
 
 
 class SqlAlchemyAlertExpirySource:

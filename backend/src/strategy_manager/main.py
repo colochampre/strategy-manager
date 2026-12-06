@@ -86,9 +86,16 @@ from strategy_manager.allocation.infrastructure.reservation_gateway import (
     ReservationGatewayAdapter,
 )
 from strategy_manager.allocation.infrastructure.user_mode import SqlAlchemyUserMode
+from strategy_manager.billing.application.deposit_scan_handler import DepositScanHandler
+from strategy_manager.billing.application.scan_deposits import ScanDeposits
+from strategy_manager.billing.application.use_cases import CreditPayment
+from strategy_manager.billing.infrastructure.deposit_readers import deposit_readers_from_settings
 from strategy_manager.billing.infrastructure.me_billing_router import (
     router as me_billing_router,
 )
+from strategy_manager.billing.infrastructure.prices import plan_prices
+from strategy_manager.billing.infrastructure.scan_store import SqlAlchemyDepositScanStore
+from strategy_manager.billing.infrastructure.store import SqlAlchemyBillingStore
 from strategy_manager.execution.application.assert_mode_matches_ledger import (
     assert_mode_matches_ledger,
 )
@@ -2527,6 +2534,28 @@ def build_worker_runner(
             await handler.handle(job)
             await session.commit()
 
+    async def handle_deposit_scan(job: ClaimedJob) -> None:
+        # The readers first, the credits and the successor after, all on this one session:
+        # each credit commits itself, the cursor commits after its range, and the successor
+        # is committed once the run is over (paid-plans PP.5c).
+        async with factory() as session:
+            handler = DepositScanHandler(
+                scan=ScanDeposits(
+                    readers=deposit_readers_from_settings(settings),
+                    store=SqlAlchemyDepositScanStore(session),
+                    credit=CreditPayment(
+                        SqlAlchemyBillingStore(session), plan_prices(settings), session
+                    ),
+                    transaction=session,
+                    clock=SystemClock(),
+                ),
+                queue=_job_queue(session, settings),
+                clock=SystemClock(),
+                interval_seconds=settings.deposit_scan_interval_seconds,
+            )
+            await handler.handle(job)
+            await session.commit()
+
     async def handle_watchdog_check(job: ClaimedJob) -> None:
         """The periodic check for SILENCE (``shared.application.watchdog``).
 
@@ -2616,6 +2645,7 @@ def build_worker_runner(
         JobKind.JOBS_PURGE: handle_jobs_purge,
         JobKind.WATCHDOG_CHECK: handle_watchdog_check,
         JobKind.ACCESS_SEAT_MARGIN: handle_access_seat_margin,
+        JobKind.DEPOSIT_SCAN: handle_deposit_scan,
     }
     return WorkerRunner(
         queue_factory=queue_factory,

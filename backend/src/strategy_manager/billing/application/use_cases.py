@@ -225,7 +225,13 @@ class CreditOutcome:
 
 class CreditPayment:
     """A payment the scanner read: credited once by its network and transaction, whatever
-    its amount (S8), and the armed purchase made when the balance now covers it."""
+    its amount (S8), and the armed purchase made when the balance now covers it.
+
+    The money was sent, so a deleted account's payment is recorded and credited all the
+    same (S8) and buys nothing: a deleted user's plan is not extended, and the armed
+    purchase stays as it was. The payment row remembers the purchase that was armed when it
+    arrived, so a notice can say it was short, or what it bought, long after the armed
+    purchase has changed."""
 
     def __init__(self, store: BillingStore, prices: Prices, commit: CommitPort) -> None:
         self._store = store
@@ -239,11 +245,15 @@ class CreditPayment:
             raise ValueError("a payment adds to the balance")
         if not network or not tx_id:
             raise ValueError("a payment names its network and transaction")
-        account = await _locked(self._store, user_id)
+        account = await self._store.lock(user_id, include_deleted=True)
+        if account is None:
+            raise BillingRefusedError(BillingRefusal.USER_NOT_FOUND)
         if await self._store.payment_exists(network, tx_id):
             await self._commit.commit()
             return CreditOutcome(credited=False, purchased=False)
+        deleted = await self._store.is_deleted(user_id)
         balance = account.balance + amount
+        armed = None if deleted else account.armed
         await self._store.append(
             user_id,
             Entry(
@@ -251,13 +261,15 @@ class CreditPayment:
                 amount=amount,
                 balance_after=balance,
                 created_at=now,
+                plan=armed.plan if armed else None,
+                period=armed.period if armed else None,
+                armed_price=self._prices.of(armed.plan, armed.period) if armed else None,
                 network=network,
                 tx_id=tx_id,
             ),
         )
         account = account.with_balance(balance)
         purchased = False
-        armed = account.armed
         if armed is not None and balance >= self._prices.of(armed.plan, armed.period):
             standing = await self._store.standing(user_id)
             try:

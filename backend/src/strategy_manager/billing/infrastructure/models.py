@@ -104,6 +104,21 @@ class DepositAddressRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
+class DepositScanCursorRow(Base):
+    """The last block of a network the deposit scan read (migration ``0059``, D22)."""
+
+    __tablename__ = "deposit_scan_cursors"
+    __table_args__ = (
+        PrimaryKeyConstraint("network", name="pk_deposit_scan_cursors"),
+        CheckConstraint("network IN ('TRON', 'BSC')", name="ck_deposit_scan_cursors_network"),
+        CheckConstraint("last_block >= 0", name="ck_deposit_scan_cursors_block"),
+    )
+
+    network: Mapped[str] = mapped_column(Text, nullable=False)
+    last_block: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 class BillingEntryRow(Base):
     """One movement of the balance. Never changed once written."""
 
@@ -133,6 +148,11 @@ class BillingEntryRow(Base):
             "(network IS NULL) = (tx_id IS NULL) AND (network IS NULL OR kind = 'PAYMENT')",
             name="ck_billing_entries_payment_tx",
         ),
+        CheckConstraint(
+            "armed_price IS NULL OR "
+            "(kind = 'PAYMENT' AND plan IS NOT NULL AND period IS NOT NULL AND armed_price > 0)",
+            name="ck_billing_entries_armed_price",
+        ),
         UniqueConstraint("seq", name="uq_billing_entries_seq"),
         UniqueConstraint("network", "tx_id", name="uq_billing_entries_network_tx"),
         Index("ix_billing_entries_user_created_at", "user_id", "created_at"),
@@ -150,6 +170,7 @@ class BillingEntryRow(Base):
     balance_after: Mapped[Decimal] = mapped_column(Numeric(38, 18), nullable=False)
     plan: Mapped[str | None] = mapped_column(Text, nullable=True)
     period: Mapped[str | None] = mapped_column(Text, nullable=True)
+    armed_price: Mapped[Decimal | None] = mapped_column(Numeric(38, 18), nullable=True)
     plan_until_before: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
