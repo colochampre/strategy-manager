@@ -312,7 +312,7 @@ The order is a first cut; each task is planned when it starts.
       `derive_deposit_keys.py`, sets `DEPOSIT_XPUB_TRON` and `DEPOSIT_XPUB_BSC` on the server, restarts the API, and
       compares what `print_deposit_addresses.py` prints there with their own wallet. Until then the route answers
       `NETWORK_NOT_CONFIGURED`.
-  - [ ] PP.5c (S7, S8) Reading payments: a recurring job reads the USDT transfers to each address through each
+  - [x] PP.5c (S7, S8) Reading payments: a recurring job reads the USDT transfers to each address through each
     network's public explorer API (D2), waits for confirmations, credits each transfer once, and makes the armed
     purchase; the notices of a payment received, short, or with no purchase pending. The explorers' current terms are
     checked first: BNB Chain's may need a key. Risk: items 1 and 4. Built by the rules of D22. Route: one writer on
@@ -361,6 +361,24 @@ The order is a first cut; each task is planned when it starts.
         every run, with an error logged each time, until it is looked at.
       - Once a reader key is unset, payments to addresses already given on that network are not read.
       - The TRON sample was read from the contract's own history, so `only_to` was not exercised live.
+
+    Delivered: PR #201, merged as `0961fb8f5cd0`.
+    - Rehearsed on 2026-12-06 on a copy restored from a fresh backup (4 users, no billing entries). The upgrade took
+      568 ms and created the cursor table with its 3 named constraints, empty, and the `armed_price` column with its
+      check, set on no row; every existing row was unchanged. On the copy, a BSC cursor was stored and moved forward,
+      and an unknown network, a negative block and a second cursor for one network were each refused. A downgrade and
+      an upgrade again left the existing rows unchanged. Copy dropped.
+    - Deployed on 2026-12-06 at 22:41 UTC: a fresh backup, 0058 to 0059 with the rehearsal's counts, both services
+      restarted and active, and the panel bundle `0961fb8f5cd0` built from a clean worktree of `main` and swapped in
+      (pps.6). Afterwards the panel answered 200 and served that bundle, `GET /api/me/billing` answered 401 without
+      identity, the first scan logged "no network is read", and no ERROR, CRITICAL or Traceback line was logged since
+      the restart.
+    - The deploy script's chain check counted nothing: it asked for the kind `DEPOSIT_SCAN`, but the jobs table stores
+      the value `deposit.scan`. A read-only check by the stored value then found two runs done and the next one
+      pending, due within the 300 s interval.
+    - Pending, before anyone pays: the owner sets `TRONGRID_API_KEY` and `NODEREAL_API_KEY` beside the two extended
+      keys (PP.5b), restarts both services, and runs `check_deposit_readers.py` on the server, which settles
+      NodeReal's live payload shape and its range limits. Until then the job reads no network.
   - [ ] PP.5d (D14, D15) The renewal: on the plan's date a job renews from the balance when the renewal is on and
     the balance covers it, applies a move down chosen for the next period, and notices a renewal done or not done.
     Risk: item 1.
