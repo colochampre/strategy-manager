@@ -395,6 +395,14 @@ The order is a first cut; each task is planned when it starts.
     - `derive_deposit_keys.py` says at the passphrase prompt that most wallets, Trust Wallet among them, use none, and
       refuses the mnemonic given again there.
     - `check_deposit_readers.py` prints amounts without an exponent or trailing zeros, and each transfer's time.
+
+    Built: RED seen on an assertion for the scan's rule, both readers' dating, the pacing and the 429 retry, the
+    passphrase prompt and refusal, and the script's output; the grace, the refusal not to retry other statuses and
+    the block asked only when a chunk has a transfer proven by mutation. Backend gate green. The independent verifier
+    found every item met and no blocker: the grace held at exactly ten minutes and refused one second past it, a
+    mixed batch credited only the valid transfers and still moved the cursor, a 429 on a later page was waited out,
+    and the 429 error carried no key and no chained exception. Its advisory: the request interval is also waited
+    before each retry, so the retries wait half a second longer than their nominal pauses.
   - [ ] PP.5d (D14, D15) The renewal: on the plan's date a job renews from the balance when the renewal is on and
     the balance covers it, applies a move down chosen for the next period, and notices a renewal done or not done.
     Risk: item 1.
