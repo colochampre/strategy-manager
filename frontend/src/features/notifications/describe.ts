@@ -263,6 +263,40 @@ export function describeItem(item: NotificationItem, t: TFunction, i18n: I18nIns
     }
   }
 
+  // The renewal made the plan by itself, or could not (paid-plans PP.5d, D24, ex25). Read from the ledger rows the job
+  // wrote, so the figures are the ones of that moment: the price drawn (or that the balance did not cover) and the
+  // balance. A value this build cannot read falls through to the generic line.
+  if (item.event === "PLAN_RENEWED" || item.event === "PLAN_NOT_RENEWED") {
+    const usdt = (name: string) => {
+      const raw = item.detail[name];
+      const value = raw === undefined ? null : parseDecimal(raw);
+      return value === null ? null : amountText(value, "USDT", locale);
+    };
+    const planKey =
+      item.detail.plan === "PRO" ? "users.plan.pro" : item.detail.plan === "PREMIUM" ? "users.plan.premium" : null;
+    const period = item.detail.period === "MONTH" || item.detail.period === "YEAR" ? item.detail.period : null;
+    const dateName = item.event === "PLAN_RENEWED" ? "plan_until" : "grace_until";
+    const date = item.detail[dateName];
+    const price = usdt("price");
+    const balance = usdt("balance");
+    if (planKey !== null && period !== null && date !== undefined && !Number.isNaN(Date.parse(date)) && price !== null && balance !== null) {
+      const values = {
+        plan: t(planKey),
+        period: t(`notifications.paymentPeriod.${period}`),
+        price,
+        balance,
+        until: instantDayText(date, locale),
+      };
+      return {
+        ...base,
+        icon: Wallet,
+        titleKey: item.event,
+        titleValues: values,
+        sentence: [{ key: item.event, values }],
+      };
+    }
+  }
+
   // A position the user opened by hand on a market the system never touched for them (manual-trading MT.2): it
   // tells them nothing needs doing, so it has no link, and it wears the person icon the manual close wears.
   if (item.event === "MANUAL_POSITION") {

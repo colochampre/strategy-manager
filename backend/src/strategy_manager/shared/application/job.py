@@ -61,6 +61,10 @@ class JobKind(StrEnum):
     # credits them (paid-plans PP.5c). A recurring chain, seeded and watched through
     # ``RECURRING_KINDS``.
     DEPOSIT_SCAN = "deposit.scan"
+    # Renews the plans of the users whose renewal is on, from their balance, on the plan's
+    # date (paid-plans PP.5d). A recurring chain, seeded and watched through
+    # ``RECURRING_KINDS``.
+    PLAN_RENEWAL = "plan.renewal"
 
 
 @dataclass(frozen=True, slots=True)

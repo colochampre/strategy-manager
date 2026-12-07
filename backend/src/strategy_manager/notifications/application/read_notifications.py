@@ -39,6 +39,14 @@ RD.5 (``openspec/changes/panel-redesign/tasks.md``):
   admin or a deleted account: ``PLAN_GRACE_STARTED`` at the date and ``PLAN_GRACE_ENDING`` at
   00:00 UTC of the day before the grace's last UTC day, ids
   ``plan-grace:<plan_until>:started|ending``, ``detail`` ``plan`` and ``grace_until``;
+* a payment credited (paid-plans PP.5c) is a ``NOTICE`` item, ``PAYMENT_PURCHASED``,
+  ``PAYMENT_SHORT`` or ``PAYMENT_BALANCE``, id ``payment:<ledger entry>``;
+* an automatic renewal (paid-plans PP.5d, D24) is a ``NOTICE`` item of its user alone, id
+  ``renewal:<ledger entry>``, read from the rows the renewal job wrote and none for a deleted
+  account: ``PLAN_RENEWED`` from an automatic ``PURCHASE`` (``detail`` ``plan``, ``period``,
+  ``price`` drawn, ``plan_until`` the new date and ``balance`` left), and ``PLAN_NOT_RENEWED``
+  from a ``RENEWAL_NOT_DONE`` (``plan``, ``period``, ``price`` it would have drawn, the
+  ``balance`` that did not cover it and ``grace_until``);
 * a discrepancy that needs the owner is a ``DISCREPANCY`` item for the admin, and
   none while the reconciliation reads ``dry_run``.
 """
@@ -71,6 +79,8 @@ from strategy_manager.notifications.application.ports import (
     ReconciledCloseSourcePort,
     RefusalFacts,
     RefusalSourcePort,
+    RenewalFacts,
+    RenewalSourcePort,
     VenueMismatchFacts,
     VenueMismatchSourcePort,
 )
@@ -130,8 +140,10 @@ class ReadNotifications:
         alert_expiries: AlertExpirySourcePort,
         plan_lapses: PlanLapseSourcePort,
         payments: PaymentSourcePort,
+        renewals: RenewalSourcePort,
         clock: ClockPort,
     ) -> None:
+        self._renewals = renewals
         self._alert_expiries = alert_expiries
         self._plan_lapses = plan_lapses
         self._payments = payments
@@ -193,6 +205,7 @@ class ReadNotifications:
                 if lapse is not None:
                     items += _plan_grace_items(lapse, self._clock.now())
             items += [_payment_item(p) for p in await self._payments.payments(user_id)]
+            items += [_renewal_item(r) for r in await self._renewals.renewals(user_id)]
             # An admin already has the DISCREPANCY item for every such row, their own
             # included; the notice is for the user who cannot see the admin's page.
             if not is_admin:
@@ -464,6 +477,35 @@ def _payment_item(payment: PaymentFacts) -> NotificationItem:
         kind=NotificationKind.NOTICE,
         event=event,
         occurred_at=payment.occurred_at,
+        detail=detail,
+    )
+
+
+def _renewal_item(renewal: RenewalFacts) -> NotificationItem:
+    """One automatic renewal (paid-plans PP.5d, D24, ex25), told as its ledger row was
+    written. Done (``PLAN_RENEWED``): the plan and period bought, the ``price`` drawn, the new
+    ``plan_until`` and the ``balance`` left. Not done (``PLAN_NOT_RENEWED``): the plan and
+    period it would have bought, its ``price``, the ``balance`` that did not cover it and when
+    the grace ends, ``grace_until``. Neither reads the balance or the prices of today, so a
+    payment or a price change afterwards never rewrites it."""
+    until = renewal.plan_until.astimezone(UTC)
+    detail = {
+        "plan": renewal.plan,
+        "period": renewal.period,
+        "price": _plain(renewal.price),
+        "balance": _plain(renewal.balance),
+    }
+    if renewal.done:
+        event = NotificationEvent.PLAN_RENEWED
+        detail["plan_until"] = until.isoformat()
+    else:
+        event = NotificationEvent.PLAN_NOT_RENEWED
+        detail["grace_until"] = (until + GRACE).isoformat()
+    return NotificationItem(
+        id=f"renewal:{renewal.entry_id}",
+        kind=NotificationKind.NOTICE,
+        event=event,
+        occurred_at=renewal.occurred_at,
         detail=detail,
     )
 

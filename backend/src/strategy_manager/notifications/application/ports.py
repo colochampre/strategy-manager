@@ -275,6 +275,32 @@ class PaymentSourcePort(Protocol):
         ...
 
 
+@dataclass(frozen=True, slots=True)
+class RenewalFacts:
+    """One automatic renewal, done or not (paid-plans PP.5d, D24): a row of the ledger the
+    renewal job wrote, read as it was written.
+
+    Done: ``price`` is what was drawn, ``balance`` what was left, ``plan_until`` the new date.
+    Not done: ``price`` is what the renewal would have drawn, ``balance`` the balance that did
+    not cover it, ``plan_until`` the date that was tried."""
+
+    entry_id: UUID
+    occurred_at: datetime
+    done: bool
+    plan: str
+    period: str
+    price: Decimal
+    balance: Decimal
+    plan_until: datetime
+
+
+class RenewalSourcePort(Protocol):
+    async def renewals(self, user_id: UUID) -> Sequence[RenewalFacts]:
+        """The user's own automatic renewals, and nobody else's; none for a deleted
+        account."""
+        ...
+
+
 class AlertExpirySourcePort(Protocol):
     async def alert_expiries(self, user_id: UUID) -> Sequence[AlertExpiryFacts]:
         """The strategies ``user_id`` AUTHORED, not archived, with an expiry date, and nobody

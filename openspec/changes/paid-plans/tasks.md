@@ -411,9 +411,39 @@ The order is a first cut; each task is planned when it starts.
     - The first scan on the new code, at 16:04:59 server time, read both networks: TRON and BSC each credited 0,
       already credited 0, ignored 0. No TronGrid 429 was left unanswered, and no ERROR, CRITICAL or Traceback line was
       logged since the restart.
-  - [ ] PP.5d (D14, D15) The renewal: on the plan's date a job renews from the balance when the renewal is on and
+  - [ ] PP.5d (D14, D15, D24) The renewal: on the plan's date a job renews from the balance when the renewal is on and
     the balance covers it, applies a move down chosen for the next period, and notices a renewal done or not done.
-    Risk: item 1.
+    Risk: item 1 (it draws users' balances and moves plan dates; migration 0060 widens two checks). Route: one
+    writer on Sonnet (context backstop: the parent session is long), then an independent verifier.
+    - Migration 0060: `RENEWAL_NOT_DONE` joins the ledger's kinds, with an amount of zero, a plan and a period, and
+      the armed-price check widened to it. Rehearsed on a copy restored from a fresh backup before production.
+    - The renewal of one user, in one transaction, account lock first: it re-reads everything under the lock and
+      does nothing unless the renewal is on, the plan is paid, its date has passed, its grace has not, the account
+      is not deleted, and no `RENEWAL_NOT_DONE` row names that date. It buys, or records why it did not, by D24.
+    - The job: a recurring kind seeded and watched like the deposit scan, with its interval as a setting. It lists
+      the users to renew without locks and renews each in a transaction of its own; one user's failure is logged
+      and does not stop the others. It logs one line per run with counts only.
+    - The notices `PLAN_RENEWED` and `PLAN_NOT_RENEWED`, read from the automatic rows, in both locales, as ex25.
+    - The privacy policy names the renewal not done among the ledger's movements, and its version is bumped.
+
+    Built: RED seen on an assertion for the migration's checks, the renewal (every condition and both outcomes), the
+    run and its counts, the handler and its log line, the wiring, both notices in both locales and the privacy text and
+    version; the conditions of the renewal (on, date, grace, tried, deleted, a stored move down not lower than the
+    plan, the armed purchase kept), the candidate query's filters, the sign check of the new kind, the automatic
+    filter of the notice source and the date check of the panel's description proven by mutation. Backend and frontend
+    focused checks green; the parent runs the full gates.
+    - Where D24 was silent: the renewal commits on every path, so the account lock is released when it does nothing;
+      the job's candidates and each renewal use a session of their own from the session factory, and only the
+      successor rides the queue's session; the run logs a failed user at ERROR with the exception type alone, and the
+      per-run line carries counts only (renewed, not done, skipped, failed); the notice reads the price from the
+      `armed_price` column and never from the settings; an admin is not excluded from the notices.
+    - The payment notice finds what a payment bought through the next ledger row at the same instant. The renewal's
+      purchase can be that row when a payment and a renewal share an instant, so the lookup now skips an automatic
+      purchase; a test pins that a payment is not told as having bought what the renewal bought.
+    - Migration 0060 downgrades only while no `RENEWAL_NOT_DONE` row exists, since the ledger is append-only and the
+      old kind check would orphan one; with one it refuses and says so, leaving the database at 0060.
+    - The notices' titles carry no final full stop, as the payment notices' do; the sentences are ex25's, with money
+      formatted as the payment notices format it (two decimals).
   - [ ] PP.5e (D10, D13, D18) The Plan view as ex25: My account opens into General and Plan, the view itself, Renew
     in the grace notice, and the new notices.
   - [ ] PP.5f (D17) The collection script, run by the owner at home. It may follow the launch: what arrives waits
@@ -584,3 +614,26 @@ The order is a first cut; each task is planned when it starts.
   apart by each transfer's block time against the address's `created_at`, with ten minutes of grace for the
   difference between the server's clock and the chain's. A transfer whose time cannot be read stops that network's
   read, as an unreadable amount does.
+- D24 (2026-12-07) How the renewal runs, reading D14, D15 and D20.
+  - **When.** A job, every five minutes by default (a setting), takes each user whose renewal is on, whose paid plan
+    has reached its date and is still in its grace, and who has no renewal recorded for that date. It runs at the
+    date, not before it: a move down is a purchase of a lower plan, which D20 allows only once the plan no longer
+    runs, and during the grace a purchase counts from the old date, so the minutes between the date and the run
+    cost nothing. Past the grace it does nothing: a purchase then counts from the end of the day it is made (D20),
+    which is a new plan, not a renewal. A deleted account is not renewed.
+  - **What it buys.** The renewal's period of the plan the renewal names, while that plan is still lower than the
+    plan in force (the admin's assignment can leave it otherwise), and otherwise of the plan in force, at the price
+    of that moment. The purchase row is marked automatic. As any purchase, it clears the move down, so the next
+    renewal buys the plan now in force. It leaves the armed purchase in place: one is armed only while the balance
+    does not cover it, and the payment on its way was sent for it.
+  - **When the balance does not cover it.** Nothing is drawn, and a ledger row of a new kind, `RENEWAL_NOT_DONE`,
+    records the plan and period it would have bought, its price, the balance of that moment and the plan's date,
+    with an amount of zero, marked automatic. The row is what its notice reads, so the notice never changes with a
+    later balance or price, and it is the mark that the date was tried: the job does not try that date again. From
+    there a payment buys only an armed purchase (D20), and renewing during the grace is the user's (D10). Deriving
+    the notice from the current balance, and retrying on every run of the grace, was rejected: the notice would
+    rewrite itself, and a payment would renew a plan the user had not asked to renew again. The price is kept in
+    the column that keeps a payment's armed price, its check widened to this kind.
+  - **The notices.** A renewal done and a renewal not done are notices read from those rows, as ex25 shows them:
+    the plan renewed by itself, what was drawn, the new date and the balance; or the plan not renewed, the balance
+    that did not cover the period's price, nothing drawn, and the end of the grace that starts.

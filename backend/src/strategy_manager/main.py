@@ -87,6 +87,8 @@ from strategy_manager.allocation.infrastructure.reservation_gateway import (
 )
 from strategy_manager.allocation.infrastructure.user_mode import SqlAlchemyUserMode
 from strategy_manager.billing.application.deposit_scan_handler import DepositScanHandler
+from strategy_manager.billing.application.plan_renewal_handler import PlanRenewalHandler
+from strategy_manager.billing.application.renew_plans import RenewPlans
 from strategy_manager.billing.application.scan_deposits import ScanDeposits
 from strategy_manager.billing.application.use_cases import CreditPayment
 from strategy_manager.billing.infrastructure.deposit_readers import deposit_readers_from_settings
@@ -94,6 +96,7 @@ from strategy_manager.billing.infrastructure.me_billing_router import (
     router as me_billing_router,
 )
 from strategy_manager.billing.infrastructure.prices import plan_prices
+from strategy_manager.billing.infrastructure.renewals import SqlAlchemyPlanRenewals
 from strategy_manager.billing.infrastructure.scan_store import SqlAlchemyDepositScanStore
 from strategy_manager.billing.infrastructure.store import SqlAlchemyBillingStore
 from strategy_manager.execution.application.assert_mode_matches_ledger import (
@@ -2556,6 +2559,22 @@ def build_worker_runner(
             await handler.handle(job)
             await session.commit()
 
+    async def handle_plan_renewal(job: ClaimedJob) -> None:
+        # The queue's session carries only the successor. The run lists the users due and
+        # renews each in a session of its own from the factory, committed or rolled back
+        # one by one, so one user's failure never reaches another (paid-plans PP.5d).
+        async with factory() as session:
+            handler = PlanRenewalHandler(
+                renewal=RenewPlans(
+                    SqlAlchemyPlanRenewals(factory, plan_prices(settings)), SystemClock()
+                ),
+                queue=_job_queue(session, settings),
+                clock=SystemClock(),
+                interval_seconds=settings.plan_renewal_interval_seconds,
+            )
+            await handler.handle(job)
+            await session.commit()
+
     async def handle_watchdog_check(job: ClaimedJob) -> None:
         """The periodic check for SILENCE (``shared.application.watchdog``).
 
@@ -2646,6 +2665,7 @@ def build_worker_runner(
         JobKind.WATCHDOG_CHECK: handle_watchdog_check,
         JobKind.ACCESS_SEAT_MARGIN: handle_access_seat_margin,
         JobKind.DEPOSIT_SCAN: handle_deposit_scan,
+        JobKind.PLAN_RENEWAL: handle_plan_renewal,
     }
     return WorkerRunner(
         queue_factory=queue_factory,

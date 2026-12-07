@@ -126,11 +126,12 @@ class BillingEntryRow(Base):
     __table_args__ = (
         PrimaryKeyConstraint("id", name="pk_billing_entries"),
         CheckConstraint(
-            "kind IN ('PAYMENT', 'PURCHASE', 'MOVE_UP')", name="ck_billing_entries_kind"
+            "kind IN ('PAYMENT', 'PURCHASE', 'MOVE_UP', 'RENEWAL_NOT_DONE')",
+            name="ck_billing_entries_kind",
         ),
         CheckConstraint(
             "(kind = 'PAYMENT' AND amount > 0) OR (kind = 'PURCHASE' AND amount < 0)"
-            " OR (kind = 'MOVE_UP' AND amount = 0)",
+            " OR (kind = 'MOVE_UP' AND amount = 0) OR (kind = 'RENEWAL_NOT_DONE' AND amount = 0)",
             name="ck_billing_entries_amount_sign",
         ),
         CheckConstraint("balance_after >= 0", name="ck_billing_entries_balance_after"),
@@ -149,8 +150,8 @@ class BillingEntryRow(Base):
             name="ck_billing_entries_payment_tx",
         ),
         CheckConstraint(
-            "armed_price IS NULL OR "
-            "(kind = 'PAYMENT' AND plan IS NOT NULL AND period IS NOT NULL AND armed_price > 0)",
+            "armed_price IS NULL OR (kind IN ('PAYMENT', 'RENEWAL_NOT_DONE') "
+            "AND plan IS NOT NULL AND period IS NOT NULL AND armed_price > 0)",
             name="ck_billing_entries_armed_price",
         ),
         UniqueConstraint("seq", name="uq_billing_entries_seq"),

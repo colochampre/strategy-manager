@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
-from strategy_manager.billing.domain.account import BillingAccount, Entry
+from strategy_manager.billing.domain.account import BillingAccount, Entry, RenewalOutcome
 from strategy_manager.billing.domain.deposit import AssignedAddress, Network
 from strategy_manager.billing.domain.period import Period
 from strategy_manager.billing.domain.purchase import Standing
@@ -38,11 +38,30 @@ class BillingStore(Protocol):
 
     async def payment_exists(self, network: str, tx_id: str) -> bool: ...
 
+    async def renewal_not_done_exists(self, user_id: UUID, plan_until: datetime) -> bool:
+        """Whether a ``RENEWAL_NOT_DONE`` row names that plan date: the date was tried."""
+        ...
+
     async def save_account(self, user_id: UUID, account: BillingAccount, now: datetime) -> None: ...
 
     async def set_standing(self, user_id: UUID, standing: Standing) -> None: ...
 
     async def append(self, user_id: UUID, entry: Entry) -> None: ...
+
+
+class PlanRenewals(Protocol):
+    """What the renewal job runs on: the users it may renew, and the renewal of one."""
+
+    async def candidates(self, now: datetime) -> list[UUID]:
+        """The users a renewal may be due for, read with no lock: the renewal is on, a paid
+        plan has reached its date and is still in its grace, the account is not deleted, and
+        no ``RENEWAL_NOT_DONE`` row names that date. Each is checked again under its lock."""
+        ...
+
+    async def renew(self, user_id: UUID, now: datetime) -> RenewalOutcome:
+        """One user's renewal, in a transaction of its own: committed when it returns, rolled
+        back when it raises."""
+        ...
 
 
 class DepositAddressStore(Protocol):

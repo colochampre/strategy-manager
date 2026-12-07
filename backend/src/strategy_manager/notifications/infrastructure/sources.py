@@ -51,6 +51,7 @@ from strategy_manager.notifications.application.ports import (
     PurchaseFacts,
     ReconciledCloseFacts,
     RefusalFacts,
+    RenewalFacts,
     VenueMismatchFacts,
 )
 from strategy_manager.notifications.application.read_notifications import REFUSAL_KINDS
@@ -504,11 +505,14 @@ class SqlAlchemyPaymentSource:
                 "JOIN users u ON u.id = e.user_id AND u.deleted_at IS NULL "
                 "LEFT JOIN LATERAL ("
                 "  SELECT b.kind, b.created_at, b.plan, b.period, b.plan_until_after, "
-                "    b.balance_after "
+                "    b.balance_after, b.automatic "
                 "  FROM billing_entries b "
                 "  WHERE b.user_id = e.user_id AND b.seq > e.seq "
                 "  ORDER BY b.seq LIMIT 1"
                 ") p ON p.kind = 'PURCHASE' AND p.created_at = e.created_at "
+                # The renewal job's purchase is its own, never what a payment bought: it
+                # can be stamped with a payment's instant and follow it directly (D24).
+                "AND NOT p.automatic "
                 "WHERE e.user_id = :id AND e.kind = 'PAYMENT' "
                 "ORDER BY e.seq"
             ),
@@ -534,6 +538,46 @@ class SqlAlchemyPaymentSource:
             armed_period=armed_period,
             armed_price=armed_price,
             bought=bought,
+        )
+
+
+class SqlAlchemyRenewalSource:
+    """Implements ``RenewalSourcePort``: the user's own automatic rows of the ledger, the
+    ``PURCHASE`` the renewal made and the ``RENEWAL_NOT_DONE`` it recorded (paid-plans PP.5d,
+    D24). A deleted account is told nothing.
+
+    A purchase the user made is not ``automatic``, so it is never a renewal. Nothing here
+    reads a balance or a price setting: the notice is the row, as written."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def renewals(self, user_id: UUID) -> Sequence[RenewalFacts]:
+        rows = await self._session.execute(
+            text(
+                "SELECT e.id, e.created_at, e.kind, e.plan, e.period, e.amount, e.armed_price, "
+                "e.balance_after, e.plan_until_before, e.plan_until_after "
+                "FROM billing_entries e "
+                "JOIN users u ON u.id = e.user_id AND u.deleted_at IS NULL "
+                "WHERE e.user_id = :id AND e.automatic "
+                "AND e.kind IN ('PURCHASE', 'RENEWAL_NOT_DONE') "
+                "ORDER BY e.seq"
+            ),
+            {"id": user_id},
+        )
+        return [self._facts(row) for row in rows.all()]
+
+    def _facts(self, row: Any) -> RenewalFacts:
+        done = row[2] == "PURCHASE"
+        return RenewalFacts(
+            entry_id=row[0],
+            occurred_at=row[1],
+            done=done,
+            plan=row[3],
+            period=row[4],
+            price=-row[5] if done else row[6],
+            balance=row[7],
+            plan_until=row[9] if done else row[8],
         )
 
 

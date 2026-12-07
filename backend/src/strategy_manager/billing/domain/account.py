@@ -18,6 +18,20 @@ class EntryKind(StrEnum):
     PAYMENT = "PAYMENT"
     PURCHASE = "PURCHASE"
     MOVE_UP = "MOVE_UP"
+    #: A renewal the balance did not cover: nothing is drawn (amount zero), and the row keeps
+    #: the plan, period, price and balance of that moment, and the date it tried (D24).
+    RENEWAL_NOT_DONE = "RENEWAL_NOT_DONE"
+
+
+class RenewalOutcome(StrEnum):
+    """What the renewal of one user came to (D24)."""
+
+    #: The plan was bought from the balance.
+    RENEWED = "RENEWED"
+    #: The balance did not cover it; nothing was drawn and the date was marked as tried.
+    NOT_DONE = "NOT_DONE"
+    #: Nothing was due, or the user's settings or standing no longer ask for one.
+    SKIPPED = "SKIPPED"
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,7 +71,8 @@ class Entry:
     created_at: datetime
     plan: Plan | None = None
     period: Period | None = None
-    #: A payment's armed purchase's price at that moment; ``None`` on every other row.
+    #: A payment's armed purchase's price at that moment, or the price a renewal not done
+    #: would have drawn; ``None`` on every other row.
     armed_price: Decimal | None = None
     plan_until_before: datetime | None = None
     plan_until_after: datetime | None = None

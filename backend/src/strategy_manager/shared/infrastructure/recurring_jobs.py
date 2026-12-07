@@ -72,6 +72,10 @@ RECURRING_KINDS: tuple[JobKind, ...] = (
     # watch nothing happen, the one failure this money flow cannot show by itself. Seeded,
     # revived and watched like the others.
     JobKind.DEPOSIT_SCAN,
+    # Renews the plans whose renewal is on, from the balance, on the plan's date (paid-plans
+    # PP.5d). A dead chain is silent: a plan would lapse into its grace with the money on the
+    # balance and nothing said, so it is seeded, revived and watched like the others.
+    JobKind.PLAN_RENEWAL,
 )
 
 LIVE_STATUSES: tuple[str, ...] = ("PENDING", "CLAIMED")
