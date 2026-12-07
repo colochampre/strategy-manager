@@ -386,7 +386,7 @@ The order is a first cut; each task is planned when it starts.
       amounts and confirmations, one of them of zero. TRON answered HTTP 429 on the default address, the USDT
       contract, whose long history was read page after page; one address of the wallet, one request, read cleanly
       with the same key. PP.5c.1 follows from that run.
-  - [ ] PP.5c.1 (S7, D23) What the first live run showed. Risk: item 1. Route: inline; the parent runs the gates,
+  - [x] PP.5c.1 (S7, D23) What the first live run showed. Risk: item 1. Route: inline; the parent runs the gates,
     then an independent verifier.
     - A transfer from before its address was given is not credited (D23). Each transfer carries its block time:
       TRON's `block_timestamp`, and on BNB Chain the time of its block, asked once per block in a read.
@@ -403,6 +403,14 @@ The order is a first cut; each task is planned when it starts.
     mixed batch credited only the valid transfers and still moved the cursor, a 429 on a later page was waited out,
     and the 429 error carried no key and no chained exception. Its advisory: the request interval is also waited
     before each retry, so the retries wait half a second longer than their nominal pauses.
+
+    Delivered: PR #203, merged as `2b91c7ad03ea`.
+    - Deployed on 2026-12-07 at 15:00 UTC, 180 minutes into the 4h candle: a backend restart only, with no migration
+      (production and the code both at 0059) and no panel change. Both services restarted and active,
+      `GET /api/me/billing` answered 401 without identity, and one deposit scan job was waiting.
+    - The first scan on the new code, at 16:04:59 server time, read both networks: TRON and BSC each credited 0,
+      already credited 0, ignored 0. No TronGrid 429 was left unanswered, and no ERROR, CRITICAL or Traceback line was
+      logged since the restart.
   - [ ] PP.5d (D14, D15) The renewal: on the plan's date a job renews from the balance when the renewal is on and
     the balance covers it, applies a move down chosen for the next period, and notices a renewal done or not done.
     Risk: item 1.
