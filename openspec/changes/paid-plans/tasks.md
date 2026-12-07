@@ -444,6 +444,15 @@ The order is a first cut; each task is planned when it starts.
       old kind check would orphan one; with one it refuses and says so, leaving the database at 0060.
     - The notices' titles carry no final full stop, as the payment notices' do; the sentences are ex25's, with money
       formatted as the payment notices format it (two decimals).
+    - Full gates: backend ruff, mypy and pytest green. In the frontend, one test outside this change fails on `main`
+      as well: a public strategy page test whose fixture's last curve point, 2026-11-05, has fallen out of the default
+      range; it is fixed apart.
+    - The independent verifier found every bullet and every clause of D24 met and no blocker. On real PostgreSQL it
+      saw the date and grace boundaries to the second; every skip leave the ledger, the accounts and the users
+      unchanged by hash; a short balance record one row, with nothing drawn, not retried after a covering payment,
+      which then bought only the armed purchase; a renewal and a manual purchase queue on the account lock with no
+      double draw; and buying, arming, crediting and moving up give the same rows as on `main`. Its advisories were
+      the two notice choices above, which differ from ex25's text.
   - [ ] PP.5e (D10, D13, D18) The Plan view as ex25: My account opens into General and Plan, the view itself, Renew
     in the grace notice, and the new notices.
   - [ ] PP.5f (D17) The collection script, run by the owner at home. It may follow the launch: what arrives waits
