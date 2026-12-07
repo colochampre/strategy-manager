@@ -51,6 +51,12 @@ def _plural(count: int, word: str) -> str:
     return f"{count} {word}" if count == 1 else f"{count} {word}s"
 
 
+def _plain(amount: Decimal) -> str:
+    """``amount`` without trailing zeros or an exponent: ``0E-18`` is ``0``, and 335 with
+    eighteen decimal zeros is ``335``."""
+    return f"{amount.normalize():f}"
+
+
 async def check(
     reader: DepositReader, address: str, after_block: int | None
 ) -> tuple[list[str], bool]:
@@ -70,13 +76,15 @@ async def check(
         return [f"{name}: FAILED: unexpected {type(error).__name__}"], False
 
     total = sum((t.amount for t in transfers), Decimal(0))
-    lines = [f"{name}: {_plural(len(transfers), 'transfer')} of USDT, {total} USDT in all"]
+    lines = [
+        f"{name}: {_plural(len(transfers), 'transfer')} of USDT, {_plain(total)} USDT in all"
+    ]
     if finalized is not None:
         lines.append(f"  finalized block {finalized}")
     else:
         lines.append("  only confirmed transfers are returned by the service")
     for transfer in transfers[:SHOWN]:
-        line = f"  {transfer.amount} USDT"
+        line = f"  {_plain(transfer.amount)} USDT on {transfer.at:%Y-%m-%d %H:%M:%S} UTC"
         if transfer.block is not None:
             line += f" at block {transfer.block}"
             if finalized is not None:

@@ -19,7 +19,10 @@ long ``topics`` array.
 
 A payment is ``<transaction hash>:<log index>``: its place in its transaction, so a
 transaction paying two addresses is two payments. The amount is the log's ``data``, an
-unsigned 256-bit integer of base units, 18 decimals for this token.
+unsigned 256-bit integer of base units, 18 decimals for this token. A log carries no time, so
+the block of each transfer found is asked for (``eth_getBlockByNumber``, once per block in a
+read) and the transfer is dated by it; the scan leaves out whatever reached an address
+before it was given. A block whose time cannot be read stops the read, as a log does.
 
 The key is part of the URL's path, which is NodeReal's way. So this reader never logs a URL,
 keeps ``httpx``'s per-request INFO line (which prints it) off, and turns every failure into a
@@ -30,6 +33,9 @@ else, with the key removed from anything the service said.
 import logging
 import re
 from collections.abc import AsyncIterator, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from decimal import Decimal
 from typing import Any
 
 import httpx
@@ -56,6 +62,16 @@ ADDRESSES_PER_QUERY = 200
 
 _WORD = re.compile(r"0x[0-9a-fA-F]{64}")
 _MESSAGE_LIMIT = 200
+
+
+@dataclass(frozen=True, slots=True)
+class _Transfer:
+    """A transfer as its log tells it: everything but its time, which is its block's."""
+
+    tx_id: str
+    recipient: str
+    amount: Decimal
+    block: int
 
 
 class NodeRealBscReader:
@@ -95,13 +111,15 @@ class NodeRealBscReader:
                     start = max(0, finalized - self._lookback_blocks)
                 else:
                     start = after_block + 1
+                times: dict[int, datetime] = {}
                 while start <= finalized:
                     end = min(start + self._chunk_blocks - 1, finalized)
-                    transfers: list[IncomingTransfer] = []
+                    transfers: list[_Transfer] = []
                     for first in range(0, len(addresses), self._addresses_per_query):
                         group = addresses[first : first + self._addresses_per_query]
                         transfers += await self._transfers(http, start, end, group)
-                    yield TransferBatch(tuple(transfers), through_block=end)
+                    dated = [await self._dated(http, t, times) for t in transfers]
+                    yield TransferBatch(tuple(dated), through_block=end)
                     start = end + 1
         except DepositReadError:
             raise
@@ -158,9 +176,28 @@ class NodeRealBscReader:
         number = block.get("number") if isinstance(block, dict) else None
         return _hex_int(number, "the finalized block's number", "eth_getBlockByNumber")
 
+    async def _dated(
+        self, http: httpx.AsyncClient, transfer: _Transfer, times: dict[int, datetime]
+    ) -> IncomingTransfer:
+        """``transfer`` with its block's time. A log carries none, so the block is asked for,
+        once per block in a read."""
+        block = transfer.block
+        if block not in times:
+            method = "eth_getBlockByNumber"
+            found = await self._call(http, method, [hex(block), False])
+            if not isinstance(found, dict) or _hex_int(
+                found.get("number"), "a block's number", method
+            ) != block:
+                raise DepositReadError(f"BNB Chain {method}: the block asked for is not the one")
+            stamp = _hex_int(found.get("timestamp"), "a block's time", method)
+            times[block] = datetime.fromtimestamp(stamp, UTC)
+        return IncomingTransfer(
+            Network.BSC, transfer.tx_id, transfer.recipient, transfer.amount, block, times[block]
+        )
+
     async def _transfers(
         self, http: httpx.AsyncClient, start: int, end: int, group: Sequence[str]
-    ) -> list[IncomingTransfer]:
+    ) -> list[_Transfer]:
         logs = await self._call(
             http,
             "eth_getLogs",
@@ -190,7 +227,7 @@ def _hex_int(value: object, what: str, method: str) -> int:
     raise DepositReadError(f"BNB Chain {method}: {what} cannot be read")
 
 
-def _transfer(log: object) -> IncomingTransfer | None:
+def _transfer(log: object) -> _Transfer | None:
     """The USDT transfer a log is, ``None`` for any other log (another contract, another
     event, an NFT's transfer, or one a reorganization removed). A USDT transfer that cannot
     be read is refused, never skipped: skipping it would lose the money."""
@@ -218,8 +255,7 @@ def _transfer(log: object) -> IncomingTransfer | None:
     method = "eth_getLogs"
     index = _hex_int(log.get("logIndex"), "a log's index", method)
     block = _hex_int(log.get("blockNumber"), "a log's block", method)
-    return IncomingTransfer(
-        network=Network.BSC,
+    return _Transfer(
         tx_id=f"{tx}:{index}",
         recipient="0x" + recipient[-40:].lower(),
         amount=from_base_units(int(data, 16), BSC_USDT_DECIMALS),

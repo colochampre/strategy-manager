@@ -92,6 +92,46 @@ def test_the_report_names_each_account_key_and_its_first_addresses() -> None:
     assert "xprv" not in text
 
 
+def _answering(monkeypatch: pytest.MonkeyPatch, *answers: str) -> list[str]:
+    """``getpass`` answers ``answers`` in order; the prompts it was asked are returned."""
+    queue = iter(answers)
+    prompts: list[str] = []
+
+    def getpass(prompt: str = "") -> str:
+        prompts.append(prompt)
+        return next(queue)
+
+    monkeypatch.setattr(script.getpass, "getpass", getpass)
+    return prompts
+
+
+def test_the_passphrase_prompt_says_most_wallets_have_none_and_to_press_enter(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Seen 2026-12-06: the mnemonic was pasted again at the passphrase prompt, which gave
+    # valid keys of another wallet; only the comparison with the wallet caught it.
+    prompts = _answering(monkeypatch, MNEMONIC, "")
+
+    script.main()
+    capsys.readouterr()
+
+    assert "Trust Wallet" in prompts[1] and "press Enter" in prompts[1]
+
+
+@pytest.mark.parametrize("again", [MNEMONIC, "  " + MNEMONIC.upper() + "  "])
+def test_the_mnemonic_given_again_as_the_passphrase_is_refused_and_prints_no_key(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], again: str
+) -> None:
+    _answering(monkeypatch, MNEMONIC, again)
+
+    assert script.main() == 1
+
+    out = capsys.readouterr()
+    assert "xpub" not in out.out + out.err
+    assert "passphrase is the mnemonic again" in out.err
+    assert "abandon" not in out.out + out.err
+
+
 def test_main_asks_without_echo_prints_the_report_and_writes_no_file(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],

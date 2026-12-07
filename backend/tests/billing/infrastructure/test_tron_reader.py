@@ -15,6 +15,7 @@ import copy
 import json
 import logging
 from collections.abc import Callable
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -33,6 +34,8 @@ OTHER_ADDRESS = "TLsV52sRDL79HXGGm9yzwKibb6BeruhUzy"
 KEY = "tron-reader-secret-key-0000"
 TX_A = SAMPLE["data"][0]["transaction_id"]
 TX_B = SAMPLE["data"][1]["transaction_id"]
+#: The sample's first record's block time, ``1796487309000`` milliseconds.
+AT_A = datetime(2026, 12, 5, 16, 15, 9, tzinfo=UTC)
 
 Handler = Callable[[httpx.Request], httpx.Response]
 
@@ -44,9 +47,12 @@ def _record(
     value: str = "30000000",
     kind: str = "Transfer",
     token: str = TRON_USDT_CONTRACT,
+    stamp: object = SAMPLE["data"][0]["block_timestamp"],
 ) -> dict[str, Any]:
     record = copy.deepcopy(SAMPLE["data"][0])
-    record.update({"transaction_id": tx, "to": to, "value": value, "type": kind})
+    record.update(
+        {"transaction_id": tx, "to": to, "value": value, "type": kind, "block_timestamp": stamp}
+    )
     record["token_info"]["address"] = token
     return record
 
@@ -58,8 +64,86 @@ def _page(*records: dict[str, Any], fingerprint: str | None = None) -> dict[str,
     return {"data": list(records), "success": True, "meta": meta}
 
 
+async def _no_pause(seconds: float) -> None:
+    del seconds
+
+
 def _reader(handler: Handler, **options: Any) -> TronGridReader:
+    options.setdefault("sleep", _no_pause)
     return TronGridReader(KEY, transport=httpx.MockTransport(handler), **options)
+
+
+class _Pauses:
+    """A ``sleep`` that records how long it was asked to wait, and waits for nothing."""
+
+    def __init__(self) -> None:
+        self.seconds: list[float] = []
+
+    async def __call__(self, seconds: float) -> None:
+        self.seconds.append(seconds)
+
+
+async def test_requests_are_spaced_so_a_run_stays_under_the_services_rate() -> None:
+    # A whole run asked TronGrid page after page with no pause, and the service answered
+    # 429 (seen live 2026-12-06): every request after the first waits ``request_interval``.
+    pauses = _Pauses()
+    page = _page(_record(TX_A), fingerprint="next")
+    reader = _reader(
+        _answers(page, _page(_record(TX_B)), _page()),
+        sleep=pauses,
+        request_interval_seconds=0.5,
+    )
+
+    await _read(reader, ADDRESS, OTHER_ADDRESS)
+
+    # Three requests, two pages of one address and one of the other: two pauses.
+    assert pauses.seconds == [0.5, 0.5]
+
+
+async def test_a_429_is_waited_out_and_the_read_goes_on() -> None:
+    pauses = _Pauses()
+    answers = [httpx.Response(429, text="slow down"), httpx.Response(200, json=_page(_record()))]
+    reader = _reader(
+        lambda request: answers.pop(0),
+        sleep=pauses,
+        request_interval_seconds=0.5,
+        retry_pause_seconds=2.0,
+    )
+
+    [batch] = await _read(reader, ADDRESS)
+
+    assert [t.tx_id for t in batch.transfers] == [f"{TX_A}:{ADDRESS}"]
+    assert pauses.seconds == [2.0, 0.5]
+
+
+async def test_a_429_that_does_not_end_is_refused_after_the_last_retry() -> None:
+    pauses = _Pauses()
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(429, text="slow down")
+
+    reader = _reader(
+        handler, sleep=pauses, request_interval_seconds=0.5, retry_pause_seconds=2.0, retries=3
+    )
+
+    with pytest.raises(DepositReadError, match="HTTP 429"):
+        await _read(reader, ADDRESS)
+    assert len(requests) == 4
+    assert pauses.seconds == [2.0, 0.5, 4.0, 0.5, 8.0, 0.5]
+
+
+async def test_any_other_refusal_is_not_retried() -> None:
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(500, text="broken")
+
+    with pytest.raises(DepositReadError, match="HTTP 500"):
+        await _read(_reader(handler), ADDRESS)
+    assert len(requests) == 1
 
 
 async def _read(reader: TronGridReader, *addresses: str) -> list[TransferBatch]:
@@ -101,8 +185,29 @@ async def test_a_transfer_to_the_address_is_read_with_its_amount_and_its_id() ->
 
     assert batch.through_block is None
     assert batch.transfers == (
-        IncomingTransfer(Network.TRON, f"{TX_A}:{ADDRESS}", ADDRESS, Decimal("30"), None),
+        IncomingTransfer(Network.TRON, f"{TX_A}:{ADDRESS}", ADDRESS, Decimal("30"), None, AT_A),
     )
+
+
+async def test_a_transfer_is_dated_by_its_blocks_timestamp_in_milliseconds() -> None:
+    page = _page(_record(TX_A, stamp=1796485461123))
+
+    [batch] = await _read(_reader(_answers(page)), ADDRESS)
+
+    assert [t.at for t in batch.transfers] == [
+        datetime(2026, 12, 5, 15, 44, 21, 123000, tzinfo=UTC)
+    ]
+
+
+@pytest.mark.parametrize("stamp", [None, "1796485461000", -1, 1.5, True])
+async def test_a_transfer_to_the_address_with_an_unreadable_time_is_refused_not_skipped(
+    stamp: object,
+) -> None:
+    # Undated, it could be neither credited nor told apart from one older than its address.
+    page = _page(_record(stamp=stamp))
+
+    with pytest.raises(DepositReadError, match="cannot be read"):
+        await _read(_reader(_answers(page)), ADDRESS)
 
 
 @pytest.mark.parametrize(
