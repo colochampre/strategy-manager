@@ -9,6 +9,7 @@ confirms against the live service once the key is set. The transport is a
 import json
 import logging
 from collections.abc import Callable
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -43,6 +44,15 @@ def _data(raw: int) -> str:
     return "0x" + f"{raw:064x}"
 
 
+def _block_time(number: int) -> int:
+    """The test chain's clock: block 0 at 2026-12-05 00:00 UTC, one block every 3 seconds."""
+    return 1796428800 + 3 * number
+
+
+def _at(number: int) -> datetime:
+    return datetime.fromtimestamp(_block_time(number), UTC)
+
+
 def _log(
     *,
     tx: str = HASH_A,
@@ -73,10 +83,16 @@ class Node:
     """A JSON-RPC endpoint: records each call and answers from ``finalized`` and ``logs``."""
 
     def __init__(
-        self, finalized: int, logs: Callable[[int, int], list[dict[str, Any]]] | None = None
+        self,
+        finalized: int,
+        logs: Callable[[int, int], list[dict[str, Any]]] | None = None,
+        block: Callable[[int], dict[str, Any]] | None = None,
     ):
         self.finalized = finalized
         self.logs = logs or (lambda start, end: [])
+        self.block = block or (
+            lambda number: {"number": hex(number), "timestamp": hex(_block_time(number))}
+        )
         self.requests: list[httpx.Request] = []
         self.calls: list[dict[str, Any]] = []
 
@@ -84,8 +100,10 @@ class Node:
         self.requests.append(request)
         call = json.loads(request.content)
         self.calls.append(call)
-        if call["method"] == "eth_getBlockByNumber":
+        if call["method"] == "eth_getBlockByNumber" and call["params"][0] == "finalized":
             result: Any = {"number": hex(self.finalized), "hash": "0x" + "dd" * 32}
+        elif call["method"] == "eth_getBlockByNumber":
+            result = self.block(int(call["params"][0], 16))
         else:
             window = call["params"][0]
             result = self.logs(int(window["fromBlock"], 16), int(window["toBlock"], 16))
@@ -135,8 +153,58 @@ async def test_a_transfer_is_read_with_its_amount_recipient_and_place_in_its_tra
 
     assert batch.through_block == 1000
     assert batch.transfers == (
-        IncomingTransfer(Network.BSC, f"{HASH_A}:10", ADDRESS.lower(), Decimal("2.5"), 100),
+        IncomingTransfer(
+            Network.BSC, f"{HASH_A}:10", ADDRESS.lower(), Decimal("2.5"), 100, _at(100)
+        ),
     )
+
+
+async def test_a_transfer_is_dated_by_its_block_and_each_block_is_asked_once() -> None:
+    # A log carries no time, so its block is asked for: once, however many transfers it holds.
+    node = Node(
+        1000,
+        lambda a, b: [
+            _log(tx=HASH_A, index=1, block=100),
+            _log(tx=HASH_B, index=2, block=100),
+            _log(tx=HASH_B, index=3, block=105),
+        ],
+    )
+
+    [batch] = await _read(_reader(node), [ADDRESS], after=990)
+
+    assert [t.at for t in batch.transfers] == [_at(100), _at(100), _at(105)]
+    asked = [
+        c["params"]
+        for c in node.calls
+        if c["method"] == "eth_getBlockByNumber" and c["params"][0] != "finalized"
+    ]
+    assert asked == [[hex(100), False], [hex(105), False]]
+
+
+async def test_a_chunk_with_no_transfer_asks_for_no_block() -> None:
+    node = Node(1000)
+
+    await _read(_reader(node), [ADDRESS], after=990)
+
+    assert [c["method"] for c in node.calls] == ["eth_getBlockByNumber", "eth_getLogs"]
+
+
+@pytest.mark.parametrize(
+    "block",
+    [
+        {"number": hex(100)},
+        {"number": hex(100), "timestamp": "soon"},
+        {"number": hex(101), "timestamp": hex(_block_time(101))},
+        None,
+    ],
+)
+async def test_a_block_whose_time_cannot_be_read_is_refused(block: Any) -> None:
+    # Undated, a transfer could be neither credited nor told apart from one that came before
+    # its address was given, so the read stops loudly instead.
+    node = Node(1000, lambda a, b: [_log(block=100)], block=lambda number: block)
+
+    with pytest.raises(DepositReadError, match="eth_getBlockByNumber"):
+        await _read(_reader(node), [ADDRESS], after=990)
 
 
 @pytest.mark.parametrize(

@@ -379,6 +379,22 @@ The order is a first cut; each task is planned when it starts.
     - Pending, before anyone pays: the owner sets `TRONGRID_API_KEY` and `NODEREAL_API_KEY` beside the two extended
       keys (PP.5b), restarts both services, and runs `check_deposit_readers.py` on the server, which settles
       NodeReal's live payload shape and its range limits. Until then the job reads no network.
+    - Done on 2026-12-06. The first extended keys gave addresses that matched no wallet: the mnemonic had been
+      entered again at the passphrase prompt. Derived again with no passphrase, address `0/0` of each network is the
+      address the collection wallet shows, and the server prints the same. `check_deposit_readers.py` then read BNB
+      Chain through NodeReal: 20000 blocks in chunks of 2000, three transfers to the default address with their
+      amounts and confirmations, one of them of zero. TRON answered HTTP 429 on the default address, the USDT
+      contract, whose long history was read page after page; one address of the wallet, one request, read cleanly
+      with the same key. PP.5c.1 follows from that run.
+  - [ ] PP.5c.1 (S7, D23) What the first live run showed. Risk: item 1. Route: inline; the parent runs the gates,
+    then an independent verifier.
+    - A transfer from before its address was given is not credited (D23). Each transfer carries its block time:
+      TRON's `block_timestamp`, and on BNB Chain the time of its block, asked once per block in a read.
+    - TronGrid is asked at most two requests a second within a read, and a 429 is waited out and asked again three
+      times, two, four and eight seconds apart, before that network's run fails.
+    - `derive_deposit_keys.py` says at the passphrase prompt that most wallets, Trust Wallet among them, use none, and
+      refuses the mnemonic given again there.
+    - `check_deposit_readers.py` prints amounts without an exponent or trailing zeros, and each transfer's time.
   - [ ] PP.5d (D14, D15) The renewal: on the plan's date a job renews from the balance when the renewal is on and
     the balance covers it, applies a move down chosen for the next period, and notices a renewal done or not done.
     Risk: item 1.
@@ -545,3 +561,10 @@ The order is a first cut; each task is planned when it starts.
   `NODEREAL_API_KEY` and `TRONGRID_API_KEY`, created by the owner. Neither is an exchange key, and neither goes to
   the vault. D2's reason stands: no exchange's deposit history is read. A network whose key is missing is not read,
   and it is not offered either.
+- D23 (2026-12-06) A transfer that reached an address before the address was given to a user is not credited. Every
+  address belongs to the collection wallet, and its first one is the address the wallet itself shows, so money there
+  before the assignment is not the user's: it stays in the wallet, and the scan logs it as a warning. TRON is read
+  with each address's whole history and BNB Chain's first read looks back a day or more, so the scan tells the two
+  apart by each transfer's block time against the address's `created_at`, with ten minutes of grace for the
+  difference between the server's clock and the chain's. A transfer whose time cannot be read stops that network's
+  read, as an unreadable amount does.

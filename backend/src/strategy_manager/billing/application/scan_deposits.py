@@ -16,12 +16,18 @@ What it keeps:
   there, with the cursor where the last good range left it.
 * **Unknown recipients and amounts of zero are ignored**, not credited and not errors: a
   transfer to an address nobody was given is none of ours, and zero adds nothing to a balance.
+* **A transfer from before its address was given is not credited**, and is logged as a
+  WARNING. Every address is the owner's wallet's own, and its first one is the address the
+  wallet shows, so whatever reached it earlier is not the user's money: it stays in the
+  wallet. TRON is read with each address's whole history, and BNB Chain's first read looks
+  back a day or more, so both would otherwise credit it. ``CLOCK_GRACE`` absorbs the
+  difference between the server's clock and a block's.
 """
 
 import logging
 from collections.abc import AsyncIterator, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Protocol
 from uuid import UUID
@@ -32,6 +38,11 @@ from strategy_manager.billing.domain.transfers import IncomingTransfer, normaliz
 from strategy_manager.shared.application.ports import ClockPort
 
 logger = logging.getLogger(__name__)
+
+#: How far a transfer's block may be dated before its address was stored and still be
+#: credited. A payment cannot come before its address was shown, but the server's clock and a
+#: block's are different clocks, and a few minutes between them must never cost a payment.
+CLOCK_GRACE = timedelta(minutes=10)
 
 
 class DepositReadError(RuntimeError):
@@ -61,9 +72,17 @@ class DepositReader(Protocol):
         ...
 
 
+@dataclass(frozen=True, slots=True)
+class GivenAddress:
+    """Who an address was given to, and when."""
+
+    user_id: UUID
+    given_at: datetime
+
+
 class DepositScanStore(Protocol):
-    async def addresses(self, network: Network) -> Mapping[str, UUID]:
-        """Every address given on the network, as stored, with the user it belongs to."""
+    async def addresses(self, network: Network) -> Mapping[str, GivenAddress]:
+        """Every address given on the network, as stored, with its user and when it was given."""
         ...
 
     async def cursor(self, network: Network) -> int | None: ...
@@ -143,7 +162,7 @@ class ScanDeposits:
             # Nobody was given an address here, so there is nothing to read, and a cursor
             # moved past blocks nobody looked at would hide a payment to the first address.
             return
-        owners = {normalize_address(network, address): user for address, user in given.items()}
+        owners = {normalize_address(network, address): owner for address, owner in given.items()}
         after = await self._store.cursor(network)
         async for batch in reader.read(list(given), after):
             for transfer in batch.transfers:
@@ -151,8 +170,17 @@ class ScanDeposits:
                 if owner is None or transfer.amount <= 0:
                     scan.ignored += 1
                     continue
+                if transfer.at < owner.given_at - CLOCK_GRACE:
+                    scan.ignored += 1
+                    logger.warning(
+                        "deposit scan: a %s transfer of %s USDT arrived before its address was "
+                        "given, so it is not credited; it stays in the wallet",
+                        network.value,
+                        transfer.amount,
+                    )
+                    continue
                 outcome = await self._credit.execute(
-                    owner,
+                    owner.user_id,
                     amount=transfer.amount,
                     network=network.value,
                     tx_id=transfer.tx_id,

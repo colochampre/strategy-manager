@@ -10,7 +10,7 @@ import asyncio
 import logging
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
@@ -44,6 +44,8 @@ pytestmark = pytest.mark.integration
 Factory = async_sessionmaker[AsyncSession]
 
 NOW = datetime(2026, 12, 5, 12, 0, 0, tzinfo=UTC)
+#: When the addresses of these tests were given: a day before the transfers, by default.
+GIVEN_AT = NOW - timedelta(days=1)
 WAIT_SECONDS = 5.0
 PRICES = Prices(
     {
@@ -122,26 +124,40 @@ async def _user(factory: Factory) -> UUID:
     return user_id
 
 
-async def _give(factory: Factory, user: UUID, network: Network, address: str, index: int) -> None:
+async def _give(
+    factory: Factory,
+    user: UUID,
+    network: Network,
+    address: str,
+    index: int,
+    *,
+    at: datetime = GIVEN_AT,
+) -> None:
     async with factory() as session:
         await session.execute(
             text(
                 "INSERT INTO deposit_addresses (id, user_id, network, index, address, created_at) "
-                "VALUES (gen_random_uuid(), :u, :n, :i, :a, now())"
+                "VALUES (gen_random_uuid(), :u, :n, :i, :a, :c)"
             ),
-            {"u": user, "n": network.value, "i": index, "a": address},
+            {"u": user, "n": network.value, "i": index, "a": address, "c": at},
         )
         await session.commit()
 
 
 def _transfer(
-    network: Network, tx_id: str, recipient: str, amount: str, block: int | None = None
+    network: Network,
+    tx_id: str,
+    recipient: str,
+    amount: str,
+    block: int | None = None,
+    *,
+    at: datetime = NOW,
 ) -> IncomingTransfer:
-    return IncomingTransfer(network, tx_id, recipient, Decimal(amount), block)
+    return IncomingTransfer(network, tx_id, recipient, Decimal(amount), block, at)
 
 
-def _tron(tx_id: str, recipient: str, amount: str) -> IncomingTransfer:
-    return _transfer(Network.TRON, tx_id, recipient, amount)
+def _tron(tx_id: str, recipient: str, amount: str, *, at: datetime = NOW) -> IncomingTransfer:
+    return _transfer(Network.TRON, tx_id, recipient, amount, at=at)
 
 
 def _bsc(tx_id: str, recipient: str, amount: str, block: int) -> IncomingTransfer:
@@ -236,6 +252,61 @@ async def test_a_transfer_to_an_address_nobody_was_given_is_ignored(factory: Fac
 
     assert await _entries(factory) == []
     assert (report.networks[0].credited, report.networks[0].ignored) == (0, 1)
+
+
+async def test_a_transfer_older_than_its_address_is_not_credited_and_is_logged(
+    factory: Factory, caplog: pytest.LogCaptureFixture
+) -> None:
+    # An address is a wallet's own: whatever reached it before it was given to a user (the
+    # owner's own test, say) is not that user's money. Read with its whole history on TRON,
+    # and within the first lookback on BNB Chain, so the scan has to tell it apart.
+    user = await _user(factory)
+    await _give(factory, user, Network.TRON, TRON_ADDRESS, 0)
+    reader = FakeReader(
+        Network.TRON,
+        [
+            TransferBatch(
+                (_tron("old:" + TRON_ADDRESS, TRON_ADDRESS, "1", at=GIVEN_AT - timedelta(hours=1)),)
+            )
+        ],
+    )
+
+    with caplog.at_level(logging.WARNING):
+        report = await _scan(factory, [reader])
+
+    assert await _entries(factory) == []
+    assert await _balance(factory, user) == Decimal(0)
+    assert (report.networks[0].credited, report.networks[0].ignored) == (0, 1)
+    warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert any("TRON" in w and "before its address was given" in w for w in warnings), warnings
+
+
+async def test_a_transfer_minutes_before_its_address_was_stored_is_still_credited(
+    factory: Factory,
+) -> None:
+    # The server's clock and a block's are not the same clock: a payment cannot come before
+    # its address was shown, but a few minutes of difference must never cost one.
+    user = await _user(factory)
+    await _give(factory, user, Network.BSC, BSC_ADDRESS, 0)
+    reader = FakeReader(
+        Network.BSC,
+        [
+            TransferBatch(
+                (
+                    _transfer(
+                        Network.BSC, "0xh:1", BSC_ADDRESS, "4", 10,
+                        at=GIVEN_AT - timedelta(minutes=4),
+                    ),
+                ),
+                through_block=10,
+            )
+        ],
+    )
+
+    report = await _scan(factory, [reader])
+
+    assert report.networks[0].credited == 1
+    assert await _balance(factory, user) == Decimal("4")
 
 
 async def test_a_transfer_of_zero_is_ignored_and_one_below_it_never_reaches_the_ledger(

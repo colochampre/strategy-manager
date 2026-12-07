@@ -6,6 +6,7 @@ Nothing here knows an explorer or a node: the readers turn what a service answer
 """
 
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
 
 from strategy_manager.billing.domain.deposit import Network
@@ -26,13 +27,15 @@ class IncomingTransfer:
     """One confirmed transfer of USDT to ``recipient``. ``tx_id`` is what makes it credit once
     (D22): ``<hash>:<log index>`` on BNB Chain and ``<transaction id>:<recipient>`` on TRON,
     so one transaction paying two users is two payments. ``block`` is where it was found, when
-    the network tells."""
+    the network tells. ``at`` is its block's time, which tells a payment from whatever reached
+    the address before it was given to anyone."""
 
     network: Network
     tx_id: str
     recipient: str
     amount: Decimal
     block: int | None
+    at: datetime
 
 
 def from_base_units(raw: int, decimals: int) -> Decimal:

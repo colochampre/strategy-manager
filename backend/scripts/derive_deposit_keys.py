@@ -5,7 +5,10 @@ D16, D21)::
 
     cd backend && uv run python scripts/derive_deposit_keys.py
 
-It asks for the mnemonic, and then for an optional passphrase, WITHOUT echo. For each
+It asks for the mnemonic, and then for an optional passphrase, WITHOUT echo. The passphrase
+is BIP39's optional extra word, not the mnemonic again: most wallets, Trust Wallet among
+them, use none, so the answer there is Enter. The mnemonic given again is refused, since it
+gives valid keys of another wallet (it happened once). For each
 network it prints the account's ``xpub`` (TRON at ``m/44'/195'/0'``, BNB Chain at
 ``m/44'/60'/0'``) and the first addresses below it (``0/0`` ... ``0/4``). The ``xpub`` goes
 into the server's ``DEPOSIT_XPUB_TRON`` and ``DEPOSIT_XPUB_BSC``; the addresses are what the
@@ -111,11 +114,25 @@ def render(seed: bytes, count: int = ADDRESSES_SHOWN) -> list[str]:
     return lines
 
 
+def _words(text: str) -> list[str]:
+    return text.lower().split()
+
+
 def main() -> int:
     mnemonic = getpass.getpass("BIP39 mnemonic (not shown): ")
-    passphrase = getpass.getpass("Passphrase, empty for none (not shown): ")
+    passphrase = getpass.getpass(
+        "BIP39 passphrase, NOT the mnemonic again. Most wallets, Trust Wallet among them, "
+        "use none: press Enter (not shown): "
+    )
     if not mnemonic.strip():
         print("No mnemonic given.", file=sys.stderr)
+        return 1
+    if passphrase and _words(passphrase) == _words(mnemonic):
+        print(
+            "The passphrase is the mnemonic again: that would give the keys of another "
+            "wallet. Run it again and press Enter at the passphrase.",
+            file=sys.stderr,
+        )
         return 1
     print()
     print("\n".join(render(seed_from_mnemonic(mnemonic, passphrase))))
