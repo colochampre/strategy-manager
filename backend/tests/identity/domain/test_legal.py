@@ -41,6 +41,7 @@ def test_the_versions_in_force_are_named() -> None:
 def test_the_privacy_version_names_the_plan_choice() -> None:
     """Paid plans PP.4: the policy now says that, during the grace of a lapsed plan, the
     strategies and subscriptions a user chooses to keep active, and when, are stored, so
-    every user accepts it again. (draft-11 named the access seat survey; draft-10 the
-    plan and its record.)"""
-    assert CURRENT_VERSIONS.privacy == "2026-12-04-draft-13"
+    every user accepts it again. (draft-14 names each automatic renewal not done among the
+    balance's movements; draft-11 named the access seat survey; draft-10 the plan and its
+    record.)"""
+    assert CURRENT_VERSIONS.privacy == "2026-12-07-draft-14"

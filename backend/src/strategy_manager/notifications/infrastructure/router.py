@@ -57,6 +57,7 @@ from strategy_manager.notifications.infrastructure.sources import (
     SqlAlchemyPlanLapseSource,
     SqlAlchemyReconciledCloseSource,
     SqlAlchemyRefusalSource,
+    SqlAlchemyRenewalSource,
     SqlAlchemyVenueMismatchSource,
 )
 from strategy_manager.shared.application.ports import ClockPort
@@ -105,6 +106,7 @@ def get_read_notifications(
         SqlAlchemyAlertExpirySource(session),
         SqlAlchemyPlanLapseSource(session),
         SqlAlchemyPaymentSource(session),
+        SqlAlchemyRenewalSource(session),
         clock,
     )
 
@@ -159,6 +161,8 @@ class NotificationBody(BaseModel):
         "PAYMENT_PURCHASED",
         "PAYMENT_SHORT",
         "PAYMENT_BALANCE",
+        "PLAN_RENEWED",
+        "PLAN_NOT_RENEWED",
         "DISCREPANCY",
     ]
     occurred_at: Instant

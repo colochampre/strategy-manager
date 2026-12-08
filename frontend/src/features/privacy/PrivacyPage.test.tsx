@@ -181,7 +181,7 @@ describe("privacy policy page", () => {
     const { unmount } = renderAt(<PrivacyPage />);
     const balance = screen.getByText(/^Your balance of the plan payments/);
     expect(balance).toHaveTextContent(
-      "Your balance of the plan payments and every movement of it: each payment received, with its network and transaction, and each plan bought with it, with its date and price.",
+      "Your balance of the plan payments and every movement of it: each payment received, with its network and transaction, each plan bought with it, with its date and price (the automatic renewal's included), and each automatic renewal that was not done, with the plan, the period and the price it would have bought and your balance then.",
     );
     expect(balance.previousElementSibling).toHaveTextContent(/^Whether you hold one of the service's access seats/);
     const renewal = screen.getByText(/^Your renewal settings/);
@@ -199,7 +199,7 @@ describe("privacy policy page", () => {
     await i18n.changeLanguage("es");
     renderAt(<PrivacyPage />);
     expect(screen.getByText(/^Su saldo de pagos del plan/)).toHaveTextContent(
-      "Su saldo de pagos del plan y cada movimiento de él: cada pago recibido, con su red y su transacción, y cada plan comprado con él, con su fecha y su precio.",
+      "Su saldo de pagos del plan y cada movimiento de él: cada pago recibido, con su red y su transacción, cada plan comprado con él, con su fecha y su precio (también el que compra la renovación automática), y cada renovación automática que no se hizo, con el plan, el período y el precio que habría comprado y su saldo en ese momento.",
     );
     expect(screen.getByText(/^Sus ajustes de renovación/)).toHaveTextContent(
       "Sus ajustes de renovación (si el plan se renueva solo con el saldo, por qué período y con qué plan) y la compra que dejó armada, si hay alguna, hasta que el saldo la cubra.",

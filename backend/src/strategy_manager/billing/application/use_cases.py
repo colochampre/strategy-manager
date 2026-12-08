@@ -14,7 +14,13 @@ from decimal import Decimal
 from uuid import UUID
 
 from strategy_manager.billing.application.ports import BillingStore, CommitPort
-from strategy_manager.billing.domain.account import Armed, BillingAccount, Entry, EntryKind
+from strategy_manager.billing.domain.account import (
+    Armed,
+    BillingAccount,
+    Entry,
+    EntryKind,
+    RenewalOutcome,
+)
 from strategy_manager.billing.domain.period import Period
 from strategy_manager.billing.domain.prices import Prices
 from strategy_manager.billing.domain.purchase import (
@@ -24,8 +30,9 @@ from strategy_manager.billing.domain.purchase import (
     check_renewal,
     move_up,
     purchase,
+    rank,
 )
-from strategy_manager.identity.domain.plan import Plan, effective_plan
+from strategy_manager.identity.domain.plan import Plan, effective_plan, grace_until
 
 logger = logging.getLogger(__name__)
 
@@ -47,10 +54,15 @@ async def _buy(
     period: Period,
     prices: Prices,
     now: datetime,
+    automatic: bool = False,
+    keep_armed: bool = False,
 ) -> None:
     """Draws the price from the balance and sets the plan and its date. The caller checked
     that the balance covers the price; a purchase clears the armed one and a move down
-    chosen before (D20)."""
+    chosen before (D20).
+
+    ``automatic`` marks the row as the renewal's. ``keep_armed`` leaves the armed purchase
+    where it is: the renewal is not what it was armed for (D24)."""
     last_period = await store.last_purchase_period(user_id)
     bought = purchase(
         standing=standing,
@@ -74,11 +86,11 @@ async def _buy(
             period=period,
             plan_until_before=standing.until,
             plan_until_after=bought.until,
+            automatic=automatic,
         ),
     )
-    await store.save_account(
-        user_id, replace(account.with_balance(balance), armed=None, renewal_plan=None), now
-    )
+    paid = replace(account.with_balance(balance), renewal_plan=None)
+    await store.save_account(user_id, paid if keep_armed else replace(paid, armed=None), now)
 
 
 @dataclass(frozen=True, slots=True)
@@ -215,6 +227,76 @@ class SetRenewal:
             now,
         )
         await self._commit.commit()
+
+
+class RenewPlan:
+    """The renewal of one user's plan from the balance, on its date (paid-plans D14, D15,
+    D24).
+
+    Everything is read again under the account lock, and nothing is done unless the renewal
+    is on, the plan is paid, its date has passed and its grace has not, the account is not
+    deleted, and no ``RENEWAL_NOT_DONE`` row names that date. It then buys the renewal's
+    period of the plan the renewal names, while that is lower than the plan in force (an
+    admin's assignment can leave a stored move down otherwise), and else of the plan in
+    force, at the price of that moment. When the balance does not cover it, nothing is drawn
+    and a ``RENEWAL_NOT_DONE`` row records what it would have bought: the row is what the
+    notice reads, and the mark that the date was tried."""
+
+    def __init__(self, store: BillingStore, prices: Prices, commit: CommitPort) -> None:
+        self._store = store
+        self._prices = prices
+        self._commit = commit
+
+    async def execute(self, user_id: UUID, now: datetime) -> RenewalOutcome:
+        outcome = await self._renew(user_id, now)
+        await self._commit.commit()
+        return outcome
+
+    async def _renew(self, user_id: UUID, now: datetime) -> RenewalOutcome:
+        account = await self._store.lock(user_id)  # a deleted account is not renewed
+        if account is None or not account.auto_renew:
+            return RenewalOutcome.SKIPPED
+        standing = await self._store.standing(user_id)
+        if (
+            standing.until is None
+            or grace_until(standing.plan, standing.until, now) is None
+            or await self._store.renewal_not_done_exists(user_id, standing.until)
+        ):
+            return RenewalOutcome.SKIPPED
+        plan = standing.plan
+        if account.renewal_plan is not None and rank(account.renewal_plan) < rank(standing.plan):
+            plan = account.renewal_plan
+        period = account.renewal_period
+        price = self._prices.of(plan, period)
+        if account.balance < price:
+            await self._store.append(
+                user_id,
+                Entry(
+                    kind=EntryKind.RENEWAL_NOT_DONE,
+                    amount=Decimal(0),
+                    balance_after=account.balance,
+                    created_at=now,
+                    plan=plan,
+                    period=period,
+                    armed_price=price,
+                    plan_until_before=standing.until,
+                    automatic=True,
+                ),
+            )
+            return RenewalOutcome.NOT_DONE
+        await _buy(
+            self._store,
+            user_id,
+            account,
+            standing,
+            plan=plan,
+            period=period,
+            prices=self._prices,
+            now=now,
+            automatic=True,
+            keep_armed=True,
+        )
+        return RenewalOutcome.RENEWED
 
 
 @dataclass(frozen=True, slots=True)

@@ -23,7 +23,7 @@ from strategy_manager.billing.infrastructure.models import (
     BillingEntryRow,
     DepositAddressRow,
 )
-from strategy_manager.identity.domain.plan import Plan
+from strategy_manager.identity.domain.plan import GRACE, Plan
 from strategy_manager.identity.infrastructure.models import PlanAssignmentRow, UserRow
 
 
@@ -139,6 +139,20 @@ class SqlAlchemyBillingStore(_Reads):
         ).first()
         return found is not None
 
+    async def renewal_not_done_exists(self, user_id: UUID, plan_until: datetime) -> bool:
+        found = (
+            await self._session.execute(
+                select(BillingEntryRow.id)
+                .where(
+                    BillingEntryRow.user_id == user_id,
+                    BillingEntryRow.kind == EntryKind.RENEWAL_NOT_DONE.value,
+                    BillingEntryRow.plan_until_before == plan_until,
+                )
+                .limit(1)
+            )
+        ).first()
+        return found is not None
+
     async def save_account(self, user_id: UUID, account: BillingAccount, now: datetime) -> None:
         await self._session.execute(
             update(BillingAccountRow)
@@ -180,6 +194,40 @@ class SqlAlchemyBillingStore(_Reads):
                 created_at=entry.created_at,
             )
         )
+
+
+class SqlAlchemyRenewalCandidates:
+    """Who a renewal may be due for (D24): read with no lock, so the job never queues on a
+    user it will not renew. The use case reads everything again under the user's lock."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def candidates(self, now: datetime) -> list[UUID]:
+        tried = (
+            select(BillingEntryRow.id)
+            .where(
+                BillingEntryRow.user_id == UserRow.id,
+                BillingEntryRow.kind == EntryKind.RENEWAL_NOT_DONE.value,
+                BillingEntryRow.plan_until_before == UserRow.plan_until,
+            )
+            .exists()
+        )
+        rows = await self._session.execute(
+            select(UserRow.id)
+            .join(BillingAccountRow, BillingAccountRow.user_id == UserRow.id)
+            .where(
+                BillingAccountRow.auto_renew.is_(True),
+                UserRow.plan != Plan.FREE.value,
+                UserRow.plan_until.is_not(None),
+                UserRow.plan_until <= now,
+                now < UserRow.plan_until + GRACE,
+                UserRow.deleted_at.is_(None),
+                ~tried,
+            )
+            .order_by(UserRow.plan_until, UserRow.id)
+        )
+        return list(rows.scalars())
 
 
 class SqlAlchemyBillingReader(_Reads):

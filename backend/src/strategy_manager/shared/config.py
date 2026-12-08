@@ -213,6 +213,10 @@ class Settings(BaseSettings):
     # How often ``deposit.scan`` reads both networks for payments. A payment waits for its
     # network's confirmations anyway, so a few minutes costs the user nothing.
     deposit_scan_interval_seconds: float = Field(default=300.0, gt=0)
+    # How often ``plan.renewal`` looks for a plan to renew from the balance. It runs at the
+    # plan's date, within one interval of it, and a renewal counts from the old date, so
+    # the minutes between cost the user nothing (paid-plans D24).
+    plan_renewal_interval_seconds: float = Field(default=300.0, gt=0)
     # Ten minutes: each sign-in takes a seat, so a margin of two lasts two
     # sign-ins, and one read a run is nothing against Cloudflare's rate limit.
     access_seat_margin_interval_seconds: float = Field(default=600.0, gt=0)
