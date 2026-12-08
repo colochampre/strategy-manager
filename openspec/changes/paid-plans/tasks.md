@@ -411,9 +411,9 @@ The order is a first cut; each task is planned when it starts.
     - The first scan on the new code, at 16:04:59 server time, read both networks: TRON and BSC each credited 0,
       already credited 0, ignored 0. No TronGrid 429 was left unanswered, and no ERROR, CRITICAL or Traceback line was
       logged since the restart.
-  - [ ] PP.5d (D14, D15, D24) The renewal: on the plan's date a job renews from the balance when the renewal is on and
+  - [x] PP.5d (D14, D15, D24) The renewal: on the plan's date a job renews from the balance when the renewal is on and
     the balance covers it, applies a move down chosen for the next period, and notices a renewal done or not done.
-    Risk: item 1 (it draws users' balances and moves plan dates; migration 0060 widens two checks). Route: one
+    Risk: item 1 (it draws users' balances and moves plan dates; migration 0060 widens three checks). Route: one
     writer on Sonnet (context backstop: the parent session is long), then an independent verifier.
     - Migration 0060: `RENEWAL_NOT_DONE` joins the ledger's kinds, with an amount of zero, a plan and a period, and
       the armed-price check widened to it. Rehearsed on a copy restored from a fresh backup before production.
@@ -448,11 +448,26 @@ The order is a first cut; each task is planned when it starts.
       as well: a public strategy page test whose fixture's last curve point, 2026-11-05, has fallen out of the default
       range; it is fixed apart.
     - The independent verifier found every bullet and every clause of D24 met and no blocker. On real PostgreSQL it
-      saw the date and grace boundaries to the second; every skip leave the ledger, the accounts and the users
-      unchanged by hash; a short balance record one row, with nothing drawn, not retried after a covering payment,
-      which then bought only the armed purchase; a renewal and a manual purchase queue on the account lock with no
-      double draw; and buying, arming, crediting and moving up give the same rows as on `main`. Its advisories were
+      saw the date and grace boundaries to the second; every skip left the ledger, the accounts and the users
+      unchanged by hash; a short balance recorded one row, with nothing drawn, not retried after a covering payment,
+      which then bought only the armed purchase; a renewal and a manual purchase queued on the account lock with no
+      double draw; and buying, arming, crediting and moving up gave the same rows as on `main`. Its advisories were
       the two notice choices above, which differ from ex25's text.
+
+    Delivered: PR #205, merged as `6d293be05b93`.
+    - Rehearsed on 2026-12-08 on a copy restored from a fresh backup (4 active users, 1 on a paid plan, no billing
+      entries). The upgrade took 619 ms, left 8 checks on `billing_entries` with the 3 widened ones naming the new
+      kind, and changed no stored row. A downgrade with no renewal row restored the 0059 checks exactly, and the
+      upgrade ran again. On the copy, a renewal not done of zero with its price was accepted; one that draws money, one
+      with a transaction and a purchase with an armed price were each refused; and with that row stored, the downgrade
+      was refused and left the copy at 0060. Copy dropped.
+    - Deployed on 2026-12-08 at 04:25 UTC, 25 minutes into the 4h candle: a fresh backup, 0059 to 0060 with the
+      rehearsal's counts, both services restarted and active, and the panel bundle `6d293be05b93` built from a clean
+      worktree of `main` and swapped in (pps.6). Before the migration, the one paid plan had its renewal off, so no
+      user was due at the first run.
+    - Afterwards one `plan.renewal` job was live, and its first run logged 0 renewed, 0 not done, 0 skipped and 0
+      failed, with no renewal row written. The panel answered 200 and served that bundle, `GET /api/notifications`
+      answered 401 without identity, and no ERROR, CRITICAL or Traceback line was logged since the restart.
   - [ ] PP.5e (D10, D13, D18) The Plan view as ex25: My account opens into General and Plan, the view itself, Renew
     in the grace notice, and the new notices.
   - [ ] PP.5f (D17) The collection script, run by the owner at home. It may follow the launch: what arrives waits
