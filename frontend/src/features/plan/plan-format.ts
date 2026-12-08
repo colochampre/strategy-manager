@@ -24,6 +24,21 @@ export function usdtToCopy(value: string): string {
   return (parseDecimal(value) ?? 0).toFixed(2);
 }
 
+/**
+ * What is missing, rounded UP to the next cent: a balance can hold more than two decimals (a short payment on TRON
+ * carries six), and an amount rounded down would arrive short and leave the purchase armed. Worked on the decimal
+ * string, since a float's `* 100` drifts (4.87 * 100 is 487.00000000000006).
+ */
+export function centsUp(value: string): string {
+  const match = /^(\d+)(?:\.(\d*))?$/.exec(value.trim());
+  if (match === null) return value;
+  const fraction = match[2] ?? "";
+  const cents = BigInt(match[1] ?? "0") * 100n + BigInt(fraction.slice(0, 2).padEnd(2, "0"));
+  const rest = /[1-9]/.test(fraction.slice(2)) ? 1n : 0n;
+  const total = cents + rest;
+  return `${total / 100n}.${(total % 100n).toString().padStart(2, "0")}`;
+}
+
 /** A UTC calendar day as `YYYY-MM-DD`: the day boundary the whole panel uses. */
 export function dayOf(instant: Date | string | number): string {
   return new Date(instant).toISOString().slice(0, 10);

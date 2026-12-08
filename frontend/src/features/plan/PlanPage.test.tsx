@@ -268,6 +268,40 @@ describe("the pending payment", () => {
     expect(within(pending).getByText("1 year of Pro: 100.00 · your balance: 40.00 · missing: 60.00")).toBeInTheDocument();
   });
 
+  it("rounds what is missing up to the next cent, so sending the amount shown covers the purchase", async () => {
+    // A short payment can leave a balance with more than two decimals (TRON USDT has six).
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    serve({
+      billing: billingBody({
+        balance: "95.126",
+        armed: { ...armed, missing: "4.874" },
+        deposit_addresses: [{ network: "TRON", address: TRON_ADDRESS }],
+      }),
+    });
+    open();
+
+    const pending = await screen.findByRole("region", { name: "Pending payment: 1 year of Pro" });
+    expect(within(pending).getByTestId("pending-amount")).toHaveTextContent("4.88");
+    expect(within(pending).getByText(/missing: 4\.88$/)).toBeInTheDocument();
+    fireEvent.click(within(pending).getByRole("button", { name: "Copy the amount" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("4.88"));
+  });
+
+  it("asks for one cent when less than a cent is missing, never for nothing", async () => {
+    serve({
+      billing: billingBody({
+        balance: "99.9987",
+        armed: { ...armed, missing: "0.0013" },
+        deposit_addresses: [{ network: "TRON", address: TRON_ADDRESS }],
+      }),
+    });
+    open();
+
+    const pending = await screen.findByRole("region", { name: "Pending payment: 1 year of Pro" });
+    expect(within(pending).getByTestId("pending-amount")).toHaveTextContent("0.01");
+  });
+
   it("does not ask again for an address it already has, and asks for the other network's when it is chosen", async () => {
     const { sent } = serve(
       { billing: billingBody({ armed, deposit_addresses: [{ network: "TRON", address: TRON_ADDRESS }] }) },

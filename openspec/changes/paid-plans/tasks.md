@@ -490,6 +490,29 @@ The order is a first cut; each task is planned when it starts.
     - The grace notice gains Renew, leading to the Plan view (D10).
     - The notices of D18 already shipped with PP.5c and PP.5d; nothing is added there.
     - The "Payment guide" button of ex25 is left out (D25).
+
+    Built: the view, the sidebar, the grace notice's Renew, the billing client and the response's new fields by the
+    writer; the move up's cancel and the amount's rounding inline by the parent. The backend rules were seen RED on
+    an assertion. The writer wrote the view's components before their tests, so their tests were proven by mutation
+    instead (the just-bought window, the grace's "extends from", the renewal period, the cancel request); the
+    parent's own frontend changes were seen RED first. Where ex25 was silent or the server differs:
+    - "Paying again right after a purchase" means the newest purchase is at most ten minutes old; a payment that only
+      arrived does not count.
+    - The move down's dialog leaves out ex25's "you can choose which before": the server takes that choice only
+      during the grace.
+    - The history leaves out the renewals not done, which move no money and have their own notice, and ex25's notes
+      under some rows, which no ledger field carries.
+    - The renewal row is hidden on Free, and an admin with no limit sees the summary and the history only.
+    - The amount to send is what is missing rounded up to the next cent, as shown and as copied: a short payment
+      can leave a balance with more than two decimals, and an amount rounded down would arrive short and leave the
+      purchase armed.
+    - Full gates: backend ruff, mypy and pytest green; frontend lint green, and vitest green but for the public
+      strategy page test that fails on `main` as well.
+    - The independent verifier found every item met and no blocker. On real PostgreSQL a move up cleared a purchase
+      armed for the lower plan and kept one armed for the plan moved to; the ledger and dates matched `main`; a
+      refused move up changed nothing by hash; a move up and a payment queued on the account lock, and in either
+      order no lower plan stayed armed under a higher one, with no double draw; and every flow without an armed
+      purchase gave the same rows as on `main`. Its advisory, an amount rounded down to the cent, is fixed above.
   - [ ] PP.5f (D17) The collection script, run by the owner at home. It may follow the launch: what arrives waits
     in each address.
 - [ ] PP.6 (S8, S9) The guide, the terms and the privacy policy, with its version bumped.

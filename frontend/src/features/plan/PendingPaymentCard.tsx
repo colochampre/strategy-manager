@@ -4,7 +4,7 @@ import { Trans, useTranslation } from "react-i18next";
 
 import { BUTTON_SM_DANGER } from "@/features/plan/PlanDialog";
 import { Panel } from "@/features/plan/Panel";
-import { addPeriod, endOfDay, dayOf, PLAN_NAME_KEY, usdt, usdtToCopy } from "@/features/plan/plan-format";
+import { addPeriod, centsUp, endOfDay, dayOf, PLAN_NAME_KEY, usdt, usdtToCopy } from "@/features/plan/plan-format";
 import { refusalKey } from "@/features/plan/refusal";
 import type { ArmedPurchase, MyBilling, Network } from "@/shared/api/my-billing";
 import { useCancelPurchase, useDepositAddress } from "@/shared/api/my-billing";
@@ -59,7 +59,9 @@ export function PendingPaymentCard({ armed, billing, plan }: { armed: ArmedPurch
   const span = t(`plan.span.${armed.period}`);
   const addressRefusal = refusalKey(assign.data, assign.isError);
   const cancelRefusal = refusalKey(cancel.data, cancel.isError);
-  const amount = usdt(armed.missing, locale);
+  // Rounded up to the cent, so sending exactly what is shown covers the purchase.
+  const toSend = centsUp(armed.missing);
+  const amount = usdt(toSend, locale);
 
   const copy = async (what: "address" | "amount", text: string) => {
     setCopied((await copyText(text)) ? what : "failed");
@@ -117,7 +119,7 @@ export function PendingPaymentCard({ armed, billing, plan }: { armed: ArmedPurch
                 {amount}
                 <small className="ml-2.5 font-sans text-sm text-ink-3">USDT</small>
               </div>
-              <IconButton label={t("plan.pending.copyAmount")} icon={Copy} onClick={() => void copy("amount", usdtToCopy(armed.missing))} />
+              <IconButton label={t("plan.pending.copyAmount")} icon={Copy} onClick={() => void copy("amount", usdtToCopy(toSend))} />
             </div>
             <div className="mt-1.5 text-xs text-ink-3">
               {t("plan.pending.breakdown", {
