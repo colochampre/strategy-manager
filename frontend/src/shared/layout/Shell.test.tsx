@@ -49,10 +49,10 @@ function renderShell(path = "/") {
   );
 }
 
-/** The sidebar's Mi cuenta link, once the sidebar has drawn: the top row's person icon has the same destination. */
+/** The sidebar's Mi cuenta group button, once the sidebar has drawn: the top row's person icon links to General. */
 async function findSidebar() {
   const [nav] = await screen.findAllByRole("navigation", { name: "Sections" });
-  return within(nav as HTMLElement).findByRole("link", { name: /My account/ });
+  return within(nav as HTMLElement).findByRole("button", { name: /My account/ });
 }
 
 beforeEach(() => {
@@ -112,7 +112,8 @@ describe("the mobile drawer", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Open the menu" }));
     const dialog = await screen.findByRole("dialog", { name: "Menu" });
 
-    fireEvent.click(within(dialog).getByRole("link", { name: /My account/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: /My account/ }));
+    fireEvent.click(within(dialog).getByRole("link", { name: "Plan" }));
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
@@ -233,7 +234,6 @@ describe("the sidebar", () => {
     renderShell("/");
 
     const account = await findSidebar();
-    expect(account).toHaveAttribute("href", "/settings");
     expect(account).toHaveTextContent("Ana");
     expect(screen.getByRole("link", { name: "Sign out" })).toHaveAttribute("href", "/cdn-cgi/access/logout");
   });

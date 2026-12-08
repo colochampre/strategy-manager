@@ -114,7 +114,7 @@ export async function fetchMyPlan(): Promise<MyPlan> {
   return body;
 }
 
-const MY_PLAN_KEY = ["my-plan"];
+export const MY_PLAN_KEY = ["my-plan"];
 
 export function useMyPlan() {
   return useQuery({ queryKey: MY_PLAN_KEY, queryFn: fetchMyPlan });

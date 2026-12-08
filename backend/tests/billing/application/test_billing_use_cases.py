@@ -581,6 +581,38 @@ async def test_moving_up_clears_the_move_down_chosen_before(factory: Factory) ->
     assert (await _account(factory, user))["renewal_plan"] is None
 
 
+async def test_moving_up_cancels_an_armed_purchase_of_the_plan_left_behind(
+    factory: Factory,
+) -> None:
+    # ex25: the purchase armed for the lower plan would be refused once the higher one runs,
+    # and stay armed for good, so the move up cancels it in the same transaction.
+    user = await _user(factory, Plan.PRO, _at(2026, 12, 20))
+    assert not (await _arm(factory, user, Plan.PRO, Period.YEAR)).bought
+
+    await _move_up(factory, user, Plan.PREMIUM)
+
+    account = await _account(factory, user)
+    assert (account["plan"], account["armed_plan"], account["armed_period"]) == (
+        "PREMIUM",
+        None,
+        None,
+    )
+
+
+async def test_moving_up_keeps_an_armed_purchase_of_the_plan_moved_to(factory: Factory) -> None:
+    user = await _user(factory, Plan.PRO, _at(2026, 12, 20))
+    assert not (await _arm(factory, user, Plan.PREMIUM, Period.YEAR)).bought
+
+    await _move_up(factory, user, Plan.PREMIUM)
+
+    account = await _account(factory, user)
+    assert (account["plan"], account["armed_plan"], account["armed_period"]) == (
+        "PREMIUM",
+        "PREMIUM",
+        "YEAR",
+    )
+
+
 async def test_moving_up_on_free_is_refused_and_writes_nothing(factory: Factory) -> None:
     user = await _user(factory)
 

@@ -468,8 +468,28 @@ The order is a first cut; each task is planned when it starts.
     - Afterwards one `plan.renewal` job was live, and its first run logged 0 renewed, 0 not done, 0 skipped and 0
       failed, with no renewal row written. The panel answered 200 and served that bundle, `GET /api/notifications`
       answered 401 without identity, and no ERROR, CRITICAL or Traceback line was logged since the restart.
-  - [ ] PP.5e (D10, D13, D18) The Plan view as ex25: My account opens into General and Plan, the view itself, Renew
-    in the grace notice, and the new notices.
+  - [ ] PP.5e (D10, D13, D18, D25) The Plan view as ex25: My account opens into General and Plan, the view itself, Renew
+    in the grace notice, and the new notices. Risk: item 1 (a move up now cancels a purchase armed for a lower
+    plan, changing stored billing state); the rest calls billing routes PP.5a-PP.5d built and verified, and adds
+    read-only fields to a response. Route: one writer on Sonnet (context backstop: the parent session is long),
+    the move up's cancel inline by the parent, then an independent verifier; the owner reviews the view on the
+    fixture server before the PR.
+    - The sidebar: My account becomes an expandable entry of the foot, opening upward into General (`/settings`, the
+      page of today) and Plan, as Strategies expands.
+    - The Plan view, ex25's main frame, styles included: the plan in force with its limits, what is active and the
+      balance; the renewal from the balance with its period, saying what the balance covers (D14); the pending
+      payment with its network, the user's own address and the amount missing, and cancelling it; the plans by
+      month or year, with paying and moving up or down; the history of payments with the balance after each.
+    - ex25's other states: moving up (D15), moving down, the renewal on with a short balance, each as ex25 draws it.
+      Paying again right after a purchase asks before arming another one (PP.5a).
+    - Moving up cancels a purchase armed for a plan below the one moved to, in the move up's own transaction, as
+      ex25's dialog says: once the higher plan runs, that purchase would be refused when a payment covered it and
+      stay armed for good. A purchase armed for the plan moved to stays.
+    - The history shows each payment's transaction, and the view shows the limits of every plan, which are settings
+      (S3), so `GET /api/me/billing` adds the transaction to every entry and the limits of each plan.
+    - The grace notice gains Renew, leading to the Plan view (D10).
+    - The notices of D18 already shipped with PP.5c and PP.5d; nothing is added there.
+    - The "Payment guide" button of ex25 is left out (D25).
   - [ ] PP.5f (D17) The collection script, run by the owner at home. It may follow the launch: what arrives waits
     in each address.
 - [ ] PP.6 (S8, S9) The guide, the terms and the privacy policy, with its version bumped.
@@ -661,3 +681,6 @@ The order is a first cut; each task is planned when it starts.
   - **The notices.** A renewal done and a renewal not done are notices read from those rows, as ex25 shows them:
     the plan renewed by itself, what was drawn, the new date and the balance; or the plan not renewed, the balance
     that did not cover the period's price, nothing drawn, and the end of the grace that starts.
+- D25 (2026-12-08) The "Payment guide" button of ex25's pending payment ships with PP.6, which writes the guide's
+  payment section (S9): the button and what it opens arrive together. PP.5e ships without it, so the view never
+  links to a guide that does not yet explain paying.

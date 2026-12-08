@@ -44,6 +44,7 @@ from strategy_manager.identity.infrastructure.dependencies import (
     current_user,
     require_complete_profile,
 )
+from strategy_manager.identity.infrastructure.plan_limits import plan_limits
 from strategy_manager.shared.config import Settings, get_settings
 from strategy_manager.shared.db import get_session
 from strategy_manager.shared.infrastructure.clock import SystemClock
@@ -90,6 +91,8 @@ class EntryBody(BaseModel):
     period: Period | None
     plan_until_after: Instant | None
     network: str | None
+    #: A payment's transaction on its network; ``None`` on every other row.
+    tx_id: str | None
     created_at: Instant
 
 
@@ -102,10 +105,17 @@ class DepositAddressRequest(BaseModel):
     network: Network
 
 
+class LimitsBody(BaseModel):
+    strategies: int
+    subscriptions: int
+
+
 class MyBillingBody(BaseModel):
     balance: Money
     #: What each paid plan costs for each period, in USDT.
     prices: dict[Plan, dict[Period, Money]]
+    #: What each plan keeps active at once (S3), so the view shows the settings' own figures.
+    limits: dict[Plan, LimitsBody]
     auto_renew: bool
     renewal_period: Period
     #: The lower plan the next renewal buys; ``None`` means the plan in force.
@@ -165,6 +175,10 @@ async def my_billing(
     return MyBillingBody(
         balance=billing.balance,
         prices=billing.prices,
+        limits={
+            plan: LimitsBody(strategies=each.strategies, subscriptions=each.subscriptions)
+            for plan, each in plan_limits(settings).items()
+        },
         auto_renew=billing.auto_renew,
         renewal_period=billing.renewal_period,
         renewal_plan=billing.renewal_plan,
@@ -189,6 +203,7 @@ async def my_billing(
                 period=entry.period,
                 plan_until_after=entry.plan_until_after,
                 network=entry.network,
+                tx_id=entry.tx_id,
                 created_at=entry.created_at,
             )
             for entry in billing.entries

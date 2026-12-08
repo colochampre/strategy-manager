@@ -438,6 +438,34 @@ export function planWithoutGrace() {
   });
 }
 
+/**
+ * `GET /api/me/billing` for a user who has never paid (what `stubApi` answers by default): nothing in the balance, the
+ * prices of D12, the limits of S3, the renewal off, nothing armed, no address given and an empty ledger.
+ */
+export function billingBody(overrides: Record<string, unknown> = {}) {
+  return {
+    balance: "0",
+    prices: {
+      PRO: { MONTH: "10", YEAR: "100" },
+      PREMIUM: { MONTH: "20", YEAR: "200" },
+    },
+    limits: {
+      FREE: { strategies: 2, subscriptions: 2 },
+      PRO: { strategies: 10, subscriptions: 10 },
+      PREMIUM: { strategies: 25, subscriptions: 25 },
+    },
+    auto_renew: false,
+    renewal_period: "MONTH",
+    renewal_plan: null,
+    armed: null,
+    last_purchase_period: null,
+    move_up: null,
+    entries: [],
+    deposit_addresses: [],
+    ...overrides,
+  };
+}
+
 /** `GET /api/admin/users/seats` as the doc example draws it (ex22): 38 of 50 held, 2 of margin, 9 users with none. */
 export function seatSurvey(overrides: Record<string, unknown> = {}) {
   return {
@@ -625,6 +653,8 @@ export function stubApi(
     }
     // The user's own plan (PP.4): no grace unless a test says so, so no page draws a notice by accident.
     if (url.endsWith("/api/me/plan") && (init?.method ?? "GET") === "GET") return Promise.resolve(jsonResponse(planWithoutGrace()));
+    // The user's balance (PP.5e), GET only: nothing is written to the billing routes unless a test answers them itself.
+    if (url.endsWith("/api/me/billing") && (init?.method ?? "GET") === "GET") return Promise.resolve(jsonResponse(billingBody()));
     if (url.endsWith("/health")) {
       if (health.kind === "network-error") return Promise.reject(new TypeError("offline"));
       if (health.kind === "pending") return new Promise<Response>(() => undefined);
