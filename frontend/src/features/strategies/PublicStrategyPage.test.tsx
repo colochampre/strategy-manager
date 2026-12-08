@@ -277,24 +277,32 @@ describe("the public page", () => {
   });
 
   it("holds the description and the figure row in one card before Performance, which keeps only the selector and the chart (S14)", async () => {
-    serve({ strategy: () => Promise.resolve(jsonResponse(publicStrategy({ id: ID, description: "Trend follower." }))) });
-    open();
+    // The record's last close is 2026-11-05 and the chart opens on 30 days: from early December that window holds no
+    // close and the chart draws its empty message instead of the curve, so the clock is held inside the record.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-17T12:00:00Z"));
+    try {
+      serve({ strategy: () => Promise.resolve(jsonResponse(publicStrategy({ id: ID, description: "Trend follower." }))) });
+      open();
 
-    const card = await screen.findByTestId("strategy-header-card");
-    const line = await within(card).findByTestId("record-line");
-    expect(within(card).getByTestId("public-description")).toHaveTextContent("Trend follower.");
-    expect(
-      within(card).getByTestId("public-description").compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    await screen.findByTestId("return-curve");
-    const performance = screen.getByRole("region", { name: i18n.t("strategies.report.title") });
-    expect(card.compareDocumentPosition(performance) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(performance).not.toContainElement(line);
-    expect(within(performance).getByRole("button", { name: "30D" })).toBeInTheDocument();
-    // The title is the chart card's own, and it replaces the old chart title, which is gone (L26).
-    expect(within(performance).getByRole("heading", { level: 2, name: "Performance" })).toBeInTheDocument();
-    expect(within(performance).queryByText(i18n.t("strategies.report.recordChartTitle"))).toBeNull();
-    expect(screen.getAllByRole("heading", { level: 2, name: "Performance" })).toHaveLength(1);
+      const card = await screen.findByTestId("strategy-header-card");
+      const line = await within(card).findByTestId("record-line");
+      expect(within(card).getByTestId("public-description")).toHaveTextContent("Trend follower.");
+      expect(
+        within(card).getByTestId("public-description").compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      await screen.findByTestId("return-curve");
+      const performance = screen.getByRole("region", { name: i18n.t("strategies.report.title") });
+      expect(card.compareDocumentPosition(performance) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(performance).not.toContainElement(line);
+      expect(within(performance).getByRole("button", { name: "30D" })).toBeInTheDocument();
+      // The title is the chart card's own, and it replaces the old chart title, which is gone (L26).
+      expect(within(performance).getByRole("heading", { level: 2, name: "Performance" })).toBeInTheDocument();
+      expect(within(performance).queryByText(i18n.t("strategies.report.recordChartTitle"))).toBeNull();
+      expect(screen.getAllByRole("heading", { level: 2, name: "Performance" })).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("leads the record's PnL with its return, wins out of trades and AuM with its currency and its subscribers (ex11)", async () => {
