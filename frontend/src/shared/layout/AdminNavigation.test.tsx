@@ -75,6 +75,7 @@ describe("what the navigation offers", () => {
       "/discrepancies",
       "/users",
       "/settings",
+      "/settings/plan",
       "/cdn-cgi/access/logout",
     ]);
   });
@@ -95,6 +96,7 @@ describe("what the navigation offers", () => {
       "/guide",
       "/exchanges",
       "/settings",
+      "/settings/plan",
       "/cdn-cgi/access/logout",
     ]);
     expect(screen.queryByRole("button", { name: "Administration" })).not.toBeInTheDocument();

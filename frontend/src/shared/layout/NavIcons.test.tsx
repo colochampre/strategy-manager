@@ -35,7 +35,7 @@ const ICONS = [
   ["button", "Strategies", "lucide-trending-up"],
   ["link", "Notifications", "lucide-bell"],
   ["button", "Administration", "lucide-shield-check"],
-  ["link", /My account/, "lucide-user"],
+  ["button", /My account/, "lucide-user"],
   ["link", "Sign out", "lucide-log-out"],
 ] as const;
 

@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, LogOut, PanelLeftClose, PanelLeftOpen, User, X } from "lucide-react";
+import { ChevronDown, ChevronUp, LogOut, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import { type ReactNode, type Ref, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { matchPath, NavLink, useLocation } from "react-router";
@@ -127,7 +127,14 @@ function Group({
   onNavigate,
   onExpandSidebar,
   upward = false,
-}: { group: NavGroup; onExpandSidebar: () => void; upward?: boolean } & Pick<BodyProps, "collapsed" | "onNavigate">) {
+  subtitle,
+}: {
+  group: NavGroup;
+  onExpandSidebar: () => void;
+  upward?: boolean;
+  /** A second line under the group's name (My account names who is signed in), kept for assistive technology when collapsed. */
+  subtitle?: string | undefined;
+} & Pick<BodyProps, "collapsed" | "onNavigate">) {
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const inside = group.children.some((child) => matchPath({ path: child.to, end: false }, pathname) !== null);
@@ -171,10 +178,22 @@ function Group({
         type="button"
         aria-expanded={shown}
         onClick={press}
-        className={cn(ROW, collapsed && ROW_COLLAPSED, inside ? "text-ink" : "text-ink-2")}
+        className={cn(
+          ROW,
+          subtitle !== undefined && "h-auto min-h-10 py-1.5",
+          collapsed && ROW_COLLAPSED,
+          inside ? "text-ink" : "text-ink-2",
+        )}
       >
         <group.icon aria-hidden="true" className={cn("size-4 shrink-0", inside && "text-gain")} />
-        <Label collapsed={collapsed}>{t(`nav.${group.labelKey}`)}</Label>
+        {subtitle === undefined ? (
+          <Label collapsed={collapsed}>{t(`nav.${group.labelKey}`)}</Label>
+        ) : (
+          <span className={cn("flex min-w-0 flex-1 flex-col leading-tight", collapsed && "sr-only")}>
+            <span className="truncate font-medium text-ink">{t(`nav.${group.labelKey}`)}</span>
+            <span className="truncate text-xs text-ink-3">{subtitle}</span>
+          </span>
+        )}
         {/* What needs the owner stays in view while the list that holds it is closed. */}
         {!shown && group.children.some((child) => child.badge) && <NavBadge corner={collapsed} />}
         {!collapsed && (
@@ -211,7 +230,7 @@ function BuildTag({ collapsed }: { collapsed: boolean }) {
 function SidebarBody({ collapsed, onNavigate, control }: BodyProps) {
   const { t } = useTranslation();
   const me = useMe().data;
-  const { main, foot, admin } = useNavigation();
+  const { main, foot, admin, account } = useNavigation();
   const setCollapsed = useSidebarStore((state) => state.setCollapsed);
   const expandSidebar = () => setCollapsed(false);
   const signedInAs = me?.displayName ?? me?.email;
@@ -261,23 +280,15 @@ function SidebarBody({ collapsed, onNavigate, control }: BodyProps) {
         {admin !== null && (
           <Group group={admin} collapsed={collapsed} onNavigate={onNavigate} onExpandSidebar={expandSidebar} upward />
         )}
-        <NavLink
-          to="/settings"
-          onClick={onNavigate}
-          className={({ isActive }) =>
-            cn(ROW, "h-auto min-h-10 py-1.5", collapsed && ROW_COLLAPSED, isActive ? "bg-panel-2 text-ink" : "text-ink-2")
-          }
-        >
-          {({ isActive }) => (
-            <>
-              <User aria-hidden="true" className={cn("size-4 shrink-0", isActive && "text-gain")} />
-              <span className={cn("flex min-w-0 flex-1 flex-col leading-tight", collapsed && "sr-only")}>
-                <span className="truncate font-medium text-ink">{t("nav.account")}</span>
-                {signedInAs !== undefined && <span className="truncate text-xs text-ink-3">{signedInAs}</span>}
-              </span>
-            </>
-          )}
-        </NavLink>
+        {/* My account opens upward into General and Plan, as the Administration group does (ex25). */}
+        <Group
+          group={account}
+          collapsed={collapsed}
+          onNavigate={onNavigate}
+          onExpandSidebar={expandSidebar}
+          upward
+          subtitle={signedInAs}
+        />
         <a href={ACCESS_LOGOUT} className={cn(ROW, collapsed && ROW_COLLAPSED, "text-ink-2")}>
           <LogOut aria-hidden="true" className="size-4 shrink-0" />
           <Label collapsed={collapsed}>{t("nav.signOut")}</Label>

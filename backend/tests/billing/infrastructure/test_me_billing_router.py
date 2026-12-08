@@ -153,6 +153,11 @@ async def test_a_new_user_reads_an_empty_balance_the_prices_and_nothing_pending(
             "PRO": {"MONTH": "10", "YEAR": "100"},
             "PREMIUM": {"MONTH": "20", "YEAR": "200"},
         },
+        "limits": {
+            "FREE": {"strategies": 2, "subscriptions": 2},
+            "PRO": {"strategies": 10, "subscriptions": 10},
+            "PREMIUM": {"strategies": 25, "subscriptions": 25},
+        },
         "auto_renew": False,
         "renewal_period": "MONTH",
         "renewal_plan": None,
@@ -197,8 +202,22 @@ async def test_the_balance_and_the_ledger_read_newest_first_with_amounts_as_stri
         "period",
         "plan_until_after",
         "network",
+        "tx_id",
         "created_at",
     }
+    assert [entry["tx_id"] for entry in body["entries"]] == ["tx-2", "tx-1"]
+
+
+async def test_only_a_payment_carries_a_transaction(client: AsyncClient, factory: Factory) -> None:
+    await _credit(factory, OTHER_EMAIL, "25", "tx-1")
+    await client.post(PURCHASE, json={"plan": "PRO", "period": "MONTH"})
+
+    entries = (await client.get(BILLING)).json()["entries"]
+
+    assert [(entry["kind"], entry["network"], entry["tx_id"]) for entry in entries] == [
+        ("PURCHASE", None, None),
+        ("PAYMENT", "TRON", "tx-1"),
+    ]
 
 
 async def test_the_ledger_is_cut_at_fifty_rows(client: AsyncClient, factory: Factory) -> None:

@@ -5,6 +5,7 @@ import { ExchangesPage } from "@/features/exchanges/ExchangesPage";
 import { GuidePage } from "@/features/guide/GuidePage";
 import { NotificationsPage } from "@/features/notifications/NotificationsPage";
 import { OverviewPage } from "@/features/overview/OverviewPage";
+import { PlanPage } from "@/features/plan/PlanPage";
 import { PrivacyPage } from "@/features/privacy/PrivacyPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
 import { ExplorePage } from "@/features/strategies/ExplorePage";
@@ -47,6 +48,7 @@ export function AppRoutes() {
         {/* The Safety events page merged into Notifications (RD.5): its old address goes there. */}
         <Route path="safety-events" element={<Navigate to="/notifications" replace />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="settings/plan" element={<PlanPage />} />
         <Route path="exchanges" element={<ExchangesPage />} />
         <Route path="guide" element={<GuidePage />} />
         <Route path="privacy" element={<PrivacyPage />} />

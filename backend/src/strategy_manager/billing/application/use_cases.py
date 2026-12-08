@@ -164,7 +164,8 @@ class CancelArmedPurchase:
 
 class MoveUp:
     """Moving to a higher plan while one runs: at once, converting the time left at the
-    ratio of the prices, charging nothing (D15). It clears a move down chosen before."""
+    ratio of the prices, charging nothing (D15). It clears a move down chosen before, and a
+    purchase armed for a lower plan."""
 
     def __init__(self, store: BillingStore, prices: Prices, commit: CommitPort) -> None:
         self._store = store
@@ -192,7 +193,14 @@ class MoveUp:
                 plan_until_after=moved.until,
             ),
         )
-        await self._store.save_account(user_id, replace(account, renewal_plan=None), now)
+        # A purchase armed for a plan below the one moved to would be refused when a payment
+        # covers it, and stay armed for good: the move up cancels it (ex25).
+        armed = account.armed
+        if armed is not None and rank(armed.plan) < rank(plan):
+            armed = None
+        await self._store.save_account(
+            user_id, replace(account, renewal_plan=None, armed=armed), now
+        )
         await self._commit.commit()
         return moved
 

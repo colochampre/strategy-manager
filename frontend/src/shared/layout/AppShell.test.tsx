@@ -334,7 +334,6 @@ describe("the Discrepancies item and its badge", () => {
       "/exchanges",
       "/discrepancies",
       "/users",
-      "/settings",
       "/cdn-cgi/access/logout",
     ]);
   });

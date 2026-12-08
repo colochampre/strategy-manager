@@ -1,17 +1,29 @@
 import { Info, TriangleAlert } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 
 import { PlanChoiceDialog } from "@/features/strategies/PlanChoiceDialog";
 import { type MyPlan, useMyPlan } from "@/shared/api/my-plan";
 import { cn } from "@/shared/lib/cn";
 import { dayText } from "@/shared/lib/day-text";
+import { PLAN_PATH } from "@/shared/layout/navItems";
+import { GAIN_OUTLINE } from "@/shared/ui/button-styles";
 
 const DAY_MS = 86_400_000;
 
 /** The amber button (ex24's `.btn.dec`): an outline in the amber's own ink, as the notice it sits in. */
 const BUTTON_DECIDE =
   "inline-flex h-9 items-center rounded-lg border border-grace/55 bg-transparent px-3.5 text-sm font-medium whitespace-nowrap text-grace-ink hover:bg-grace/10 focus-visible:outline-2 focus-visible:outline-grace";
+/** Renew, ex25's `.btn.line`: a green outline (L26), 36 px beside the amber button and 30 px beside the grey one. */
+const RENEW = cn(
+  GAIN_OUTLINE,
+  "inline-flex h-9 items-center rounded-lg px-3.5 text-sm whitespace-nowrap focus-visible:outline-2 focus-visible:outline-gain",
+);
+const RENEW_SM = cn(
+  GAIN_OUTLINE,
+  "inline-flex h-[30px] items-center rounded-lg px-[11px] text-[13px] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-gain",
+);
 /** The grey notice's button (`.btn.sm`). */
 const BUTTON_CHANGE =
   "inline-flex h-[30px] items-center rounded-lg border border-rule-strong bg-panel-2 px-[11px] text-[13px] font-medium text-ink hover:border-ink-3 focus-visible:outline-2 focus-visible:outline-gain";
@@ -107,9 +119,15 @@ export function PlanGraceNotice() {
             <span className="text-[13px] leading-normal text-ink-2">{body}</span>
           </div>
         </div>
-        <button type="button" onClick={() => setChoosing(true)} className={plan.choice_made ? BUTTON_CHANGE : BUTTON_DECIDE}>
-          {t(plan.choice_made ? "strategies.grace.change" : "strategies.grace.choose")}
-        </button>
+        <span className="flex flex-none items-center gap-2">
+          {/* Renewing is the way out that needs no choice (D10): it leads to where the plan is managed. */}
+          <Link to={PLAN_PATH} className={plan.choice_made ? RENEW_SM : RENEW}>
+            {t("strategies.grace.renew")}
+          </Link>
+          <button type="button" onClick={() => setChoosing(true)} className={plan.choice_made ? BUTTON_CHANGE : BUTTON_DECIDE}>
+            {t(plan.choice_made ? "strategies.grace.change" : "strategies.grace.choose")}
+          </button>
+        </span>
       </section>
       {choosing && (
         <PlanChoiceDialog plan={plan} fallback={fallback} stopsOn={stopsOn} onClose={() => setChoosing(false)} />

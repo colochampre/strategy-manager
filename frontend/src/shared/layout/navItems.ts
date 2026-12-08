@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Bell, BookOpen, LayoutDashboard, Link2, ShieldCheck, TrendingUp } from "lucide-react";
+import { ArrowLeftRight, Bell, BookOpen, LayoutDashboard, Link2, ShieldCheck, TrendingUp, User } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { useMe } from "@/shared/api/me";
@@ -16,7 +16,9 @@ export interface NavLinkItem {
     | "guide"
     | "discrepancies"
     | "users"
-    | "notifications";
+    | "notifications"
+    | "general"
+    | "plan";
   /** `/` and `/strategies` would otherwise stay active on every route under them. */
   end: boolean;
   /** The item carries the `NavBadge` of what needs the owner. */
@@ -25,9 +27,9 @@ export interface NavLinkItem {
 
 /** A button that opens a list of pages, as Strategies does. */
 export interface NavGroup {
-  id: "strategies" | "admin";
+  id: "strategies" | "admin" | "account";
   icon: LucideIcon;
-  labelKey: "strategies" | "admin";
+  labelKey: "strategies" | "admin" | "account";
   children: readonly NavLinkItem[];
   /** The group is open when the sidebar first draws, whatever the page. */
   openByDefault: boolean;
@@ -75,15 +77,40 @@ export const ADMIN: NavGroup = {
 };
 
 /**
- * The pages the sidebar offers this person, top part then foot (sidebar-order S1): the pages used every day first,
- * Notifications after them and the Guide last; Link exchange, a setting rather than a page, opens the foot. Until `me`
- * answers they are not the admin's, so no stranger sees them flash by.
+ * My account opens into General, the page of the person's details (`/settings`), and Plan, where the plan, the balance
+ * and the payments are managed (PP.5e, D13, ex25). Plan lives under `/settings` so the two share the account's address.
  */
-export function useNavigation(): { main: readonly (NavLeaf | NavGroup)[]; foot: NavLeaf; admin: NavGroup | null } {
+export const PLAN_PATH = "/settings/plan";
+
+export const ACCOUNT: NavGroup = {
+  id: "account",
+  icon: User,
+  labelKey: "account",
+  openByDefault: false,
+  children: [
+    // `end`: the path of Plan starts with it.
+    { to: "/settings", labelKey: "general", end: true },
+    { to: PLAN_PATH, labelKey: "plan", end: false },
+  ],
+};
+
+/**
+ * The pages the sidebar offers this person, top part then foot (sidebar-order S1): the pages used every day first,
+ * Notifications after them and the Guide last; Link exchange, a setting rather than a page, opens the foot, and My
+ * account, a group, closes it above the way out. Until `me` answers they are not the admin's, so no stranger sees them
+ * flash by.
+ */
+export function useNavigation(): {
+  main: readonly (NavLeaf | NavGroup)[];
+  foot: NavLeaf;
+  admin: NavGroup | null;
+  account: NavGroup;
+} {
   const { data } = useMe();
   return {
     main: [OVERVIEW, TRADES, STRATEGIES, NOTIFICATIONS, GUIDE],
     foot: EXCHANGES,
     admin: data?.isAdmin === true ? ADMIN : null,
+    account: ACCOUNT,
   };
 }
