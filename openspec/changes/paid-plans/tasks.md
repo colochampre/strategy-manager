@@ -468,7 +468,7 @@ The order is a first cut; each task is planned when it starts.
     - Afterwards one `plan.renewal` job was live, and its first run logged 0 renewed, 0 not done, 0 skipped and 0
       failed, with no renewal row written. The panel answered 200 and served that bundle, `GET /api/notifications`
       answered 401 without identity, and no ERROR, CRITICAL or Traceback line was logged since the restart.
-  - [ ] PP.5e (D10, D13, D18, D25) The Plan view as ex25: My account opens into General and Plan, the view itself, Renew
+  - [x] PP.5e (D10, D13, D18, D25) The Plan view as ex25: My account opens into General and Plan, the view itself, Renew
     in the grace notice, and the new notices. Risk: item 1 (a move up now cancels a purchase armed for a lower
     plan, changing stored billing state); the rest calls billing routes PP.5a-PP.5d built and verified, and adds
     read-only fields to a response. Route: one writer on Sonnet (context backstop: the parent session is long),
@@ -513,6 +513,16 @@ The order is a first cut; each task is planned when it starts.
       refused move up changed nothing by hash; a move up and a payment queued on the account lock, and in either
       order no lower plan stayed armed under a higher one, with no double draw; and every flow without an armed
       purchase gave the same rows as on `main`. Its advisory, an amount rounded down to the cent, is fixed above.
+    - The owner reviewed every state of the view on the fixture server, the grace notice on My strategies and My
+      subscriptions included, before the PR.
+
+    Delivered: PR #207, merged as `1ef18e65eb1d`.
+    - Deployed on 2026-12-08 at 14:49 UTC, 169 minutes into the 4h candle, with no migration: production and the
+      code's head both at 0060, no purchase armed at the time, both services restarted and active, and the panel
+      bundle `1ef18e65eb1d` built from a clean worktree of `main` and swapped in (pps.6).
+    - Afterwards one `plan.renewal` job was live. The panel and `/settings/plan` answered 200 and served that bundle,
+      `GET /api/me/billing` answered 401 without identity, and no ERROR, CRITICAL or Traceback line was logged since
+      the restart.
   - [ ] PP.5f (D17) The collection script, run by the owner at home. It may follow the launch: what arrives waits
     in each address.
 - [ ] PP.6 (S8, S9) The guide, the terms and the privacy policy, with its version bumped.
