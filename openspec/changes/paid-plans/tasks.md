@@ -597,7 +597,7 @@ The order is a first cut; each task is planned when it starts.
       even at `--max-cost-pct 50`, as D26 expects of a small TRON payment. TRON's send path has therefore not run
       live; it rests on the cross-checks above. The 5 USDT stay in that address until a run where collecting is
       worth it.
-- [ ] PP.6 (S8, S9, D25, D28) The guide, the terms and the privacy policy, with their versions bumped. Route: inline,
+- [x] PP.6 (S8, S9, D25, D28) The guide, the terms and the privacy policy, with their versions bumped. Route: inline,
   by the parent (one unit). Risk: none of the six items: texts, a link and two version strings; the bump asks every
   user to accept again, as intended. The content was drafted and approved before it was written (D28).
   - The Guide gains a "Your payments" card, for every user, after the exchange and author cards: choosing the
@@ -619,6 +619,14 @@ The order is a first cut; each task is planned when it starts.
   - Full gates: backend ruff, mypy and pytest green; frontend lint and vitest green.
   - The owner reviewed the payments card, the button, the terms and the privacy policy on the fixture server before
     the PR.
+
+  Delivered: PR #212, merged as `54758c07b368`.
+  - Deployed on 2026-12-09 at 16:31 UTC, 31 minutes into the 4h candle, with no migration: production and the code's
+    head both at 0060, no purchase armed at the time, both services restarted and active, and the panel bundle
+    `54758c07b368` built from a clean worktree of `main` and swapped in (pps.6).
+  - Afterwards one `plan.renewal` job was live. The panel, `/settings/plan`, `/guide` and `/terms` answered 200 and
+    served that bundle, `GET /api/me/billing` answered 401 without identity, and no ERROR, CRITICAL or Traceback line
+    was logged since the restart. Every user accepts the new terms and privacy policy at their next visit.
 - [ ] PP.7 (D27) Deferred, not scheduled: two more networks, Polygon PoS and Ethereum, beside BNB Chain and TRON.
   BNB Chain, proven end to end, and TRON already give users two ways to pay. Both new networks are EVM networks, so
   they are built as one network parameterised by chain id, USDT contract and gas coin, reusing BNB Chain's payment
