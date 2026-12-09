@@ -523,8 +523,65 @@ The order is a first cut; each task is planned when it starts.
     - Afterwards one `plan.renewal` job was live. The panel and `/settings/plan` answered 200 and served that bundle,
       `GET /api/me/billing` answered 401 without identity, and no ERROR, CRITICAL or Traceback line was logged since
       the restart.
-  - [ ] PP.5f (D17) The collection script, run by the owner at home. It may follow the launch: what arrives waits
-    in each address.
+  - [ ] PP.5f (D17, D26) The collection script, run by the owner at home. It may follow the launch: what arrives waits
+    in each address. Risk: items 1 and 2 (it signs with the seed and moves real funds, which cannot be undone; a
+    wrong address or amount loses them). Route: one writer on Sonnet (context backstop: the parent session is long),
+    then an independent verifier, then a live run by the owner on a small payment on each network before it is used
+    in earnest. Built by the rules of D26.
+    - `scripts/collect_deposits.py`, run at home, never on the server: the BIP39 mnemonic and its passphrase typed
+      without echo, as `derive_deposit_keys.py` takes them, reusing its derivation; nothing stored, no file written,
+      no private key, seed or signature printed.
+    - It takes, per network, how many addresses are assigned and the owner's destination address. The destination
+      is validated (TRON Base58Check, BNB Chain EIP-55 when mixed case) and refused when it is a deposit address in
+      that range or the gas address.
+    - It reads, for every deposit address in the range, its USDT and native balances from public endpoints, and for
+      the gas address its native balance. A network whose reads fail is skipped and says so; nothing is sent on it.
+    - Preview by default: per address, its index, address, USDT, the estimated cost of collecting it and whether it
+      is worth it; per network, the total to collect, the total cost and the gas address's balance against it.
+      `--confirm` sends.
+    - Sending, per address worth it: the gas address sends the native amount the transfer needs less what the
+      address already holds, waits for it to be confirmed, then the address sends its whole USDT balance to the
+      destination and the script waits for that receipt. A failure stops that network and prints what was sent and
+      what was not; nothing is retried blindly.
+    - The transactions are built and signed locally: BNB Chain as a legacy EIP-155 transaction (chain id 56), TRON
+      as a protobuf `Transaction` whose id is the SHA-256 of its raw data; ECDSA over secp256k1 with RFC 6979 nonces
+      and a recovery id. Nothing a remote endpoint builds is signed.
+    - `scripts/print_deposit_addresses.py` gains the count of addresses assigned per network, read on the server,
+      which the owner passes to the collection script.
+    - The payment scan reads incoming transfers only (TRON `only_to`, BNB Chain's recipient topic), so a collection
+      and its gas are never credited to anyone.
+
+    Built: `collect_deposits.py` (the command), `collection_chains.py` (the two networks' clients) and
+    `collection_signing.py` (RFC 6979 signing, RLP, EIP-155, TRON's protobuf), all under `backend/scripts/`, nothing
+    under `src/`; `derive_deposit_keys.py` shares its prompts and private derivation with them. Most rules were seen
+    RED on an assertion against stubs; three were RED on a signature or a missing raise, and two tests a stub already
+    passed are covered by the RFC 6979 vector and by mutation. Where D26 was silent:
+    - The worth-it rule needs the native coin's price in USDT, so the owner gives it at each run (`--trx-price`,
+      `--bnb-price`); no price is fetched or fixed in the code, and a wrong one can only change what is collected.
+    - When the gas address cannot pay for every address worth collecting on a network, nothing is sent on it.
+    - BNB Chain's gas limit is the node's estimate plus 20%, and its chain id is checked to be 56 before anything
+      runs; TRON's fee limit is the estimated energy at the chain's price plus 20%, and the top-up adds the
+      bandwidth and, for an address never activated, the activation fees. What the top-up leaves stays in the
+      address for the next run.
+    - A TRON transaction counts as confirmed once it is in a block, and a token transfer only when its result is
+      `SUCCESS`. A send whose answer is lost or does not match is reported as possibly on the chain, never retried,
+      and stops that network.
+    - `print_deposit_addresses.py` exits 1 when it cannot read the counts, still printing the addresses.
+    - Cross-checked in a scratch environment: EIP-155's published example byte for byte; BNB Chain transactions
+      identical to `eth-account`'s and TRON signatures identical to `tronpy`'s; the TRON encoder rebuilt 86 of 86
+      token transfers and 116 of 117 TRX transfers of a real block byte for byte (the other carries a field it never
+      emits).
+    - Backend gate: ruff, mypy and pytest green.
+    - The independent verifier found every item met and no blocker. Over a fake chain it decoded every transaction
+      the script signed with independent libraries: each top-up from the gas address to the deposit address, each
+      USDT transfer signed by the deposit address at its index to the real USDT contract, for the destination and
+      the whole balance, chain id 56, in the order top-up, confirmation, transfer. Preview and every refused
+      destination sent nothing; a failed read skipped only its network; every failed, lost or unconfirmed send
+      stopped its network with what was and was not sent; no secret appeared in any output; and the two existing
+      scripts behaved as on `main` but for the new counts. Its advisories: a mistyped mnemonic is accepted, as at
+      PP.5b, and shows empty addresses; a node answering that it already holds a transaction is reported as not on
+      the chain, which at worst leads to a second attempt that fails for lack of balance and costs its gas, never to
+      a second transfer of the funds.
 - [ ] PP.6 (S8, S9) The guide, the terms and the privacy policy, with its version bumped.
 
 ## Decisions
@@ -717,3 +774,25 @@ The order is a first cut; each task is planned when it starts.
 - D25 (2026-12-08) The "Payment guide" button of ex25's pending payment ships with PP.6, which writes the guide's
   payment section (S9): the button and what it opens arrive together. PP.5e ships without it, so the view never
   links to a guide that does not yet explain paying.
+- D26 (2026-12-08) How the collection runs, reading D17 and D21.
+  - **The gas.** A deposit address only receives USDT, and moving it needs the network's native coin. The gas comes
+    from an address of the same seed outside the deposit account, `m/44'/195'/1'/0/0` on TRON and `m/44'/60'/1'/0/0`
+    on BNB Chain, which the owner funds with a little TRX and BNB. For each address collected the script sends it the
+    native amount the transfer needs, then moves the USDT. Funding each address by hand was rejected as manual work
+    on every run, and renting TRON energy from a market as a third-party service that changes its terms. Common
+    wallets restored from the mnemonic do not show that account, so the script prints its address and balance.
+  - **The destination** is the owner's main wallet, given per network at each run and shown in the preview. It is
+    never a deposit address: every deposit address is a user's, the first one included (D23).
+  - **What is worth collecting.** An address is collected when the estimated cost of collecting it is at most a
+    share of its USDT, 10% by default (`--max-cost-pct`). On BNB Chain the cost is a few cents and every payment
+    passes; on TRON a transfer's energy is burned in TRX, so a single month's payment may wait until more arrives.
+    The cost is read from the chain at run time (TRON's energy and bandwidth prices, BNB Chain's gas price), never
+    fixed in the code.
+  - **The endpoints.** BNB Chain is read and written through a public RPC endpoint, which answers balances, nonces,
+    gas price and raw transactions without a key; TronGrid serves TRON, with `TRONGRID_API_KEY` from the environment
+    when set. No call carries the seed, a private key or anything derived from them but signed transactions and
+    public addresses.
+  - **No new dependency.** Signing is written in the code over the existing secp256k1 module, with RFC 6979 nonces
+    and low-s signatures, and pinned by EIP-155's example transaction, whose published signature is RFC 6979's;
+    the signatures and the TRON encoding are cross-checked once against independent libraries in a scratch
+    environment, as PP.5b's derivation was.

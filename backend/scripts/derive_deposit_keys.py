@@ -80,6 +80,48 @@ def _public(key: int) -> bytes:
     return secp256k1.compress(point)
 
 
+def node_at(seed: bytes, path: tuple[int, ...]) -> tuple[int, bytes]:
+    """The private key and chain code at ``path`` below the seed's master key. Whoever holds
+    them can move funds: the only caller outside this script is the owner's home collection
+    script (``collect_deposits.py``), which keeps them in memory."""
+    digest = hmac.new(b"Bitcoin seed", seed, hashlib.sha512).digest()
+    key, chain = int.from_bytes(digest[:32], "big"), digest[32:]
+    for index in path:
+        key, chain = _child(key, chain, index)
+    return key, chain
+
+
+def child_key(node: tuple[int, bytes], index: int) -> int:
+    """The private key at ``index`` below a node from ``node_at``."""
+    return _child(node[0], node[1], index)[0]
+
+
+def private_key_at(seed: bytes, path: tuple[int, ...]) -> int:
+    return node_at(seed, path)[0]
+
+
+def read_seed() -> bytes | None:
+    """Ask for the mnemonic and the passphrase WITHOUT echo and return the BIP39 seed, or
+    ``None`` (after saying why on stderr) when the answers cannot be used. Shared with the
+    collection script, so both ask the same questions and refuse the same mistakes."""
+    mnemonic = getpass.getpass("BIP39 mnemonic (not shown): ")
+    passphrase = getpass.getpass(
+        "BIP39 passphrase, NOT the mnemonic again. Most wallets, Trust Wallet among them, "
+        "use none: press Enter (not shown): "
+    )
+    if not mnemonic.strip():
+        print("No mnemonic given.", file=sys.stderr)
+        return None
+    if passphrase and _words(passphrase) == _words(mnemonic):
+        print(
+            "The passphrase is the mnemonic again: that would give the keys of another "
+            "wallet. Run it again and press Enter at the passphrase.",
+            file=sys.stderr,
+        )
+        return None
+    return seed_from_mnemonic(mnemonic, passphrase)
+
+
 def xpub_at(seed: bytes, path: tuple[int, ...]) -> str:
     """The ``xpub`` at ``path`` (an index at or above 2^31 is hardened) below the seed's
     master key."""
@@ -119,23 +161,11 @@ def _words(text: str) -> list[str]:
 
 
 def main() -> int:
-    mnemonic = getpass.getpass("BIP39 mnemonic (not shown): ")
-    passphrase = getpass.getpass(
-        "BIP39 passphrase, NOT the mnemonic again. Most wallets, Trust Wallet among them, "
-        "use none: press Enter (not shown): "
-    )
-    if not mnemonic.strip():
-        print("No mnemonic given.", file=sys.stderr)
-        return 1
-    if passphrase and _words(passphrase) == _words(mnemonic):
-        print(
-            "The passphrase is the mnemonic again: that would give the keys of another "
-            "wallet. Run it again and press Enter at the passphrase.",
-            file=sys.stderr,
-        )
+    seed = read_seed()
+    if seed is None:
         return 1
     print()
-    print("\n".join(render(seed_from_mnemonic(mnemonic, passphrase))))
+    print("\n".join(render(seed)))
     return 0
 
 

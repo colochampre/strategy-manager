@@ -13,6 +13,8 @@ from pathlib import Path
 import derive_deposit_keys as script
 import pytest
 
+from strategy_manager.billing.domain import secp256k1
+from strategy_manager.billing.domain.deposit import Network, bsc_address, tron_address
 from tests.billing.domain.test_deposit import (
     BSC_ADDRESSES,
     BSC_XPUB,
@@ -155,3 +157,68 @@ def test_main_asks_without_echo_prints_the_report_and_writes_no_file(
     assert TRON_ADDRESSES[0] in out.out and BSC_ADDRESSES[0] in out.out
     assert "abandon" not in out.out + out.err  # the mnemonic is never printed
     assert os.listdir(tmp_path) == []  # and nothing is written
+
+
+# Pinned against an independent implementation (eth-account's HD wallet, and tronpy for the
+# TRON form), run once in a scratch environment for the published mnemonic: the gas account of
+# paid-plans D26 sits at account 1, outside the deposit account 0.
+GAS_BSC = "0x78839F6054d7ed13918bAe0473BA31b1Ca9D7265"
+GAS_TRON = "TLrpNTBuCpGMrB9TyVwgEhNVRhtWEQPHh4"
+
+
+def _address_of(key: int, network: Network) -> str:
+    point = secp256k1.multiply(secp256k1.G, key)
+    assert point is not None
+    compressed = secp256k1.compress(point)
+    return tron_address(compressed) if network is Network.TRON else bsc_address(compressed)
+
+
+def test_the_private_key_at_a_path_gives_the_gas_and_the_deposit_addresses() -> None:
+    seed = script.seed_from_mnemonic(MNEMONIC, "")
+
+    gas_bsc = script.private_key_at(seed, (H + 44, H + 60, H + 1, 0, 0))
+    gas_tron = script.private_key_at(seed, (H + 44, H + 195, H + 1, 0, 0))
+    deposit_bsc = script.private_key_at(seed, (H + 44, H + 60, H + 0, 0, 3))
+
+    assert _address_of(gas_bsc, Network.BSC) == GAS_BSC
+    assert _address_of(gas_tron, Network.TRON) == GAS_TRON
+    assert _address_of(deposit_bsc, Network.BSC) == BSC_ADDRESSES[3]
+
+
+def test_a_child_of_a_private_node_is_the_key_at_that_index() -> None:
+    seed = script.seed_from_mnemonic(MNEMONIC, "")
+    node = script.node_at(seed, (H + 44, H + 195, H + 0, 0))
+
+    keys = [script.child_key(node, index) for index in range(5)]
+
+    assert [_address_of(key, Network.TRON) for key in keys] == TRON_ADDRESSES
+    assert keys[3] == script.private_key_at(seed, (H + 44, H + 195, H + 0, 0, 3))
+
+
+def test_read_seed_asks_without_echo_and_returns_the_seed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _answering(monkeypatch, MNEMONIC, "")
+
+    assert script.read_seed() == script.seed_from_mnemonic(MNEMONIC, "")
+
+
+def test_read_seed_refuses_the_mnemonic_again_and_says_so_on_stderr(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _answering(monkeypatch, MNEMONIC, MNEMONIC)
+
+    assert script.read_seed() is None
+
+    out = capsys.readouterr()
+    assert "passphrase is the mnemonic again" in out.err
+    assert "abandon" not in out.out + out.err
+
+
+def test_read_seed_refuses_an_empty_mnemonic(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _answering(monkeypatch, "  ", "")
+
+    assert script.read_seed() is None
+    assert "No mnemonic given" in capsys.readouterr().err
