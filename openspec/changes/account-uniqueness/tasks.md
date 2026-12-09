@@ -37,6 +37,15 @@ order. Runners: backend `uv run pytest`, frontend `npm test`; strict TDD.
     shows the second waits (`not task.done()`, a lock wait in `pg_locks`), then is refused once the first commits. The
     existing refusals (`PROFILE_ALREADY_GIVEN`, `PROFILE_INVALID`) keep their own tests, which stay green. One
     existing router test gave two users one CUIT and now gives each its own.
+    Verified: an independent verifier passed the logic (only `give` and the account deletion write `cuit`, and the
+    deletion clears it; a refusal stores neither the profile nor an acceptance) and found that `users` outlives other
+    modules' truncates, so tests in `tests/admin` and `tests/identity` that left a user with one shared CUIT collided
+    depending on the order they ran in. Each module that keeps users now has a CUIT of its own; both orders pass.
+    Gates: ruff, mypy, the full backend suite (one unrelated concurrency test,
+    `test_archive_vs_allocate_concurrency.py::test_disable_wins_lock_first_allocation_in_lock_reread_sees_disabled_skips`,
+    failed once under the full suite's load and passed five runs out of five alone), `npm run lint` and the full
+    frontend suite. Advisories left open: a refused sign-up writes no log line, and no test pins that `give`
+    re-raises an unrelated integrity error.
 - [ ] AU.2 (S2, S3, S4, D2-D4) One user per exchange account. Risk: items 1, 2 and 3. Route as AU.1. Planned when it
   starts.
 
