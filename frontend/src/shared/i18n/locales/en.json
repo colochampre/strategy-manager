@@ -1790,6 +1790,7 @@
     "submit": "Continue",
     "versionChanged": "The terms or the privacy policy changed while you filled this in. Read them and tick the box again.",
     "alreadyGiven": "Your details were already saved.",
+    "cuitTaken": "This CUIT is already registered in another account. If it is yours, write to {{contact}}.",
     "failed": "Your details could not be saved. Try again.",
     "again": {
       "title": "The terms have changed",

@@ -7,6 +7,7 @@ import { ProfileGate } from "@/features/sign-up/ProfileGate";
 import i18n from "@/shared/i18n";
 import en from "@/shared/i18n/locales/en.json";
 import es from "@/shared/i18n/locales/es.json";
+import { LEGAL_CONTACT } from "@/shared/legal/LegalDocument";
 import { jsonResponse, renderAt } from "@/test/harness";
 
 const VERSIONS = { terms: "terms-2", privacy: "privacy-5" };
@@ -282,6 +283,26 @@ describe("ProfileGate (public-site LS2, LS6)", () => {
 
     expect(await screen.findByText(message)).toBeInTheDocument();
     expect(screen.queryByText("the panel")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["en", en.signUp.cuitTaken],
+    ["es", es.signUp.cuitTaken],
+  ])("says in %s that the CUIT is registered in another account, and where to write", async (locale, copy) => {
+    const server: Server = { status: "MISSING", versions: VERSIONS };
+    serve(server);
+    renderGate();
+    await fillWholeForm();
+    server.refusal = { status: 409, detail: { error: "CUIT_TAKEN", message: "m" } };
+
+    fireEvent.click(submit());
+    await i18n.changeLanguage(locale);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(copy.replace("{{contact}}", LEGAL_CONTACT));
+    expect(alert).not.toHaveTextContent("{{");
+    expect(screen.queryByText("the panel")).not.toBeInTheDocument();
+    expect(screen.getByDisplayValue("Ana")).toBeInTheDocument();
   });
 
   it("says so when the details could not be saved", async () => {

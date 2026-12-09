@@ -280,6 +280,7 @@ export type GiveProfileResult =
   | { kind: "unticked"; field: Declaration }
   | { kind: "versionChanged" }
   | { kind: "alreadyGiven" }
+  | { kind: "cuitTaken" }
   | { kind: "unauthorized" }
   | { kind: "unknown" };
 
@@ -311,6 +312,8 @@ function profileRefusalFrom(error: ApiError): GiveProfileResult {
       return { kind: "versionChanged" };
     case "PROFILE_ALREADY_GIVEN":
       return { kind: "alreadyGiven" };
+    case "CUIT_TAKEN":
+      return { kind: "cuitTaken" };
     default:
       return { kind: "unknown" };
   }

@@ -8,7 +8,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from strategy_manager.identity.application.ports import DisplayNameTakenError
+from strategy_manager.identity.application.ports import CuitTakenError, DisplayNameTakenError
 from strategy_manager.identity.domain.legal import LegalVersions
 from strategy_manager.identity.domain.plan import Plan
 from strategy_manager.identity.domain.profile import Profile
@@ -21,6 +21,7 @@ from strategy_manager.identity.infrastructure.models import (
 from strategy_manager.shared.domain.mode import Mode
 
 _NAME_INDEX = "ux_users_display_name_lower"
+_CUIT_INDEX = "ux_users_cuit"
 
 
 class SqlAlchemyUserRepository:
@@ -100,19 +101,27 @@ class SqlAlchemyUserRepository:
 
     async def give(self, user_id: UUID, profile: Profile, declared_at: datetime) -> bool:
         """One conditional UPDATE: of two forms sent at once, the second waits on the
-        first's row lock, then re-reads ``cuit`` as set and matches nothing."""
-        result = await self._session.execute(
-            update(UserRow)
-            .where(UserRow.id == user_id, UserRow.cuit.is_(None))
-            .values(
-                first_name=profile.first_name,
-                last_name=profile.last_name,
-                cuit=profile.cuit,
-                country=profile.country,
-                adult_declared_at=declared_at,
-                truthful_declared_at=declared_at,
+        first's row lock, then re-reads ``cuit`` as set and matches nothing. Of two
+        accounts giving one CUIT, the second waits on the first's entry in
+        ``ux_users_cuit`` and fails on it: ``CuitTakenError``. Only that index: any
+        other failure stays a defect. The session is left failed; the caller rolls back."""
+        try:
+            result = await self._session.execute(
+                update(UserRow)
+                .where(UserRow.id == user_id, UserRow.cuit.is_(None))
+                .values(
+                    first_name=profile.first_name,
+                    last_name=profile.last_name,
+                    cuit=profile.cuit,
+                    country=profile.country,
+                    adult_declared_at=declared_at,
+                    truthful_declared_at=declared_at,
+                )
             )
-        )
+        except IntegrityError as error:
+            if getattr(error.orig.__cause__, "constraint_name", None) == _CUIT_INDEX:  # type: ignore[union-attr]
+                raise CuitTakenError from error
+            raise
         return bool(result.rowcount)  # type: ignore[attr-defined]
 
     async def correct_name(self, user_id: UUID, first_name: str, last_name: str) -> bool:

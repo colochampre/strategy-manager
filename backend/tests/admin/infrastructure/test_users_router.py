@@ -233,7 +233,8 @@ async def test_a_signed_up_user_is_listed_with_the_identity_they_gave(
     other_id, other_email = await _user(pg_session_factory)
     async with pg_session_factory() as session:
         for each, first, last, cuit in (
-            (user_id, "Ana María", "Pérez", "20123456786"),
+            # CUITs of this file alone: ``users`` outlives the truncates (``ux_users_cuit``).
+            (user_id, "Ana María", "Pérez", "20555555556"),
             (other_id, "Juan", "Gómez", "27111111117"),
         ):
             await session.execute(
@@ -252,7 +253,7 @@ async def test_a_signed_up_user_is_listed_with_the_identity_they_gave(
     assert identity == {
         "first_name": "Ana María",
         "last_name": "Pérez",
-        "cuit": "20123456786",
+        "cuit": "20555555556",
         "country": "AR",
     }
     assert set(identity) == IDENTITY_KEYS
@@ -271,7 +272,7 @@ async def test_another_user_is_not_shown_anyones_identity(
         await session.execute(
             text(
                 "UPDATE users SET first_name = 'Ana', last_name = 'Pérez', "
-                "cuit = '20123456786', country = 'AR', adult_declared_at = now(), "
+                "cuit = '20444444445', country = 'AR', adult_declared_at = now(), "
                 "truthful_declared_at = now() WHERE id = :id"
             ),
             {"id": user_id},
@@ -281,7 +282,7 @@ async def test_another_user_is_not_shown_anyones_identity(
     response = await admin.get(USERS, headers=OTHER_HEADERS)
 
     assert response.status_code == 403, response.text
-    assert "20123456786" not in response.text
+    assert "20444444445" not in response.text
 
 
 async def test_no_assertion_or_a_forged_one_gets_no_identity(
@@ -296,7 +297,7 @@ async def test_no_assertion_or_a_forged_one_gets_no_identity(
         await session.execute(
             text(
                 "UPDATE users SET first_name = 'Ana', last_name = 'Pérez', "
-                "cuit = '20123456786', country = 'AR', adult_declared_at = now(), "
+                "cuit = '23123456785', country = 'AR', adult_declared_at = now(), "
                 "truthful_declared_at = now() WHERE id = :id"
             ),
             {"id": user_id},
@@ -314,7 +315,7 @@ async def test_no_assertion_or_a_forged_one_gets_no_identity(
             response = await bare.get(USERS, headers=headers)
 
             assert response.status_code == 401, response.text
-            assert "20123456786" not in response.text
+            assert "23123456785" not in response.text
 
 
 async def test_the_body_holds_no_amount_and_no_performance(

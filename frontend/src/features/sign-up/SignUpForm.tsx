@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { AcceptanceBox, SubmitButton, useAcceptance } from "@/features/sign-up/AcceptanceBox";
 import { cuitState } from "@/features/sign-up/cuit";
 import { type GiveProfileResult, type LegalVersions, type ProfileField, useGiveProfile } from "@/shared/api/me";
+import { LEGAL_CONTACT } from "@/shared/legal/LegalDocument";
 
 const FIELD =
   "min-h-11 w-full min-w-0 rounded-md border border-rule bg-ground px-3 text-sm text-ink focus-visible:outline-2 focus-visible:outline-gain";
@@ -24,6 +25,8 @@ function failureKey(result: GiveProfileResult): string | null {
       return "signUp.notServed";
     case "alreadyGiven":
       return "signUp.alreadyGiven";
+    case "cuitTaken":
+      return "signUp.cuitTaken";
     default:
       return "signUp.failed";
   }
@@ -158,7 +161,7 @@ export function SignUpForm({ versions }: { versions: LegalVersions }) {
 
       {(failure ?? (acceptance.outdated ? "signUp.versionChanged" : null)) !== null && (
         <p role="alert" className="text-sm text-loss">
-          {t(failure ?? "signUp.versionChanged")}
+          {t(failure ?? "signUp.versionChanged", { contact: LEGAL_CONTACT })}
         </p>
       )}
       <SubmitButton disabled={!complete || give.isPending} busy={give.isPending} />
