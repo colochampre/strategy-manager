@@ -18,7 +18,11 @@ The steps run in this order, and the order is the safety property:
    or finds this key when it takes the lock. After the venue call, because a lock is
    never held across exchange latency. A key that can trade skips this step: nothing
    it supersedes leaves a position without a key.
-5. Store with supersede. ``validated_at`` and each confirmation's timestamp are
+5. Store with supersede, and with the key's identity (account-uniqueness S2): the
+   fingerprint of the key and, where the venue named it, the account the key
+   belongs to. Another user's active key for the same exchange account refuses it
+   as ``EXCHANGE_ACCOUNT_TAKEN``; the same user's re-save or rotation supersedes
+   their own row first and never collides. ``validated_at`` and each confirmation's timestamp are
    stamped from the clock in ONE reading, so they are the same instant and
    ``evaluate_key`` stays pure. A rotation deactivates the previous row and
    keeps it; nothing about the previous key is inherited.
@@ -51,6 +55,7 @@ from strategy_manager.accounts.application.ports import (
     CapitalPoolWriterPort,
     CommitPort,
     CredentialWriterPort,
+    KeyFingerprintPort,
     KeyInspectorRegistryPort,
     PoolLockPort,
     RealExposurePort,
@@ -58,10 +63,12 @@ from strategy_manager.accounts.application.ports import (
 from strategy_manager.accounts.domain.errors import (
     AccountDeleted,
     ConcurrentCredentialSave,
+    ExchangeAccountTaken,
     KeyRejected,
     VenueUnreachable,
 )
 from strategy_manager.accounts.domain.exchange_credential import (
+    CredentialIdentity,
     ExchangeCredential,
     FactSource,
     KeyFacts,
@@ -70,6 +77,7 @@ from strategy_manager.accounts.domain.key_policy import (
     KeyAccepted,
     KeyRefused,
     OwnerConfirmations,
+    PermissionSnapshot,
     check_confirmations,
     evaluate_key,
 )
@@ -90,6 +98,7 @@ class SaveOutcome(StrEnum):
     CONCURRENT_SAVE = "CONCURRENT_SAVE"
     EXCHANGE_HOLDS_REAL_EXPOSURE = "EXCHANGE_HOLDS_REAL_EXPOSURE"
     ACCOUNT_DELETED = "ACCOUNT_DELETED"
+    EXCHANGE_ACCOUNT_TAKEN = "EXCHANGE_ACCOUNT_TAKEN"
 
 
 @dataclass(frozen=True, slots=True)
@@ -126,6 +135,8 @@ class SaveCredential:
         clock: ClockPort,
         pool_lock: PoolLockPort,
         exposure: RealExposurePort,
+        *,
+        fingerprinter: KeyFingerprintPort,
     ) -> None:
         self._inspectors = inspectors
         self._writer = writer
@@ -134,6 +145,7 @@ class SaveCredential:
         self._clock = clock
         self._pool_lock = pool_lock
         self._exposure = exposure
+        self._fingerprinter = fingerprinter
 
     async def execute(
         self,
@@ -179,9 +191,17 @@ class SaveCredential:
 
         facts = self._stamp(verdict)
         try:
-            await self._writer.store(user_id, credential, facts)
+            await self._writer.store(
+                user_id, credential, facts, self._identity_of(credential, snapshot)
+            )
         except ConcurrentCredentialSave as exc:
             return self._refused_with(exchange, SaveOutcome.CONCURRENT_SAVE, str(exc))
+        except ExchangeAccountTaken:
+            return self._refused_with(
+                exchange,
+                SaveOutcome.EXCHANGE_ACCOUNT_TAKEN,
+                f"another user already holds this {exchange} account; nothing was stored",
+            )
         except AccountDeleted as exc:
             return self._refused_with(exchange, SaveOutcome.ACCOUNT_DELETED, str(exc))
         # Decision 21: the same transaction as the credential, after it. Nothing
@@ -200,6 +220,18 @@ class SaveCredential:
                 pool.settlement_currency.value,
             )
         return Saved(last4=credential.last4, facts=facts, warnings=verdict.warnings)
+
+    def _identity_of(
+        self, credential: ExchangeCredential, snapshot: PermissionSnapshot
+    ) -> CredentialIdentity:
+        """What the vault compares across users (S2): the key's fingerprint and,
+        where the venue named it, the account the key belongs to. Every save has
+        one: a fingerprinter is required, because a key saved without its
+        fingerprint is compared with nobody's (D5)."""
+        return CredentialIdentity(
+            api_key_fingerprint=self._fingerprinter.fingerprint(credential.api_key),
+            exchange_account_id=snapshot.account_id,
+        )
 
     def _stamp(self, verdict: KeyAccepted) -> KeyFacts:
         """One clock reading for every timestamp: they are the same instant."""

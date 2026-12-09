@@ -8,7 +8,7 @@ import { LegalDocument, type LegalSection } from "@/shared/legal/LegalDocument";
 const SECTIONS: ReadonlyArray<LegalSection> = [
   { id: "who", paragraphs: ["body"] },
   { id: "service", paragraphs: ["body", "custody", "modes", "how"] },
-  { id: "eligibility", paragraphs: ["body", "data", "false"] },
+  { id: "eligibility", paragraphs: ["body", "data", "oneAccount", "false"] },
   {
     id: "commitments",
     paragraphs: ["intro"],

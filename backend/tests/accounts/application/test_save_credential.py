@@ -58,7 +58,11 @@ from strategy_manager.accounts.infrastructure.credential_vault import (
 )
 from strategy_manager.accounts.infrastructure.models import CapitalPoolRow, ExchangeCredentialRow
 from strategy_manager.execution.infrastructure.live_exposure import SqlAlchemyLiveExposure
-from strategy_manager.shared.infrastructure.crypto import MASTER_KEY_BYTES, EnvelopeCipher
+from strategy_manager.shared.infrastructure.crypto import (
+    MASTER_KEY_BYTES,
+    EnvelopeCipher,
+    KeyFingerprinter,
+)
 from strategy_manager.strategies.infrastructure.pool_lock_adapter import PoolLockAdapter
 from tests.accounts.fakes import (
     BINANCE_KEY,
@@ -78,6 +82,7 @@ from tests.accounts.fakes import (
     RecordingPoolWriter,
     RecordingWriter,
     TickingClock,
+    any_fingerprinter,
     as_pools,
     as_writer,
     binance_credential,
@@ -106,6 +111,7 @@ class Harness:
         events: list[str] | None = None,
         user_id: UUID = OWNER_ID,
         real: tuple[str, ...] = (),
+        fingerprinter: KeyFingerprinter | None = None,
     ) -> None:
         self.user_id = user_id
         self.inspector = inspector
@@ -122,6 +128,7 @@ class Harness:
             clock or TickingClock(),
             self.lock,
             self.exposure,
+            fingerprinter=fingerprinter or any_fingerprinter(),
         )
 
     async def save(
@@ -531,6 +538,7 @@ def _real_use_case(
         clock,
         PoolLockAdapter(session),
         SqlAlchemyLiveExposure(session),
+        fingerprinter=any_fingerprinter(),
     )
 
 
@@ -976,6 +984,7 @@ async def test_first_key_saved_for_exchange_enables_its_pool_same_transaction(
             clock,
             PoolLockAdapter(session),
             SqlAlchemyLiveExposure(session),
+            fingerprinter=any_fingerprinter(),
         )
         _saved(await use_case.execute(OWNER_ID, binance_credential(), BOTH))
 
@@ -1129,6 +1138,7 @@ async def test_a_pool_write_that_fails_leaves_no_credential_committed(
             clock,
             PoolLockAdapter(session),
             SqlAlchemyLiveExposure(session),
+            fingerprinter=any_fingerprinter(),
         )
         with pytest.raises(RuntimeError, match="pool write failed"):
             await use_case.execute(OWNER_ID, bybit_credential(), NEITHER)

@@ -46,8 +46,59 @@ order. Runners: backend `uv run pytest`, frontend `npm test`; strict TDD.
     failed once under the full suite's load and passed five runs out of five alone), `npm run lint` and the full
     frontend suite. Advisories left open: a refused sign-up writes no log line, and no test pins that `give`
     re-raises an unrelated integrity error.
-- [ ] AU.2 (S2, S3, S4, D2-D4) One user per exchange account. Risk: items 1, 2 and 3. Route as AU.1. Planned when it
-  starts.
+- [ ] AU.2 (S2, S3, S4, D2-D5) One user per exchange account. Risk: items 1 (a migration adding columns and two
+  unique indexes to `exchange_credentials`), 2 (credentials and a new server secret) and 3 (a new refusal of
+  `PUT /credentials/{exchange}`). Route: one writer on Sonnet (context backstop); the parent runs the full gates, then
+  an independent verifier.
+  - A setting `credential_fingerprint_key` (base64, 32 bytes). Unset or unusable, the save answers 503 and logs one
+    ERROR, as an unusable master key does (D5).
+  - Migration 0062: `exchange_credentials.api_key_fingerprint` (hex HMAC-SHA256 of the API key under that secret)
+    and `exchange_credentials.exchange_account_id` (Bybit's `userID`), both nullable (rows saved before carry neither
+    until the backfill), and two partial unique indexes, on `(exchange, api_key_fingerprint)` and on
+    `(exchange, exchange_account_id)`, each `WHERE is_active` and the column not null. Mirrored in the model.
+  - The Bybit inspector reads `userID` from the `query-api` payload it already fetches; a payload without it saves
+    the key with its fingerprint only and logs a WARNING (D3).
+  - The vault stores both; a violation of either index becomes the outcome `EXCHANGE_ACCOUNT_TAKEN`, 409. The same
+    user's re-save or rotation supersedes their own row first, so it never collides with itself.
+  - The panel's key form shows the refusal in both locales.
+  - `backend/scripts/backfill_credential_identity.py` (D4): previews by default, `--confirm` writes; prints counts
+    only.
+  - The terms say one account per person and each exchange account in one user only; the privacy policy says what
+    is kept (a fingerprint of the key, the Bybit account id) and why. Both versions bumped.
+  - A refused sign-up (`CUIT_TAKEN`) logs one INFO line naming no CUIT (an AU.1 advisory).
+
+    Built: migration 0062 and the model's two columns and indexes
+    (`ux_exchange_credentials_active_key_fingerprint`, `ux_exchange_credentials_active_exchange_account`);
+    `KeyFingerprinter` beside `EnvelopeCipher` (HMAC-SHA256 hex, a 32-byte base64 secret validated like the master
+    key); the setting `credential_fingerprint_key`; `PermissionSnapshot.account_id`, read by the Bybit inspector from
+    `userID` of the `query-api` payload it already fetched (an integer or a numeric string; absent or unusable gives
+    `None` and one WARNING naming no id). `SaveCredential` takes the fingerprinter as an optional keyword and hands
+    the vault a `CredentialIdentity`; the vault stores both values and maps a violation of either index, recognised
+    by constraint name, to `ExchangeAccountTaken`, which the use case answers as `EXCHANGE_ACCOUNT_TAKEN` (409, a
+    detail naming only the exchange). The route builds the fingerprinter through `fingerprinter_or_503` and
+    `save_credential_for(session, settings)`, split from `get_save_credential` so a test hands it its own `Settings`.
+    The key form shows `accountTaken` in both locales; the terms (`eligibility.oneAccount`) and the privacy policy
+    (`stores.keyIdentity`, `retention.keyIdentity`) say it, and the versions are bumped to terms `draft-3` and
+    privacy `draft-16`. `scripts/backfill_credential_identity.py` previews by default and writes with `--confirm`,
+    prints counts per exchange, skips and counts a row that would collide, and fills only NULL columns. The refused
+    sign-up logs one INFO line.
+    Revised before review: the fingerprinter, first optional on the use case, is required, because the store
+    scripts (`credential_cli.py`) built the use case without one and saved keys compared with nobody's, against D5.
+    The scripts now refuse to start without a usable `CREDENTIAL_FINGERPRINT_KEY`, as the route answers 503 (RED on
+    `saver is None`); the tests take their own `Settings` instead of changing the process's. The privacy retention
+    line said the identity goes "with the key", but a deleted or replaced key's row is kept, deactivated, until the
+    account is deleted; it now says so. `store_pionex_credentials.py` still writes the vault directly with no
+    identity: no Pionex adapter places orders (see "Open risks" in `CLAUDE.md`).
+    Choices where the spec was silent: a Bybit account id the backfill
+    cannot read still gets its fingerprint and is retried by the next run; the backfill leaves `updated_at` alone.
+    RED seen on an assertion for the vault refusals, the stored identity, the use case's identity and refusal, the
+    inspector's account id and warning, the migration's columns and indexes, the log line, the version pins and the
+    legal pages; the frontend mapping and form text pass only with the entry present (removing it fails three
+    tests). The tests that passed at once were proven by mutation on the indexes: dropping `is_active` from the
+    predicate failed the re-save and the deactivated-key tests; `NULLS NOT DISTINCT` failed the no-identity test and,
+    on the migration, the NULL test; dropping `exchange` from the key failed the other-exchange tests; removing
+    `fingerprinter=` from the wiring failed the wiring tests; dropping the new `OUTCOME_STATUS` entry failed the
+    coverage test.
 
 ## Decisions
 
@@ -65,3 +116,7 @@ order. Runners: backend `uv run pytest`, frontend `npm test`; strict TDD.
   it: refusing it would refuse every key the day the payload changes.
 - D4 (2026-12-09) **Existing keys are backfilled by a script the owner runs on the server**, which opens each active
   key from the vault, as the probes do, and, on Bybit, reads its account id with that key.
+- D5 (2026-12-09) **Without its secret, no key is saved.** A save that cannot compute the fingerprint answers 503,
+  as one without a usable master key does, instead of saving a key nothing compares: a missing setting would
+  otherwise switch the rule off without a word. The secret is generated on the server, into its `.env`, before the
+  deploy, and never printed.

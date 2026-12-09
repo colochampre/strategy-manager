@@ -21,6 +21,8 @@ database's own integrity becomes the only thing stopping a swap.
 
 import base64
 import binascii
+import hashlib
+import hmac
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -31,6 +33,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from strategy_manager.shared.domain.errors import InvariantViolation
 
 MASTER_KEY_BYTES = 32
+FINGERPRINT_SECRET_BYTES = 32
 NONCE_BYTES = 12
 
 
@@ -141,6 +144,42 @@ class EnvelopeCipher:
             opened[name] = plaintext.decode("utf-8")
 
         return opened
+
+
+class KeyFingerprinter:
+    """A keyed hash of an API key (account-uniqueness D2): HMAC-SHA256 over the
+    key's UTF-8 bytes, as lower-case hex.
+
+    It lets the vault tell that two users saved the same key without storing the
+    key. The secret is the server's own (``CREDENTIAL_FINGERPRINT_KEY``), never
+    the master key: the fingerprints reveal nothing without it, and rotating the
+    master key changes none of them. Nothing here returns, logs or keeps the key.
+    """
+
+    def __init__(self, secret: bytes) -> None:
+        if len(secret) != FINGERPRINT_SECRET_BYTES:
+            raise InvariantViolation(
+                f"CREDENTIAL_FINGERPRINT_KEY must be {FINGERPRINT_SECRET_BYTES} bytes, "
+                f"got {len(secret)}"
+            )
+        self._secret = secret
+
+    @classmethod
+    def from_base64(cls, encoded: str) -> "KeyFingerprinter":
+        """Builds a fingerprinter from the base64 form stored in the environment."""
+        if not encoded:
+            raise InvariantViolation(
+                "CREDENTIAL_FINGERPRINT_KEY is not set; a credential cannot be "
+                "saved without it"
+            )
+        try:
+            secret = base64.b64decode(encoded, validate=True)
+        except (ValueError, binascii.Error):
+            raise InvariantViolation("CREDENTIAL_FINGERPRINT_KEY is not valid base64") from None
+        return cls(secret)
+
+    def fingerprint(self, api_key: str) -> str:
+        return hmac.new(self._secret, api_key.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
 def _nonce() -> bytes:

@@ -65,10 +65,14 @@ class PermissionSnapshot:
     say (or said it in a shape that cannot be trusted), never "no".
 
     Both are ``None`` for Binance, whose inspector cannot observe them.
+
+    ``account_id`` is the venue's own identifier of the account the key belongs
+    to (Bybit's ``userID``), or ``None`` when the venue did not say. Never log it.
     """
 
     wallet_permissions: frozenset[str] | None = None
     read_only: bool | None = None
+    account_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

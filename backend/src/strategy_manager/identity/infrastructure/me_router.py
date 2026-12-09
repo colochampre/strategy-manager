@@ -274,6 +274,9 @@ async def give_profile(
         ) from exc
     except CuitTakenError as exc:
         await session.rollback()
+        # Names neither the CUIT nor the e-mail: one line, so a refused sign-up
+        # is visible without the log holding who it was.
+        logger.info("sign-up refused: CUIT already held by another account")
         raise HTTPException(
             status_code=409,
             detail={

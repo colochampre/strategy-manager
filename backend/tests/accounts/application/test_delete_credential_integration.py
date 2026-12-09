@@ -76,6 +76,7 @@ from tests.accounts.fakes import (
     TRADING_SNAPSHOT,
     RecordingInspector,
     TickingClock,
+    any_fingerprinter,
     registry_for,
 )
 from tests.accounts.pool_seed import (
@@ -497,6 +498,7 @@ async def test_replacing_a_key_rotation_never_runs_this_precondition_even_with_e
             clock,
             PoolLockAdapter(session),
             SqlAlchemyLiveExposure(session),
+            fingerprinter=any_fingerprinter(),
         ).execute(
             OWNER_ID,
             ExchangeCredential(

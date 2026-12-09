@@ -94,6 +94,11 @@ class Settings(BaseSettings):
     # 32 bytes, base64-encoded.
     master_encryption_key: str = Field(default="")
 
+    # Secret of the HMAC that fingerprints an API key (account-uniqueness D2):
+    # 32 bytes, base64-encoded, and NOT the master key, so rotating the master
+    # key changes no fingerprint. Without a usable one no key is saved (D5).
+    credential_fingerprint_key: str = Field(default="")
+
     # Pionex REST API. Spot lives under /api/v1/ and futures under /uapi/v1/
     # on this same host; they are separate base paths, not separate hosts.
     pionex_base_url: str = Field(default="https://api.pionex.com")

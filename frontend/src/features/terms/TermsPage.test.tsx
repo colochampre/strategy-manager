@@ -122,6 +122,22 @@ describe("terms of service page", () => {
     expect(screen.getByText(/suspend or close an account whose data is false/)).toBeInTheDocument();
   });
 
+  it("says each person holds one account and an exchange account is linked to one user only, in both locales (AU.2)", async () => {
+    const { unmount } = renderAt(<TermsPage />);
+    const paragraph = screen.getByText(/^Each person may hold one account\./);
+    expect(paragraph).toHaveTextContent(
+      "Each person may hold one account. An exchange account, with its API keys, may be linked to one user only: if another user has already linked it, saving its key is refused.",
+    );
+    expect(paragraph.previousElementSibling).toHaveTextContent(/^When you sign up you give your first name/);
+    unmount();
+
+    await i18n.changeLanguage("es");
+    renderAt(<TermsPage />);
+    expect(screen.getByText(/^Cada persona puede tener una sola cuenta\./)).toHaveTextContent(
+      "Cada persona puede tener una sola cuenta. Una cuenta de exchange, con sus API keys, puede vincularse a un solo usuario: si otro usuario ya la vinculó, se rechaza guardar su key.",
+    );
+  });
+
   it("sets out the plans and payments: the balance, sending mistakes, prices, deletion and closing (PP.6)", () => {
     renderAt(<TermsPage />);
 

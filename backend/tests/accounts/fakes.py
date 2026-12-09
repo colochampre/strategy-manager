@@ -5,6 +5,7 @@ recording writer and commit, and a ticking clock. All keys and secrets are FAKE:
 no real credential anywhere (rule 1).
 """
 
+import os
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -15,11 +16,20 @@ from strategy_manager.accounts.application.ports import (
 )
 from strategy_manager.accounts.domain.exchange_credential import (
     CredentialHint,
+    CredentialIdentity,
     ExchangeCredential,
     KeyFacts,
 )
 from strategy_manager.accounts.domain.key_policy import OwnerConfirmations, PermissionSnapshot
 from strategy_manager.accounts.infrastructure.key_inspectors.registry import KeyInspectorRegistry
+from strategy_manager.shared.infrastructure.crypto import FINGERPRINT_SECRET_BYTES, KeyFingerprinter
+
+
+def any_fingerprinter() -> KeyFingerprinter:
+    """A fingerprinter under a fresh random secret, for a test that is not about
+    the identity: two tests never share a secret, so their keys never collide."""
+    return KeyFingerprinter(os.urandom(FINGERPRINT_SECRET_BYTES))
+
 
 BYBIT_KEY = "BYBIT-FAKE-KEY-abcd"
 BYBIT_SECRET = "BYBIT-FAKE-SECRET-wxyz"
@@ -89,15 +99,21 @@ class RecordingWriter:
         self._error = error
         self._events = events
         self.stored: list[tuple[ExchangeCredential, KeyFacts]] = []
+        self.identities: list[CredentialIdentity | None] = []
         self.users: list[UUID] = []
 
     async def store(
-        self, user_id: UUID, credential: ExchangeCredential, facts: KeyFacts
+        self,
+        user_id: UUID,
+        credential: ExchangeCredential,
+        facts: KeyFacts,
+        identity: CredentialIdentity | None = None,
     ) -> CredentialHint:
         if self._error is not None:
             raise self._error
         self.users.append(user_id)
         self.stored.append((credential, facts))
+        self.identities.append(identity)
         if self._events is not None:
             self._events.append("store")
         return credential.hint(facts)

@@ -18,7 +18,8 @@ whose problem it is:
 - 422: the key, or the request, cannot be stored as sent. The owner fixes it.
 - 502: the venue could not be reached. Nothing is wrong with the key as far as
   is known; retry by hand.
-- 409: another save for the exchange won the race. Look before saving again.
+- 409: another save for the exchange won the race, or another user already holds
+  this exchange account (``EXCHANGE_ACCOUNT_TAKEN``, account-uniqueness S2).
 - 404: no inspector serves the exchange (Pionex has none, design § J Q3).
 
 ``DELETE`` answers 404 for an exchange outside ``KNOWN_FUTURES_POOLS`` (owner
@@ -76,11 +77,11 @@ from strategy_manager.identity.infrastructure.dependencies import (
     current_user,
     require_complete_profile,
 )
-from strategy_manager.shared.config import get_settings
+from strategy_manager.shared.config import Settings, get_settings
 from strategy_manager.shared.db import get_session
 from strategy_manager.shared.domain.errors import InvariantViolation
 from strategy_manager.shared.infrastructure.clock import SystemClock
-from strategy_manager.shared.infrastructure.crypto import EnvelopeCipher
+from strategy_manager.shared.infrastructure.crypto import EnvelopeCipher, KeyFingerprinter
 from strategy_manager.shared.infrastructure.wire import Instant
 from strategy_manager.strategies.infrastructure.pool_lock_adapter import PoolLockAdapter
 
@@ -119,17 +120,41 @@ OUTCOME_STATUS: dict[SaveOutcome, int] = {
     SaveOutcome.CONCURRENT_SAVE: 409,
     SaveOutcome.EXCHANGE_HOLDS_REAL_EXPOSURE: 409,
     SaveOutcome.ACCOUNT_DELETED: 409,
+    SaveOutcome.EXCHANGE_ACCOUNT_TAKEN: 409,
 }
 
 
+def fingerprinter_or_503(encoded_secret: str) -> KeyFingerprinter:
+    """The fingerprinter over ``CREDENTIAL_FINGERPRINT_KEY``, or 503.
+
+    Without its secret no key is saved (account-uniqueness D5): saving one nothing
+    compares would switch the rule off without a word. Like an unusable master key
+    it is a deployment fault, so it logs one ERROR (which reaches Telegram through
+    the alert bridge) and answers 503. Nothing about the secret is in either.
+    """
+    try:
+        return KeyFingerprinter.from_base64(encoded_secret)
+    except InvariantViolation as exc:
+        logger.error("cannot save a credential: %s", exc)
+        raise HTTPException(
+            status_code=503, detail="credential storage is not configured"
+        ) from None
+
+
 def get_save_credential(session: SessionDep) -> SaveCredential:
+    """The real wiring, over the process's settings. See ``save_credential_for``."""
+    return save_credential_for(session, get_settings())
+
+
+def save_credential_for(session: AsyncSession, settings: Settings) -> SaveCredential:
     """The real wiring: the live venue inspectors and the vault.
 
-    An unusable master key is a deployment fault, not a fact about this request,
-    so it answers 503 and logs one ERROR (which reaches Telegram through the
-    alert bridge). Nothing about the key is in the message.
+    An unusable master key, or an unusable fingerprint secret, is a deployment
+    fault, not a fact about this request, so it answers 503 and logs one ERROR
+    (which reaches Telegram through the alert bridge). Nothing about the key is
+    in the message. Split from ``get_save_credential`` so a test can hand it its
+    own ``Settings`` instead of changing the process's.
     """
-    settings = get_settings()
     try:
         cipher = EnvelopeCipher.from_base64(settings.master_encryption_key)
     except InvariantViolation as exc:
@@ -137,6 +162,7 @@ def get_save_credential(session: SessionDep) -> SaveCredential:
         raise HTTPException(
             status_code=503, detail="credential storage is not configured"
         ) from None
+    fingerprinter = fingerprinter_or_503(settings.credential_fingerprint_key)
 
     clock = SystemClock()
     return SaveCredential(
@@ -147,6 +173,7 @@ def get_save_credential(session: SessionDep) -> SaveCredential:
         clock,
         PoolLockAdapter(session),
         SqlAlchemyLiveExposure(session),
+        fingerprinter=fingerprinter,
     )
 
 
@@ -322,7 +349,10 @@ def _refusal(result: SaveRefused) -> JSONResponse:
         409: {"model": RefusalBody},
         422: {"model": RefusalBody},
         502: {"model": RefusalBody},
-        503: {"description": "The master encryption key is unusable."},
+        503: {
+            "description": "The master encryption key or the credential fingerprint key "
+            "is unusable."
+        },
     },
 )
 async def put_credential(

@@ -36,6 +36,7 @@ export type SaveRefusal =
   | "venueUnreachable"
   | "concurrentSave"
   | "holdsRealExposure"
+  | "accountTaken"
   | "confirmationRequired"
   | "confirmationNotApplicable"
   | "notServed"
@@ -110,7 +111,7 @@ export function useCredentials() {
   });
 }
 
-/** The eight outcomes the save route answers with, and the refusal each one is. */
+/** The nine outcomes the save route answers with, and the refusal each one is. */
 const REFUSAL_BY_OUTCOME: ReadonlyMap<string, SaveRefusal> = new Map<string, SaveRefusal>([
   ["KEY_REJECTED", "keyRejected"],
   ["WITHDRAW_PERMISSION", "withdrawPermission"],
@@ -118,6 +119,7 @@ const REFUSAL_BY_OUTCOME: ReadonlyMap<string, SaveRefusal> = new Map<string, Sav
   ["VENUE_UNREACHABLE", "venueUnreachable"],
   ["CONCURRENT_SAVE", "concurrentSave"],
   ["EXCHANGE_HOLDS_REAL_EXPOSURE", "holdsRealExposure"],
+  ["EXCHANGE_ACCOUNT_TAKEN", "accountTaken"],
   ["CONFIRMATION_REQUIRED", "confirmationRequired"],
   ["CONFIRMATION_NOT_APPLICABLE", "confirmationNotApplicable"],
 ]);

@@ -46,11 +46,11 @@ from strategy_manager.accounts.infrastructure.key_inspectors.registry import (
     KeyInspectorRegistry,
 )
 from strategy_manager.execution.infrastructure.live_exposure import SqlAlchemyLiveExposure
-from strategy_manager.shared.config import get_settings
+from strategy_manager.shared.config import Settings, get_settings
 from strategy_manager.shared.db import engine, session_factory
 from strategy_manager.shared.domain.errors import InvariantViolation
 from strategy_manager.shared.infrastructure.clock import SystemClock
-from strategy_manager.shared.infrastructure.crypto import EnvelopeCipher
+from strategy_manager.shared.infrastructure.crypto import EnvelopeCipher, KeyFingerprinter
 from strategy_manager.strategies.infrastructure.pool_lock_adapter import PoolLockAdapter
 
 LABEL = "default"
@@ -164,7 +164,10 @@ def explain_unknown_user(email: str) -> None:
 
 
 async def vault_saver(
-    user_email: str, *, resolve: UserResolver = _user_in_database
+    user_email: str,
+    *,
+    resolve: UserResolver = _user_in_database,
+    settings: Settings | None = None,
 ) -> SaveFn | None:
     """The real wiring: the vault, the venue inspectors, the system clock, all
     on behalf of the user ``user_email`` names.
@@ -173,11 +176,18 @@ async def vault_saver(
     user is registered with ``user_email``, so the script stops BEFORE the
     owner types a secret for a run that cannot succeed.
     """
-    settings = get_settings()
+    settings = settings or get_settings()
     try:
         cipher = EnvelopeCipher.from_base64(settings.master_encryption_key)
     except InvariantViolation as exc:
         print(f"MASTER_ENCRYPTION_KEY problem: {exc}", file=sys.stderr)
+        return None
+    # Without its secret no key is saved (account-uniqueness D5), as the route's 503:
+    # a key stored with no fingerprint would be compared with nobody's.
+    try:
+        fingerprinter = KeyFingerprinter.from_base64(settings.credential_fingerprint_key)
+    except InvariantViolation as exc:
+        print(f"CREDENTIAL_FINGERPRINT_KEY problem: {exc}", file=sys.stderr)
         return None
 
     user_id = await resolve(user_email)
@@ -206,6 +216,7 @@ async def vault_saver(
                     clock,
                     PoolLockAdapter(session),
                     SqlAlchemyLiveExposure(session),
+                    fingerprinter=fingerprinter,
                 ).execute(user_id, credential, confirmations)
                 if isinstance(result, Saved):
                     # Prove the round trip before reporting success: a credential

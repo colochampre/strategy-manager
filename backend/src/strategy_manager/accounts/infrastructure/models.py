@@ -180,6 +180,25 @@ class ExchangeCredentialRow(Base):
             postgresql_where=text("is_active"),
         ),
         Index("ix_exchange_credentials_user_id", "user_id"),
+        # One user per exchange account (migration ``0062``, account-uniqueness
+        # S2): among ACTIVE keys, a fingerprint and a venue account id each
+        # belong to one row per exchange. NULLs never collide, so a key saved
+        # before the rule, or a venue that names no account, is simply not
+        # compared. The vault recognises a refusal by these names.
+        Index(
+            "ux_exchange_credentials_active_key_fingerprint",
+            "exchange",
+            "api_key_fingerprint",
+            unique=True,
+            postgresql_where=text("is_active AND api_key_fingerprint IS NOT NULL"),
+        ),
+        Index(
+            "ux_exchange_credentials_active_exchange_account",
+            "exchange",
+            "exchange_account_id",
+            unique=True,
+            postgresql_where=text("is_active AND exchange_account_id IS NOT NULL"),
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(
@@ -215,6 +234,10 @@ class ExchangeCredentialRow(Base):
     validated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # NULL means unknown, never "no".
     internal_transfer: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    # What identifies the exchange account (migration 0062). NULL on a row saved
+    # before the rule, until the backfill; never shown to a client.
+    api_key_fingerprint: Mapped[str | None] = mapped_column(Text, nullable=True)
+    exchange_account_id: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

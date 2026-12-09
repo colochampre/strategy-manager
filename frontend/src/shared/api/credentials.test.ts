@@ -262,6 +262,7 @@ describe("saveCredential, every refusal by the outcome or the status", () => {
     [502, "VENUE_UNREACHABLE", "venueUnreachable"],
     [409, "CONCURRENT_SAVE", "concurrentSave"],
     [409, "EXCHANGE_HOLDS_REAL_EXPOSURE", "holdsRealExposure"],
+    [409, "EXCHANGE_ACCOUNT_TAKEN", "accountTaken"],
     [422, "CONFIRMATION_NOT_APPLICABLE", "confirmationNotApplicable"],
   ])("a %i %s is %s", async (status, outcome, reason) => {
     answer(status, { outcome, detail: "text the panel never shows" });

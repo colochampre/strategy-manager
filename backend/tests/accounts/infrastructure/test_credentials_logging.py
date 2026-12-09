@@ -39,6 +39,7 @@ from tests.accounts.fakes import (
     RecordingPoolWriter,
     RecordingWriter,
     TickingClock,
+    any_fingerprinter,
 )
 from tests.identity_auth import ADMIN_HEADERS, sign_in_as_admin, without_a_database
 from tests.signals.infrastructure.test_no_api_response_carries_a_webhook_secret import (
@@ -92,6 +93,7 @@ async def test_no_log_record_at_any_level_carries_the_key_or_the_secret_on_a_rea
             TickingClock(),
             RecordingPoolLock(),
             FixedRealExposure(),
+            fingerprinter=any_fingerprinter(),
         )
         app.dependency_overrides[get_save_credential] = lambda: use_case
 

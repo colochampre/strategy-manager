@@ -58,6 +58,7 @@ from tests.accounts.fakes import (
     TRANSFER_SNAPSHOT,
     RecordingInspector,
     TickingClock,
+    any_fingerprinter,
     registry_for,
 )
 from tests.identity.infrastructure.test_every_api_route_is_guarded import _admin_only, _routes
@@ -476,6 +477,7 @@ async def world(pg_session_factory: Factory) -> AsyncIterator[World]:  # noqa: F
             clock,
             PoolLockAdapter(session),
             SqlAlchemyLiveExposure(session),
+            fingerprinter=any_fingerprinter(),
         )
 
     app.dependency_overrides[shared_db.get_session] = _session

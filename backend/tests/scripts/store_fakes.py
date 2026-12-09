@@ -21,6 +21,7 @@ from tests.accounts.fakes import (
     RecordingPoolWriter,
     RecordingWriter,
     TickingClock,
+    any_fingerprinter,
     as_pools,
     as_writer,
     registry_for,
@@ -74,6 +75,7 @@ class ScriptSession:
             TickingClock(),
             RecordingPoolLock(),
             FixedRealExposure(),
+            fingerprinter=any_fingerprinter(),
         )
 
     def prompt(self) -> ExchangeCredential | None:
