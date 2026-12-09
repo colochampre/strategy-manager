@@ -597,7 +597,28 @@ The order is a first cut; each task is planned when it starts.
       even at `--max-cost-pct 50`, as D26 expects of a small TRON payment. TRON's send path has therefore not run
       live; it rests on the cross-checks above. The 5 USDT stay in that address until a run where collecting is
       worth it.
-- [ ] PP.6 (S8, S9) The guide, the terms and the privacy policy, with its version bumped.
+- [ ] PP.6 (S8, S9, D25, D28) The guide, the terms and the privacy policy, with their versions bumped. Route: inline,
+  by the parent (one unit). Risk: none of the six items: texts, a link and two version strings; the bump asks every
+  user to accept again, as intended. The content was drafted and approved before it was written (D28).
+  - The Guide gains a "Your payments" card, for every user, after the exchange and author cards: choosing the
+    network, copying the exact address, checking what arrives, a short payment, and when it is credited. It expands
+    the four steps of the Plan view's pending payment. Its tags name the two networks as the Plan view does.
+  - The pending payment gains ex25's "Payment guide" button (D25), beside "Cancel the purchase", which opens
+    `/guide#payments`. The Guide scrolls to the card named by its hash, since a router navigation does not.
+  - The terms' "Price" section becomes "Plans and payments", by D28.
+  - The privacy policy says payments are public on their networks, names TronGrid, NodeReal and BNB Chain's public
+    nodes as seeing the deposit addresses looked up and not whom they belong to, and keeps the balance's movements
+    like the records of trades.
+  - Versions: terms `2026-12-09-draft-2`, privacy `2026-12-09-draft-15`.
+
+  Built: RED seen on an assertion for every new rule (the payments card and its order, its network tags, its texts in
+  both locales, the scroll to the hash, the button and its link, the terms section, the three privacy lines and the
+  two versions); the test that nothing scrolls without a hash passed at once and is proven by mutation (scrolling
+  unconditionally turns it red). Two earlier tests were updated on purpose: the Guide now opens the first entry of
+  three cards, and PP.5e's test that no payment guide is offered (D25) is replaced by the button's.
+  - Full gates: backend ruff, mypy and pytest green; frontend lint and vitest green.
+  - The owner reviewed the payments card, the button, the terms and the privacy policy on the fixture server before
+    the PR.
 - [ ] PP.7 (D27) Deferred, not scheduled: two more networks, Polygon PoS and Ethereum, beside BNB Chain and TRON.
   BNB Chain, proven end to end, and TRON already give users two ways to pay. Both new networks are EVM networks, so
   they are built as one network parameterised by chain id, USDT contract and gas coin, reusing BNB Chain's payment
@@ -836,3 +857,17 @@ The order is a first cut; each task is planned when it starts.
     payment sent to the right address on the wrong network would credit someone else. Either each network gets
     its own account below the seed (`m/44'/60'/1'` is the gas account) or a user keeps one index on every EVM
     network. To be decided before PP.7 is built.
+- D28 (2026-12-09) What the terms say about plans and payments, and where the payment guide lives.
+  - **The terms** replace "the service is free today" with: the plans, their limits and price shown before choosing;
+    payment in USDT to the user's own deposit address, verified on its network, the exchange's and the network's
+    fees borne by the user; a transfer on another network, of another token or to another address lost; every
+    payment credited to a balance that is not refunded, not converted into money and not transferred (S8); the
+    plan's date, the automatic renewal, the 7 days of grace and what stays active after it (S5, S6); a price change
+    applying from the next purchase or renewal, never to a plan already bought; the balance and the plan's time lost
+    when an account is deleted.
+  - **Closing the service.** Users are told at least 30 days before, and the plans in force run until that day.
+    Whether the unused balance is refunded then is left open, marked `[TO BE DEFINED]` like the terms' other
+    pending blanks: a balance that is never refunded, even when the provider is the one who stops, may not hold
+    under consumer protection law, so it goes to the owner's lawyer.
+  - **The payment guide** is a card of the Guide, for every user, rather than a page of its own: the Guide already
+    holds the recommendations, foldable and tagged, and the pending payment's button opens it at the card.

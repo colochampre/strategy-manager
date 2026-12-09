@@ -364,7 +364,8 @@
       "step4": "Si llega menos, se acredita igual a su saldo y la compra espera lo que falta.",
       "extends": "Al llegar, su plan {{plan}} se extiende {{span}} desde el {{from}}: hasta el {{until}}.",
       "extendsToday": "Al llegar, su plan {{plan}} empieza hoy y dura {{span}}: hasta el {{until}}.",
-      "cancel": "Cancelar la compra"
+      "cancel": "Cancelar la compra",
+      "guide": "Guía de pago"
     },
     "cards": {
       "title": "Planes",
@@ -1462,7 +1463,8 @@
   "guide": {
     "cards": {
       "exchange": "Su cuenta de exchange",
-      "strategies": "Sus estrategias"
+      "strategies": "Sus estrategias",
+      "payments": "Sus pagos"
     },
     "tags": {
       "all": "Todos",
@@ -1526,6 +1528,31 @@
         "title": "Ampliar el stop baja el apalancamiento de sus suscriptores",
         "p1": "El stop de una estrategia limita el apalancamiento de quienes la siguen, para que el stop llegue antes que la liquidación: con un stop de X %, el máximo es el menor entre 20 y 100 ÷ (X + 1), redondeado hacia abajo. Un stop del <num>4 %</num> permite hasta <num>20x</num>; uno del <num>9 %</num>, hasta <num>10x</num>.",
         "p2": "Si amplía el stop, la app baja a ese máximo a los suscriptores que estaban por encima, y cada uno recibe un aviso en Notificaciones. Las posiciones abiertas conservan el apalancamiento con que abrieron; el nuevo vale desde la próxima apertura. Acortar el stop no sube el de nadie."
+      },
+      "payNetwork": {
+        "title": "Elija la red",
+        "p1": "Puede pagar en <b>TRON (TRC20)</b> o en <b>BNB Chain (BEP20)</b>. Se ofrecen las dos porque cuál es más barata cambia con el tiempo.",
+        "p2": "Lo que más pesa es la comisión de retiro de su exchange, que se muestra antes de confirmar: compárela en las dos redes. En general, BNB Chain es la más barata."
+      },
+      "payAddress": {
+        "title": "Copie la dirección exacta",
+        "p1": "Use el botón <b>Copiar la dirección</b> y péguela completa en su exchange. No la tipee: un solo carácter distinto puede mandar el pago a otra dirección.",
+        "p2": "Envíe <b>USDT</b> por <b>la red de esa dirección</b>. Otra red u otro token (por ejemplo, USDC) no llegan y no se pueden recuperar. La dirección es solo suya y no cambia: puede agendarla en su exchange."
+      },
+      "payAmount": {
+        "title": "Revise lo que llega",
+        "p1": "Antes de confirmar el retiro, su exchange muestra cuánto llega después de su comisión. Ese número tiene que ser, como mínimo, el monto que indica la app.",
+        "p2": "Si el exchange descuenta la comisión del monto, súmela a lo que escribe. El botón <b>Copiar el monto</b> lo copia con los decimales correctos."
+      },
+      "payShort": {
+        "title": "Si llega menos",
+        "p1": "Lo que llega se acredita igual a su saldo, y la compra queda esperando lo que falta. La vista de Plan le muestra el nuevo monto pendiente.",
+        "p2": "Para completarla, envíe la diferencia a la misma dirección. Si es menor que el retiro mínimo de su exchange, envíe ese mínimo: lo que sobre queda en su saldo para su próximo plan."
+      },
+      "payCredit": {
+        "title": "Cuándo se acredita",
+        "p1": "Solo, cuando la red confirma la transferencia, normalmente en pocos minutos. No hace falta avisar ni enviar comprobante, y puede cerrar la página mientras tanto.",
+        "p2": "Cada pago queda en su saldo, que no se reembolsa: sirve para pagar planes."
       }
     }
   },
@@ -1865,13 +1892,15 @@
         "body": "Su nombre público, junto a las estrategias que haga públicas. De cada estrategia pública: su nombre, su descripción, su historial calculado con sus operaciones reales (rendimiento, caída máxima, porcentaje de aciertos, operaciones cerradas), su cantidad de suscriptores y el capital con el que se opera, como una sola suma del autor y los suscriptores.",
         "subscribers": "Como suscriptor, su capital cuenta en esa suma, pero su nombre, su e-mail y sus cifras propias nunca se muestran al autor ni a nadie más.",
         "private": "Una estrategia privada solo la ven su autor y sus suscriptores; una compartida por link, también quien tenga el link.",
-        "admin": "El administrador del servicio ve la lista de usuarios: e-mail, nombre y apellido, CUIT, país, nombre público, modo, qué exchanges tienen key, cuántas suscripciones y posiciones abiertas, el último inicio de sesión, el plan con su fecha y el asiento de acceso. Sin montos."
+        "admin": "El administrador del servicio ve la lista de usuarios: e-mail, nombre y apellido, CUIT, país, nombre público, modo, qué exchanges tienen key, cuántas suscripciones y posiciones abiertas, el último inicio de sesión, el plan con su fecha y el asiento de acceso. Sin montos.",
+        "payments": "Los pagos se hacen en redes públicas: cualquiera puede ver las transferencias que llegan a una dirección de depósito y su paso a la billetera del servicio. La app nunca publica a quién pertenece cada dirección."
       },
       "others": {
         "title": "Quién más interviene",
         "cloudflare": "Cloudflare (Estados Unidos) inicia su sesión y transporta el tráfico de la app. Ve su e-mail, su dirección IP y cuándo inicia sesión.",
         "exchanges": "Su exchange (por ejemplo Binance o Bybit) recibe sus órdenes, en su propia cuenta y con su propia key. Allí rige su propia política de privacidad.",
         "tradingview": "TradingView envía las alertas de los autores de estrategias. No recibe nada sobre los suscriptores.",
+        "networks": "TronGrid, NodeReal y los nodos públicos de BNB Chain, con los que la app lee y usa las redes TRON y BNB Chain, ven las direcciones de depósito que consulta, no a quién pertenecen.",
         "server": "La app y su base de datos funcionan en un servidor alquilado a netcup GmbH, en un centro de datos de Núremberg, Alemania.",
         "authorities": "Las autoridades competentes reciben su identidad y sus registros solo cuando una autoridad competente los pide conforme a la ley.",
         "abroad": "Por eso sus datos también se procesan fuera de Argentina: en Alemania, que Argentina considera con protección adecuada, y a través de Cloudflare en Estados Unidos, que no lo es. Al aceptar esta política, usted consiente expresamente esa transferencia internacional.",
@@ -1888,6 +1917,7 @@
         "account": "Su cuenta, su identidad y su configuración: mientras su cuenta exista.",
         "identity": "Después de que elimine su cuenta, su nombre, apellido y CUIT se conservan junto a sus registros de operaciones durante [PLAZO DE CONSERVACIÓN], solo para responder a una autoridad competente, y luego se borran.",
         "trades": "Órdenes y operaciones: se conservan y nunca se modifican, porque sus resultados y la contabilidad dependen de ellas.",
+        "billing": "Movimientos de su saldo: se conservan y nunca se modifican, como los registros de operaciones.",
         "acceptances": "Registros de aceptación: se conservan y nunca se modifican, como los registros de operaciones.",
         "logs": "Registros del servidor: [RETENCIÓN DE REGISTROS]. Guardan identificadores internos y detalles de órdenes, nunca su e-mail, sus keys ni sus secretos.",
         "backups": "Copias de seguridad de la base de datos: [RETENCIÓN DE COPIAS]."
@@ -2010,8 +2040,15 @@
         "authorities": "Los compartimos, junto con su identidad, solo cuando una autoridad competente los pide conforme a la ley, y con nadie más."
       },
       "price": {
-        "title": "Precio",
-        "body": "Hoy el servicio es gratuito. Si se agregan planes pagos, su precio y sus condiciones se mostrarán antes de que elija uno, y no se cobrará nada sin su aceptación expresa."
+        "title": "Planes y pagos",
+        "plans": "Hay un plan gratuito y planes pagos, que se diferencian por cuántas estrategias propias y suscripciones puede tener activas a la vez. Los límites y el precio de cada plan se muestran en la app antes de que elija uno, y no se cobra nada sin una acción expresa suya.",
+        "payment": "Los planes se pagan en USDT, por las redes que la app ofrece, a una dirección de depósito que es solo suya. La app verifica cada pago en su red; nadie lo aprueba a mano. Las comisiones de su exchange y de la red corren por su cuenta.",
+        "mistakes": "Un envío por otra red, de otro token o a otra dirección no llega a su saldo y no se puede recuperar. Verificar la red, el token y la dirección antes de confirmar es su responsabilidad; la sección de pagos de la Guía explica cómo.",
+        "balance": "Cada pago se acredita a su saldo, también uno que llega incompleto, y cada plan se paga con él. El saldo no se reembolsa, no se convierte en dinero y no se transfiere a otra cuenta.",
+        "term": "Un plan rige hasta su fecha. Con la renovación automática activada, se renueva con su saldo en esa fecha. Si vence sin renovarse, tiene 7 días de gracia. Después, queda activo lo que haya elegido durante la gracia o, si no eligió nada, lo más antiguo hasta los límites de su plan; el resto queda fuera de plan: no abre nada nuevo y sus cierres siguen funcionando.",
+        "prices": "Los precios pueden cambiar. Un cambio no afecta un plan ya comprado: rige desde la próxima compra o renovación.",
+        "deletion": "Si elimina su cuenta, el saldo que quede se pierde, junto con el tiempo que le quede a su plan.",
+        "closing": "Si dejamos de prestar el servicio, se lo avisaremos con al menos 30 días de anticipación, y los planes vigentes regirán hasta ese día. [A DEFINIR: el reintegro del saldo no usado.]"
       },
       "stopping": {
         "title": "Baja y suspensión",

@@ -21,7 +21,7 @@ const SECTIONS_EN = [
   "Availability",
   "Liability",
   "Records and authorities",
-  "Price",
+  "Plans and payments",
   "Stopping and suspension",
   "Privacy",
   "Changes to these terms",
@@ -43,7 +43,7 @@ const SECTIONS_ES = [
   "Disponibilidad",
   "Responsabilidad",
   "Registros y autoridades",
-  "Precio",
+  "Planes y pagos",
   "Baja y suspensión",
   "Privacidad",
   "Cambios en estos términos",
@@ -120,6 +120,28 @@ describe("terms of service page", () => {
     expect(screen.getByText(/is not offered to residents of other countries/)).toBeInTheDocument();
     expect(screen.getByText(/first name, last name, CUIT and country of residence/)).toBeInTheDocument();
     expect(screen.getByText(/suspend or close an account whose data is false/)).toBeInTheDocument();
+  });
+
+  it("sets out the plans and payments: the balance, sending mistakes, prices, deletion and closing (PP.6)", () => {
+    renderAt(<TermsPage />);
+
+    expect(screen.getByText(/^Plans are paid in USDT, on the networks the app offers, to a deposit address that is yours alone\./)).toBeInTheDocument();
+    expect(screen.getByText(/Your exchange's fees and the network's are yours to pay\./)).toBeInTheDocument();
+    expect(screen.getByText(/to another address does not reach your balance and cannot be recovered\./)).toBeInTheDocument();
+    expect(screen.getByText(/The balance is not refunded, is not converted into money and is not transferred to another account\./)).toBeInTheDocument();
+    expect(screen.getByText(/A change does not affect a plan already bought: it applies from the next purchase or renewal\./)).toBeInTheDocument();
+    expect(screen.getByText(/^If you delete your account, whatever balance is left is lost/)).toBeInTheDocument();
+    expect(screen.getByText(/we will tell you at least 30 days before/)).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent("The service is free today.");
+  });
+
+  it("sets out the plans and payments in Spanish, in usted", async () => {
+    await i18n.changeLanguage("es");
+    renderAt(<TermsPage />);
+
+    expect(screen.getByText(/El saldo no se reembolsa, no se convierte en dinero y no se transfiere a otra cuenta\./)).toBeInTheDocument();
+    expect(screen.getByText(/^Si elimina su cuenta, el saldo que quede se pierde/)).toBeInTheDocument();
+    expect(screen.getByText(/se lo avisaremos con al menos 30 días de anticipación/)).toBeInTheDocument();
   });
 
   it("says what the service commits to and what it does not guarantee", () => {

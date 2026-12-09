@@ -331,6 +331,25 @@ describe("the pending payment", () => {
     expect(await within(pending).findByRole("alert")).toHaveTextContent("This network is not available now. Choose the other one.");
   });
 
+  it("links the payment guide, opening the Guide on its payments card, beside cancelling (D25)", async () => {
+    serve({ billing: billingBody({ armed, deposit_addresses: [{ network: "TRON", address: TRON_ADDRESS }] }) });
+    open();
+
+    const pending = await screen.findByRole("region", { name: "Pending payment: 1 year of Pro" });
+    const guide = within(pending).getByRole("link", { name: "Payment guide" });
+    expect(guide).toHaveAttribute("href", "/guide#payments");
+    const cancel = within(pending).getByRole("button", { name: "Cancel the purchase" });
+    expect(guide.compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("names the payment guide in Spanish", async () => {
+    await act(() => i18n.changeLanguage("es"));
+    serve({ billing: billingBody({ armed, deposit_addresses: [{ network: "TRON", address: TRON_ADDRESS }] }) });
+    open();
+
+    expect(await screen.findByRole("link", { name: "Guía de pago" })).toHaveAttribute("href", "/guide#payments");
+  });
+
   it("copies the address and the amount as the exchange takes them", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
@@ -417,13 +436,6 @@ describe("the pending payment", () => {
     expect(screen.queryByRole("button", { name: /guide/i })).not.toBeInTheDocument();
   });
 
-  it("does not offer a payment guide even with a purchase pending (D25)", async () => {
-    serve({ billing: billingBody({ armed, deposit_addresses: [{ network: "TRON", address: TRON_ADDRESS }] }) });
-    open();
-
-    await screen.findByRole("region", { name: "Pending payment: 1 year of Pro" });
-    expect(screen.queryByText(/payment guide/i)).not.toBeInTheDocument();
-  });
 });
 
 describe("the plans", () => {
