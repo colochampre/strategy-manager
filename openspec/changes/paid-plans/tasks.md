@@ -221,7 +221,7 @@ The order is a first cut; each task is planned when it starts.
   - The deploy scripts now refuse only in the 5 minutes before and the 5 after a 4h candle close, not 10 and 10:
     a deploy takes a couple of minutes, and a restart in the minutes after the close would lose a webhook for good,
     since TradingView does not retry.
-- [ ] PP.5 (S7, S8) Charges, the network adapters, the balance. The grace notice gains a way to renew (D10).
+- [x] PP.5 (S7, S8) Charges, the network adapters, the balance. The grace notice gains a way to renew (D10).
   First the prototype of the Plan view, ex25 of `openspec/changes/panel-redesign/visual/project/Redesign.html`
   (D13-D17). Route: inline, by the parent. Rendered with headless Edge before the owner saw it. Approved 2026-12-04
   (D18). The rest is delivered as six units, one PR each, in order; users see nothing until PP.5e ships the view:
@@ -523,7 +523,7 @@ The order is a first cut; each task is planned when it starts.
     - Afterwards one `plan.renewal` job was live. The panel and `/settings/plan` answered 200 and served that bundle,
       `GET /api/me/billing` answered 401 without identity, and no ERROR, CRITICAL or Traceback line was logged since
       the restart.
-  - [ ] PP.5f (D17, D26) The collection script, run by the owner at home. It may follow the launch: what arrives waits
+  - [x] PP.5f (D17, D26) The collection script, run by the owner at home. It may follow the launch: what arrives waits
     in each address. Risk: items 1 and 2 (it signs with the seed and moves real funds, which cannot be undone; a
     wrong address or amount loses them). Route: one writer on Sonnet (context backstop: the parent session is long),
     then an independent verifier, then a live run by the owner on a small payment on each network before it is used
@@ -582,7 +582,28 @@ The order is a first cut; each task is planned when it starts.
       PP.5b, and shows empty addresses; a node answering that it already holds a transaction is reported as not on
       the chain, which at worst leads to a second attempt that fails for lack of balance and costs its gas, never to
       a second transfer of the funds.
+
+    Delivered: PR #210, merged as `b91ab8b88e4a`.
+    - Scripts only: no migration, no restart and no panel bundle. On 2026-12-09 the server's checkout was pulled to
+      `b91ab8b88e4a` as the `strategy` user; `print_deposit_addresses.py` printed the same addresses as before and 0
+      addresses assigned on each network.
+    - The live run used a payment from a secondary account: 5 USDT to the first deposit address on each network,
+      after which the server counted 1 address assigned on each. The preview, run at home, read 5 USDT on both
+      addresses, which were the server's own, so the mnemonic typed was the right one.
+    - BNB Chain: collecting cost 0.0000036387 BNB (under a cent), so the address was worth collecting. Once the gas
+      address held BNB, `--confirm` sent the top-up and then the whole 5 USDT, each sent and confirmed, and the USDT
+      reached the owner's wallet. The network is proven end to end: payment, reading, collection.
+    - TRON: collecting the 5 USDT would have cost 14.7415 TRX, about 3.98 USDT, 80% of it, so the address was skipped
+      even at `--max-cost-pct 50`, as D26 expects of a small TRON payment. TRON's send path has therefore not run
+      live; it rests on the cross-checks above. The 5 USDT stay in that address until a run where collecting is
+      worth it.
 - [ ] PP.6 (S8, S9) The guide, the terms and the privacy policy, with its version bumped.
+- [ ] PP.7 (D27) Deferred, not scheduled: two more networks, Polygon PoS and Ethereum, beside BNB Chain and TRON.
+  BNB Chain, proven end to end, and TRON already give users two ways to pay. Both new networks are EVM networks, so
+  they are built as one network parameterised by chain id, USDT contract and gas coin, reusing BNB Chain's payment
+  reader and the collection's EIP-155 signing. Before it is built: the USDT contracts are confirmed on each network's
+  explorer, the exchanges' withdrawal fees of that moment are read again, and D27's derivation question is settled.
+  Risk: items 1 and 2.
 
 ## Decisions
 
@@ -796,3 +817,22 @@ The order is a first cut; each task is planned when it starts.
     and low-s signatures, and pinned by EIP-155's example transaction, whose published signature is RFC 6979's;
     the signatures and the TRON encoding are cross-checked once against independent libraries in a scratch
     environment, as PP.5b's derivation was.
+- D27 (2026-12-09) Which further networks, and the question they raise. Deferred with PP.7.
+  - **Weighed:** Arbitrum One, Polygon PoS, Ethereum, Solana and TON. Solana and TON are set aside: their ed25519
+    keys, their own derivation and their token models (associated token accounts, jetton wallets) mean a new
+    reader, new signing and a new collection, the riskiest parts of this change. The EVM networks reuse BNB Chain's.
+  - **Polygon PoS over Arbitrum One.** In November 2026 withdrawing USDT from Binance cost about 0.03 USDT on
+    Polygon and about 0.3 on Arbitrum, and collecting on Polygon costs about a tenth of a cent. Arbitrum adds little
+    that BNB Chain and Polygon do not cover. Polygon's drawback is that exchanges pause its deposits and
+    withdrawals for its hard forks, for hours, while BNB Chain stays open.
+  - **Ethereum, for its reach:** every exchange and wallet supports it. Withdrawing USDT cost about 0.6 to 0.8 USDT
+    (Binance and Bybit, November and December 2026), and collecting costs from cents to dollars with congestion,
+    which `--max-cost-pct` absorbs. Both are below TRON's, whose collection cost about 4 USDT per address on
+    2026-12-09. TRON stays, as it is built.
+  - **The contracts.** Polygon's USDT became USDT0 at the same address; Ethereum's is Tether's original, whose
+    `transfer` returns no value, so a collection is judged by its receipt's status, as on BNB Chain.
+  - **Open: the derivation.** On EVM networks one key is one address on every chain. If Polygon or Ethereum
+    shared BNB Chain's deposit account, index N could be one user's on BNB Chain and another's on Polygon, and a
+    payment sent to the right address on the wrong network would credit someone else. Either each network gets
+    its own account below the seed (`m/44'/60'/1'` is the gas account) or a user keeps one index on every EVM
+    network. To be decided before PP.7 is built.
