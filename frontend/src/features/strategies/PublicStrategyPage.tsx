@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useParams, useSearchParams } from "react-router";
 
 import { entryRefusal } from "@/features/strategies/entry-refusal";
+import { useOpenedFromSubscriptions } from "@/features/strategies/opened-from";
 import { EnabledBadge } from "@/features/strategies/StrategyCard";
 import { STRATEGY_TITLE, StrategyCrumbs, StrategyPageHeader } from "@/features/strategies/StrategyPageHeader";
 import { StrategyReportViews } from "@/features/strategies/StrategyReportViews";
@@ -27,9 +28,10 @@ function PublicRecord({ strategy }: { strategy: PublicStrategy }) {
   const { t } = useTranslation();
   // Two columns from lg up, as on an own strategy: the record on the left, Subscribe or the reader's seat in the
   // aside on the right. Stacked on a phone, the aside comes last.
+  const fromSubscriptions = useOpenedFromSubscriptions();
   const crumbs = [
     { label: t("nav.strategies") },
-    { label: t("nav.explore"), to: "/strategies/explore" },
+    fromSubscriptions ? { label: t("nav.subscriptions"), to: "/strategies" } : { label: t("nav.explore"), to: "/strategies/explore" },
     { label: strategy.name },
   ];
   return (

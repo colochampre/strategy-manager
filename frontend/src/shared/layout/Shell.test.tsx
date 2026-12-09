@@ -238,6 +238,34 @@ describe("the sidebar", () => {
     expect(screen.getByRole("link", { name: "Sign out" })).toHaveAttribute("href", "/cdn-cgi/access/logout");
   });
 
+  it("asks before signing out: the click opens a confirmation, and only its own Sign out leaves", async () => {
+    renderShell("/");
+    await findSidebar();
+
+    const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+    screen.getByRole("link", { name: "Sign out" }).dispatchEvent(click);
+
+    expect(click.defaultPrevented).toBe(true);
+    const dialog = await screen.findByRole("dialog", { name: "Sign out?" });
+    expect(within(dialog).getByText("To come back, you will need to sign in again with your e-mail.")).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "Sign out" })).toHaveAttribute("href", "/cdn-cgi/access/logout");
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Sign out?" })).not.toBeInTheDocument());
+  });
+
+  it("asks before signing out in Spanish, in usted", async () => {
+    await act(() => i18n.changeLanguage("es"));
+    renderShell("/");
+
+    fireEvent.click(await screen.findByRole("link", { name: "Cerrar sesión" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "¿Cerrar sesión?" });
+    expect(within(dialog).getByText("Para volver, tendrá que iniciar sesión otra vez con su e-mail.")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "Cerrar sesión" })).toHaveAttribute("href", "/cdn-cgi/access/logout");
+  });
+
   it("collapses to icons that keep their names, and remembers it in the browser", async () => {
     renderShell("/");
     fireEvent.click(await screen.findByRole("button", { name: "Collapse the sidebar" }));

@@ -1833,6 +1833,11 @@
       "signInAgain": "Sign in again"
     }
   },
+  "signOut": {
+    "title": "Sign out?",
+    "body": "To come back, you will need to sign in again with your e-mail.",
+    "cancel": "Cancel"
+  },
   "accountDeleted": {
     "title": "Your account was deleted",
     "body": "Your e-mail, your name and your keys are gone. Signing in again with the same e-mail starts a new, empty account.",

@@ -68,6 +68,8 @@ export function StateDot({ tone, label, testId, placement }: StateDotProps) {
 
 interface NameCellProps {
   to: string;
+  /** The navigation state the link passes: where the strategy's page was opened from, for its breadcrumb. */
+  state?: unknown;
   name: string;
   dot: ReactNode;
   archived?: boolean;
@@ -80,13 +82,14 @@ interface NameCellProps {
  * The dot and the strategy's name, the name a link to its page (S15). `capped` stops a long name at 12rem with an
  * ellipsis, the whole name in its tooltip, so it cannot push a wide table past its box (My strategies, L20).
  */
-export function NameCell({ to, name, dot, archived = false, capped = false, tag }: NameCellProps) {
+export function NameCell({ to, state, name, dot, archived = false, capped = false, tag }: NameCellProps) {
   const { t } = useTranslation();
   return (
     <span className="inline-flex items-center gap-2">
       {dot}
       <Link
         to={to}
+        state={state}
         title={capped ? name : undefined}
         className={cn("text-gain hover:text-gain-bright", capped && "inline-block max-w-48 truncate align-bottom")}
       >

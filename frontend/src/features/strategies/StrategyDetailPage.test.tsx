@@ -78,6 +78,8 @@ interface Options {
   me?: Record<string, unknown>;
   /** The positions `GET /positions/open` answers; none by default, so the Open positions card is not drawn (L39). */
   open?: OpenPosition[];
+  /** The navigation state the link that opened the page passed. */
+  state?: unknown;
 }
 
 function renderPage(subject: Strategy = strategy(), options: Options = {}) {
@@ -123,7 +125,7 @@ function renderPage(subject: Strategy = strategy(), options: Options = {}) {
       <Route path="strategies" element={<p>the list</p>} />
       <Route path="strategies/:strategyId" element={<StrategyDetailPage />} />
     </Routes>,
-    `/strategies/${ID}`,
+    options.state === undefined ? `/strategies/${ID}` : { pathname: `/strategies/${ID}`, state: options.state },
   );
   return requests;
 }
@@ -149,6 +151,16 @@ describe("StrategyDetailPage", () => {
     expect(within(trail).getByRole("link", { name: "My strategies" })).toHaveAttribute("href", "/strategies/authored");
     expect(within(trail).getByText("ETH Breakout")).toHaveAttribute("aria-current", "page");
     expect(screen.queryByRole("link", { name: i18n.t("strategies.detail.back") })).not.toBeInTheDocument();
+  });
+
+  it("names My subscriptions in the breadcrumb when opened from it, the author's own subscription", async () => {
+    renderPage(strategy(), { state: { from: "subscriptions" } });
+    await heading("ETH Breakout");
+
+    const trail = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(within(trail).getByRole("link", { name: "My subscriptions" })).toHaveAttribute("href", "/strategies");
+    expect(within(trail).queryByRole("link", { name: "My strategies" })).not.toBeInTheDocument();
+    expect(within(trail).getByText("ETH Breakout")).toHaveAttribute("aria-current", "page");
   });
 
   it("test_the_delete_control_is_rendered_below_the_archive_control_for_the_loaded_strategy", async () => {
