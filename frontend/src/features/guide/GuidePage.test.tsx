@@ -77,9 +77,17 @@ const AUTHOR_TITLES_EN = [
   "TradingView alerts expire",
   "Widening the stop lowers your subscribers' leverage",
 ];
+/** In the order of a payment (S9): the network, the address, the amount that arrives, a short one, the credit. */
+const PAYMENT_TITLES_EN = [
+  "Choose the network",
+  "Copy the exact address",
+  "Check what arrives",
+  "If less arrives",
+  "When it is credited",
+];
 
 describe("who sees which card", () => {
-  it("shows an account with no strategy of its own only the exchange recommendations", async () => {
+  it("shows an account with no strategy of its own the exchange recommendations, and not the author's", async () => {
     serve([]);
     open();
 
@@ -124,16 +132,16 @@ describe("who sees which card", () => {
 });
 
 describe("the recommendations", () => {
-  it("lists the eight of the exchange account, in order, then the two of the author", async () => {
+  it("lists the eight of the exchange account, in order, then the two of the author, then the five of payments", async () => {
     serve([strategy()]);
     open();
     await authorReady();
 
     const titles = [...document.querySelectorAll("button[aria-expanded]")].map((button) => button.textContent ?? "");
-    EXCHANGE_TITLES_EN.concat(AUTHOR_TITLES_EN).forEach((title, index) => {
+    EXCHANGE_TITLES_EN.concat(AUTHOR_TITLES_EN, PAYMENT_TITLES_EN).forEach((title, index) => {
       expect(titles[index], title).toContain(title);
     });
-    expect(titles).toHaveLength(10);
+    expect(titles).toHaveLength(15);
   });
 
   it("gives the IP to restrict the key to, the server's, for every exchange, and says a Bybit key without it expires", async () => {
@@ -159,11 +167,13 @@ describe("the recommendations", () => {
     const second = screen.getByRole("button", { name: /^No sub-account/ });
     const authorFirst = screen.getByRole("button", { name: /^TradingView alerts expire/ });
     const authorSecond = screen.getByRole("button", { name: /^Widening the stop/ });
+    const paymentFirst = screen.getByRole("button", { name: /^Choose the network/ });
     expect(first).toHaveAttribute("aria-expanded", "true");
     expect(second).toHaveAttribute("aria-expanded", "false");
     expect(authorFirst).toHaveAttribute("aria-expanded", "true");
     expect(authorSecond).toHaveAttribute("aria-expanded", "false");
-    expect(screen.getAllByRole("button", { expanded: true })).toHaveLength(2);
+    expect(paymentFirst).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getAllByRole("button", { expanded: true })).toHaveLength(3);
 
     fireEvent.click(second);
     expect(second).toHaveAttribute("aria-expanded", "true");
@@ -249,6 +259,109 @@ describe("the recommendations", () => {
     const alerts = screen.getByRole("button", { name: /^Las alertas de TradingView vencen/ });
     expect(document.getElementById(alerts.getAttribute("aria-controls") ?? "")).toHaveTextContent(
       "Si no, cargue la fecha de cada alerta en la columna Vencimiento de Mis estrategias, o en Conectar una alerta de TradingView, en la página de la estrategia.",
+    );
+  });
+});
+
+/** The body of the recommendation whose title starts with `title`, opened first. */
+function bodyOf(title: RegExp): HTMLElement {
+  const button = screen.getByRole("button", { name: title });
+  if (button.getAttribute("aria-expanded") !== "true") fireEvent.click(button);
+  return document.getElementById(button.getAttribute("aria-controls") ?? "") as HTMLElement;
+}
+
+describe("the payment guide (PP.6, S9)", () => {
+  it("shows every user the payments card, an author or not, with its five entries in order", async () => {
+    serve([]);
+    open();
+
+    expect(await screen.findByRole("heading", { level: 2, name: "Your payments" })).toBeInTheDocument();
+    await answered();
+    const titles = [...document.querySelectorAll("button[aria-expanded]")].map((button) => button.textContent ?? "");
+    EXCHANGE_TITLES_EN.concat(PAYMENT_TITLES_EN).forEach((title, index) => {
+      expect(titles[index], title).toContain(title);
+    });
+    expect(titles).toHaveLength(13);
+  });
+
+  it("tags the network entry with both networks, and the rest with every network", async () => {
+    serve([]);
+    open();
+
+    const network = await screen.findByRole("button", { name: /^Choose the network/ });
+    expect(within(network).queryAllByText(/^(TRON|BNB Chain|All)$/).map((node) => node.textContent)).toEqual(["TRON", "BNB Chain"]);
+    const address = screen.getByRole("button", { name: /^Copy the exact address/ });
+    expect(within(address).queryAllByText(/^(TRON|BNB Chain|All)$/).map((node) => node.textContent)).toEqual(["All"]);
+  });
+
+  it("explains the network, the exact address, the amount that arrives and a short payment", async () => {
+    serve([]);
+    open();
+    await screen.findByRole("heading", { level: 2, name: "Your payments" });
+
+    expect(bodyOf(/^Choose the network/)).toHaveTextContent(
+      "You can pay on TRON (TRC20) or on BNB Chain (BEP20). Both are offered because which one is cheaper changes over time.",
+    );
+    const address = bodyOf(/^Copy the exact address/);
+    expect(address).toHaveTextContent("Use the Copy the address button and paste it whole into your exchange.");
+    expect(address).toHaveTextContent("Another network or another token (USDC, for example) does not arrive and cannot be recovered.");
+    expect(bodyOf(/^Check what arrives/)).toHaveTextContent(
+      "Before you confirm the withdrawal, your exchange shows how much arrives after its fee. That figure must be at least the amount the app shows.",
+    );
+    const short = bodyOf(/^If less arrives/);
+    expect(short).toHaveTextContent("What arrives is credited to your balance all the same, and the purchase waits for what is missing.");
+    expect(short).toHaveTextContent("If it is below your exchange's minimum withdrawal, send that minimum");
+    expect(bodyOf(/^When it is credited/)).toHaveTextContent("There is no need to tell anyone or send a receipt");
+  });
+
+  it("scrolls to the payments card when the Guide opens at #payments, as the Payment guide button opens it", async () => {
+    const scrolled = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled(this);
+    };
+    try {
+      serve([]);
+      renderAt(<GuidePage />, "/guide#payments");
+
+      const heading = await screen.findByRole("heading", { level: 2, name: "Your payments" });
+      expect(heading).toHaveAttribute("id", "payments");
+      await waitFor(() => expect(scrolled).toHaveBeenCalledWith(heading));
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
+  it("does not scroll when the Guide opens with no hash", async () => {
+    const scrolled = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrolled;
+    try {
+      serve([]);
+      open();
+      await screen.findByRole("heading", { level: 2, name: "Your payments" });
+      await answered();
+
+      expect(scrolled).not.toHaveBeenCalled();
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
+  it("tells it in Spanish, in usted", async () => {
+    await i18n.changeLanguage("es");
+    serve([]);
+    open();
+
+    expect(await screen.findByRole("heading", { level: 2, name: "Sus pagos" })).toBeInTheDocument();
+    for (const title of ["Elija la red", "Copie la dirección exacta", "Revise lo que llega", "Si llega menos", "Cuándo se acredita"]) {
+      expect(screen.getByRole("button", { name: new RegExp(`^${title}`) })).toBeInTheDocument();
+    }
+    expect(bodyOf(/^Copie la dirección exacta/)).toHaveTextContent(
+      "Use el botón Copiar la dirección y péguela completa en su exchange.",
+    );
+    expect(bodyOf(/^Si llega menos/)).toHaveTextContent(
+      "Lo que llega se acredita igual a su saldo, y la compra queda esperando lo que falta.",
     );
   });
 });

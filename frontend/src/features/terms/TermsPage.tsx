@@ -24,7 +24,7 @@ const SECTIONS: ReadonlyArray<LegalSection> = [
   { id: "availability", paragraphs: ["body"] },
   { id: "liability", paragraphs: ["body", "market", "tradingview", "exchange", "rights"] },
   { id: "records", paragraphs: ["body", "authorities"] },
-  { id: "price", paragraphs: ["body"] },
+  { id: "price", paragraphs: ["plans", "payment", "mistakes", "balance", "term", "prices", "deletion", "closing"] },
   { id: "stopping", paragraphs: ["you", "us", "positions"] },
   { id: "privacy", paragraphs: ["body"], link: { to: "/privacy", label: "privacy.read" } },
   { id: "changes", paragraphs: ["body"] },

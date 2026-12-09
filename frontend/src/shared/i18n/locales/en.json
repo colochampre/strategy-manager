@@ -364,7 +364,8 @@
       "step4": "If less arrives, it is credited to your balance anyway and the purchase waits for what is missing.",
       "extends": "Once it arrives, your {{plan}} plan is extended by {{span}} from {{from}}: until {{until}}.",
       "extendsToday": "Once it arrives, your {{plan}} plan starts today and runs for {{span}}: until {{until}}.",
-      "cancel": "Cancel the purchase"
+      "cancel": "Cancel the purchase",
+      "guide": "Payment guide"
     },
     "cards": {
       "title": "Plans",
@@ -1462,7 +1463,8 @@
   "guide": {
     "cards": {
       "exchange": "Your exchange account",
-      "strategies": "Your strategies"
+      "strategies": "Your strategies",
+      "payments": "Your payments"
     },
     "tags": {
       "all": "All",
@@ -1526,6 +1528,31 @@
         "title": "Widening the stop lowers your subscribers' leverage",
         "p1": "A strategy's stop limits the leverage of those who follow it, so the stop comes before liquidation: with a stop of X %, the maximum is the lesser of 20 and 100 ÷ (X + 1), rounded down. A stop of <num>4 %</num> allows up to <num>20x</num>; one of <num>9 %</num>, up to <num>10x</num>.",
         "p2": "If you widen the stop, the app lowers to that maximum the subscribers who were above it, and each one gets a notice in Notifications. Open positions keep the leverage they were opened with; the new one applies from the next opening. Shortening the stop raises nobody's."
+      },
+      "payNetwork": {
+        "title": "Choose the network",
+        "p1": "You can pay on <b>TRON (TRC20)</b> or on <b>BNB Chain (BEP20)</b>. Both are offered because which one is cheaper changes over time.",
+        "p2": "What weighs most is your exchange's withdrawal fee, which it shows before you confirm: compare it on both networks. BNB Chain is usually the cheaper one."
+      },
+      "payAddress": {
+        "title": "Copy the exact address",
+        "p1": "Use the <b>Copy the address</b> button and paste it whole into your exchange. Do not type it: a single different character can send the payment to another address.",
+        "p2": "Send <b>USDT</b> on <b>the address's own network</b>. Another network or another token (USDC, for example) does not arrive and cannot be recovered. The address is yours alone and never changes, so you can save it in your exchange."
+      },
+      "payAmount": {
+        "title": "Check what arrives",
+        "p1": "Before you confirm the withdrawal, your exchange shows how much arrives after its fee. That figure must be at least the amount the app shows.",
+        "p2": "If the exchange takes its fee out of the amount, add the fee to what you enter. The <b>Copy the amount</b> button copies it with the right decimals."
+      },
+      "payShort": {
+        "title": "If less arrives",
+        "p1": "What arrives is credited to your balance all the same, and the purchase waits for what is missing. The Plan view shows the new amount pending.",
+        "p2": "To complete it, send the difference to the same address. If it is below your exchange's minimum withdrawal, send that minimum: what is left stays in your balance for your next plan."
+      },
+      "payCredit": {
+        "title": "When it is credited",
+        "p1": "On its own, once the network confirms the transfer, usually within a few minutes. There is no need to tell anyone or send a receipt, and you can close the page meanwhile.",
+        "p2": "Every payment stays in your balance, which is not refunded: it pays for plans."
       }
     }
   },
@@ -1865,13 +1892,15 @@
         "body": "Your display name, next to the strategies you make public. For each public strategy: its name, its description, its record computed from your real trades (return, drawdown, win rate, closed trades), its number of subscribers, and the capital traded with it as one sum of the author's and the subscribers'.",
         "subscribers": "As a subscriber, your capital counts toward that sum, but your name, e-mail and own figures are never shown to the author or to anyone else.",
         "private": "A private strategy is seen only by its author and its subscribers; one shared by link, also by whoever holds the link.",
-        "admin": "The administrator of the service sees the list of users: e-mail, first and last name, CUIT, country, display name, mode, which exchanges have a key, how many subscriptions and open positions, the last sign-in, the plan with its date, and the access seat. No amounts."
+        "admin": "The administrator of the service sees the list of users: e-mail, first and last name, CUIT, country, display name, mode, which exchanges have a key, how many subscriptions and open positions, the last sign-in, the plan with its date, and the access seat. No amounts.",
+        "payments": "Payments are made on public networks: anyone can see the transfers that reach a deposit address and their move to the service's wallet. The app never publishes whose address each one is."
       },
       "others": {
         "title": "Who else handles it",
         "cloudflare": "Cloudflare (United States) signs you in and carries the app's traffic. It sees your e-mail, your IP address and when you sign in.",
         "exchanges": "Your exchange (for example Binance or Bybit) receives your orders, in your own account and with your own key. Its own privacy policy applies there.",
         "tradingview": "TradingView sends the alerts of strategy authors. It receives nothing about subscribers.",
+        "networks": "TronGrid, NodeReal and BNB Chain's public nodes, through which the app reads and uses the TRON and BNB Chain networks, see the deposit addresses it looks up, not whom they belong to.",
         "server": "The app and its database run on a server rented from netcup GmbH, in a data centre in Nuremberg, Germany.",
         "authorities": "Competent authorities receive your identity and your records only when a competent authority requests them under the law.",
         "abroad": "Your data is therefore also processed outside Argentina: in Germany, which Argentina considers to offer adequate protection, and through Cloudflare in the United States, which it does not. By accepting this policy, you expressly consent to that international transfer.",
@@ -1888,6 +1917,7 @@
         "account": "Your account, your identity and your settings: while your account exists.",
         "identity": "After you delete your account, your first name, last name and CUIT are kept with your trade records for [RETENTION AFTER DELETION], only to answer a competent authority, and then erased.",
         "trades": "Orders and trades: they are kept and never altered, because your results and the accounting depend on them.",
+        "billing": "Movements of your balance: they are kept and never altered, like the records of trades.",
         "acceptances": "Acceptance records: they are kept and never altered, like trade records.",
         "logs": "Server logs: [LOG RETENTION]. They record internal identifiers and order details, never your e-mail, your keys or your secrets.",
         "backups": "Database backups: [BACKUP RETENTION]."
@@ -2010,8 +2040,15 @@
         "authorities": "We share them, and your identity, only when a competent authority requests them under the law, and with nobody else."
       },
       "price": {
-        "title": "Price",
-        "body": "The service is free today. If paid plans are added, their price and conditions will be shown before you choose one, and nothing will be charged without your express acceptance."
+        "title": "Plans and payments",
+        "plans": "There is a free plan and paid plans, which differ in how many own strategies and subscriptions you can have active at once. Each plan's limits and price are shown in the app before you choose one, and nothing is charged without your express action.",
+        "payment": "Plans are paid in USDT, on the networks the app offers, to a deposit address that is yours alone. The app verifies each payment on its network; nobody approves one by hand. Your exchange's fees and the network's are yours to pay.",
+        "mistakes": "A transfer on another network, of another token or to another address does not reach your balance and cannot be recovered. Checking the network, the token and the address before you confirm is your responsibility; the payments section of the Guide explains how.",
+        "balance": "Each payment is credited to your balance, a short one included, and each plan is paid from it. The balance is not refunded, is not converted into money and is not transferred to another account.",
+        "term": "A plan runs until its date. With automatic renewal on, it renews from your balance on that date. If it lapses unrenewed, you have 7 days of grace. After them, what stays active is what you chose during the grace or, if you chose nothing, the oldest up to your plan's limits; the rest is out of plan: it opens nothing new, and its closes keep running.",
+        "prices": "Prices may change. A change does not affect a plan already bought: it applies from the next purchase or renewal.",
+        "deletion": "If you delete your account, whatever balance is left is lost, together with the time left on your plan.",
+        "closing": "If we stop providing the service, we will tell you at least 30 days before, and the plans in force will run until that day. [TO BE DEFINED: the refund of the unused balance.]"
       },
       "stopping": {
         "title": "Stopping and suspension",

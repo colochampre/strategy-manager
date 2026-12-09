@@ -1,6 +1,15 @@
+import { useEffect } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { useLocation } from "react-router";
 
-import { EXCHANGE_ENTRIES, type GuideEntry, type GuideTag, STRATEGY_ENTRIES } from "@/features/guide/items";
+import {
+  EXCHANGE_ENTRIES,
+  type GuideEntry,
+  type GuideTag,
+  PAYMENT_ENTRIES,
+  PAYMENTS_ANCHOR,
+  STRATEGY_ENTRIES,
+} from "@/features/guide/items";
 import { useStrategies } from "@/shared/api/strategies";
 import { exchangeName } from "@/shared/exchanges/exchange-name";
 import { SERVER_IP } from "@/shared/server-ip";
@@ -17,14 +26,21 @@ const TAG_TONE: Record<GuideTag, string> = {
   bybit: "text-brand-bybit",
   all: "text-ink-2",
   tradingview: "text-ink-2",
+  tron: "text-ink-2",
+  bsc: "text-ink-2",
 };
+
+/** The payment networks' tags, named as the Plan view names them. */
+const NETWORK_OF_TAG = { tron: "TRON", bsc: "BSC" } as const;
 
 function Tag({ tag, className }: { tag: GuideTag; className?: string }) {
   const { t, i18n } = useTranslation();
   const label =
     tag === "binance" || tag === "bybit"
       ? exchangeName(t, i18n, tag)
-      : t(tag === "all" ? "guide.tags.all" : "guide.tags.tradingview");
+      : tag === "tron" || tag === "bsc"
+        ? t(`plan.network.${NETWORK_OF_TAG[tag]}`)
+        : t(tag === "all" ? "guide.tags.all" : "guide.tags.tradingview");
   return <span className={cn(TAG, TAG_TONE[tag], className)}>{label}</span>;
 }
 
@@ -98,13 +114,19 @@ function Recommendations({ entries }: { entries: readonly GuideEntry[] }) {
 /**
  * The Guide (MT.1, ex17): recommendations by topic, each foldable. The alert's date is not set here (L18): it lives
  * in the Expiry column of My strategies and in the webhook panel. "Sus estrategias" is for whoever authors a
- * strategy, so it appears once the author's own, non-archived list has one. Nothing is dismissed or marked read: it
- * is a guide, not an inbox.
+ * strategy, so it appears once the author's own, non-archived list has one; "Sus pagos" (PP.6) is for everyone.
+ * Nothing is dismissed or marked read: it is a guide, not an inbox. Opened at a card's hash, it scrolls to that card:
+ * a router navigation does not, as a page load would.
  */
 export function GuidePage() {
   const { t } = useTranslation();
+  const { hash } = useLocation();
   const strategies = useStrategies(false);
   const author = (strategies.data ?? []).some((strategy) => strategy.archived_at === null);
+  useEffect(() => {
+    if (hash === "") return;
+    document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView();
+  }, [hash]);
   return (
     <div className="flex flex-col gap-4">
       <PageHeader crumbs={[{ label: t("nav.guide") }]} title={t("nav.guide")} subtitle={t("pageHeader.guide")} />
@@ -116,6 +138,9 @@ export function GuidePage() {
           <Recommendations entries={STRATEGY_ENTRIES} />
         </Card>
       )}
+      <Card title={t("guide.cards.payments")} headingId={PAYMENTS_ANCHOR} dense>
+        <Recommendations entries={PAYMENT_ENTRIES} />
+      </Card>
     </div>
   );
 }

@@ -1,8 +1,24 @@
-import { Calendar, Coins, Gauge, Globe, KeyRound, Shield, SlidersHorizontal, TrendingUp, TriangleAlert, Wallet } from "lucide-react";
+import {
+  Calendar,
+  CircleAlert,
+  Clock,
+  Coins,
+  Copy,
+  Gauge,
+  Globe,
+  KeyRound,
+  Network,
+  Scale,
+  Shield,
+  SlidersHorizontal,
+  TrendingUp,
+  TriangleAlert,
+  Wallet,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-/** Who a recommendation applies to: an exchange, every exchange, or TradingView. */
-export type GuideTag = "binance" | "bybit" | "all" | "tradingview";
+/** Who a recommendation applies to: an exchange, every exchange or network, TradingView, or a payment network. */
+export type GuideTag = "binance" | "bybit" | "all" | "tradingview" | "tron" | "bsc";
 
 /** One piece of a recommendation's body: a paragraph, or a bulleted list. Each is a key under `guide.items.<id>`. */
 export type GuideBlock = { kind: "p"; key: string } | { kind: "ul"; keys: readonly string[] };
@@ -102,4 +118,24 @@ export const STRATEGY_ENTRIES: readonly GuideEntry[] = [
       { kind: "p", key: "p2" },
     ],
   },
+];
+
+/** The id of the payments card's title: the Plan view's "Payment guide" opens `/guide#payments` (D25). */
+export const PAYMENTS_ANCHOR = "payments";
+
+const TWO_PARAGRAPHS: readonly GuideBlock[] = [
+  { kind: "p", key: "p1" },
+  { kind: "p", key: "p2" },
+];
+
+/**
+ * "Sus pagos" (paid plans PP.6, S9): paying a plan, in the order it is done. It expands the four steps of the Plan
+ * view's pending payment, whose "Payment guide" button opens the Guide on this card (D25).
+ */
+export const PAYMENT_ENTRIES: readonly GuideEntry[] = [
+  { id: "payNetwork", icon: Network, tags: ["tron", "bsc"], blocks: TWO_PARAGRAPHS },
+  { id: "payAddress", icon: Copy, tags: ["all"], blocks: TWO_PARAGRAPHS },
+  { id: "payAmount", icon: Scale, tags: ["all"], blocks: TWO_PARAGRAPHS },
+  { id: "payShort", icon: CircleAlert, tags: ["all"], blocks: TWO_PARAGRAPHS },
+  { id: "payCredit", icon: Clock, tags: ["all"], blocks: TWO_PARAGRAPHS },
 ];

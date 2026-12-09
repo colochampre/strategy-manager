@@ -22,7 +22,7 @@ class LegalVersions:
 
 
 #: Drafts until the lawyer reviews them (public-site PS.11, PS.12).
-CURRENT_VERSIONS = LegalVersions(terms="2026-11-19-draft-1", privacy="2026-12-07-draft-14")
+CURRENT_VERSIONS = LegalVersions(terms="2026-12-09-draft-2", privacy="2026-12-09-draft-15")
 
 
 class ProfileStatus(StrEnum):

@@ -209,6 +209,36 @@ describe("privacy policy page", () => {
     );
   });
 
+  it("says payments are public on their networks, who reads the networks, and that the balance's movements are kept, in both locales (PP.6)", async () => {
+    const { unmount } = renderAt(<PrivacyPage />);
+    const onChain = screen.getByText(/^Payments are made on public networks/);
+    expect(onChain).toHaveTextContent(
+      "Payments are made on public networks: anyone can see the transfers that reach a deposit address and their move to the service's wallet. The app never publishes whose address each one is.",
+    );
+    expect(onChain.previousElementSibling).toHaveTextContent(/^The administrator of the service sees the list of users/);
+    const readers = screen.getByText(/^TronGrid, NodeReal and BNB Chain's public nodes/);
+    expect(readers).toHaveTextContent(
+      "TronGrid, NodeReal and BNB Chain's public nodes, through which the app reads and uses the TRON and BNB Chain networks, see the deposit addresses it looks up, not whom they belong to.",
+    );
+    expect(readers.previousElementSibling).toHaveTextContent(/^TradingView sends the alerts/);
+    const kept = screen.getByText(/^Movements of your balance/);
+    expect(kept).toHaveTextContent("Movements of your balance: they are kept and never altered, like the records of trades.");
+    expect(kept.previousElementSibling).toHaveTextContent(/^Orders and trades/);
+    unmount();
+
+    await i18n.changeLanguage("es");
+    renderAt(<PrivacyPage />);
+    expect(screen.getByText(/^Los pagos se hacen en redes públicas/)).toHaveTextContent(
+      "Los pagos se hacen en redes públicas: cualquiera puede ver las transferencias que llegan a una dirección de depósito y su paso a la billetera del servicio. La app nunca publica a quién pertenece cada dirección.",
+    );
+    expect(screen.getByText(/^TronGrid, NodeReal y los nodos públicos de BNB Chain/)).toHaveTextContent(
+      "TronGrid, NodeReal y los nodos públicos de BNB Chain, con los que la app lee y usa las redes TRON y BNB Chain, ven las direcciones de depósito que consulta, no a quién pertenecen.",
+    );
+    expect(screen.getByText(/^Movimientos de su saldo/)).toHaveTextContent(
+      "Movimientos de su saldo: se conservan y nunca se modifican, como los registros de operaciones.",
+    );
+  });
+
   it("lists the signals the subscriptions receive and what became of them, right after the orders, in both locales (SO.1)", async () => {
     const { unmount } = renderAt(<PrivacyPage />);
     const itemEn = screen.getByText(/^Every signal your subscriptions receive and what became of it:/);

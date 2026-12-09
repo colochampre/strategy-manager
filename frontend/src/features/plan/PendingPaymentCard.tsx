@@ -1,8 +1,10 @@
-import { Copy } from "lucide-react";
+import { BookOpen, Copy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { Link } from "react-router";
 
-import { BUTTON_SM_DANGER } from "@/features/plan/PlanDialog";
+import { PAYMENTS_ANCHOR } from "@/features/guide/items";
+import { BUTTON_SM, BUTTON_SM_DANGER } from "@/features/plan/PlanDialog";
 import { Panel } from "@/features/plan/Panel";
 import { addPeriod, centsUp, endOfDay, dayOf, PLAN_NAME_KEY, usdt, usdtToCopy } from "@/features/plan/plan-format";
 import { refusalKey } from "@/features/plan/refusal";
@@ -163,6 +165,10 @@ export function PendingPaymentCard({ armed, billing, plan }: { armed: ArmedPurch
               : t("plan.pending.extends", { plan: planName, span, from: dayText(from, locale), until: dayText(until, locale) })}
           </div>
           <div className="flex justify-end gap-2">
+            <Link to={{ pathname: "/guide", hash: PAYMENTS_ANCHOR }} className={BUTTON_SM}>
+              <BookOpen aria-hidden="true" className="size-4" />
+              {t("plan.pending.guide")}
+            </Link>
             <button type="button" className={BUTTON_SM_DANGER} disabled={cancel.isPending} onClick={() => cancel.mutate(undefined)}>
               {t("plan.pending.cancel")}
             </button>
