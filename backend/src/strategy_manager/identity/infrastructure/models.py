@@ -47,6 +47,7 @@ class UserRow(Base):
             name="ck_users_display_name_shape",
         ),
         Index("ux_users_display_name_lower", text("lower(display_name)"), unique=True),
+        Index("ux_users_cuit", "cuit", unique=True),
         CheckConstraint(
             "deleted_at IS NULL OR (display_name IS NULL "
             "AND email = 'deleted-' || id::text || '@invalid' "

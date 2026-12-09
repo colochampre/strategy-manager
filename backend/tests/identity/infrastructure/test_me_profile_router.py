@@ -6,6 +6,7 @@ given once by one conditional UPDATE, and what is stored is read back from the
 tables, not from the answer.
 """
 
+import asyncio
 import re
 from collections.abc import AsyncIterator
 from typing import Any
@@ -517,7 +518,9 @@ async def test_one_users_name_correction_is_not_another_users(
     client: AsyncClient, factory: async_sessionmaker[AsyncSession]
 ) -> None:
     await client.put(PROFILE, headers=ADMIN_HEADERS, json=FORM)
-    await client.put(PROFILE, headers=OTHER_HEADERS, json={**FORM, "first_name": "Otra"})
+    await client.put(
+        PROFILE, headers=OTHER_HEADERS, json={**FORM, "first_name": "Otra", "cuit": "27-12345678-0"}
+    )
 
     await client.put(
         NAME, headers=ADMIN_HEADERS, json={"first_name": "Beatriz", "last_name": "Pérez"}
@@ -777,3 +780,67 @@ async def test_the_disable_exception_reads_the_body_as_the_route_does(
 
     assert response.status_code == status, response.text
     assert await _enabled(factory, strategy_id) is still_enabled
+
+
+async def test_a_cuit_another_live_account_holds_is_a_409_and_stores_nothing(
+    client: AsyncClient, factory: async_sessionmaker[AsyncSession]
+) -> None:
+    await client.put(PROFILE, headers=ADMIN_HEADERS, json=FORM)
+
+    response = await client.put(PROFILE, headers=OTHER_HEADERS, json={**FORM, "first_name": "Eva"})
+
+    assert response.status_code == 409
+    detail = response.json()["detail"]
+    assert detail["error"] == "CUIT_TAKEN"
+    assert "message" in detail
+    assert await _profile_row(factory, OTHER_EMAIL) == NOTHING
+    assert await _acceptances(factory, OTHER_EMAIL) == []
+    assert (await _profile_row(factory, ADMIN_EMAIL))[2] == "20123456786"
+    # The session was rolled back, so the same account can still give a CUIT of its own.
+    retry = await client.put(PROFILE, headers=OTHER_HEADERS, json={**FORM, "cuit": "27-12345678-0"})
+    assert retry.status_code == 200, retry.text
+
+
+async def test_the_cuit_of_a_deleted_account_can_be_given_by_a_new_account(
+    client: AsyncClient, factory: async_sessionmaker[AsyncSession]
+) -> None:
+    await client.put(PROFILE, headers=ADMIN_HEADERS, json=FORM)
+    async with factory() as session:
+        # What deleting an account leaves (``ck_users_deleted_names_nobody``).
+        await session.execute(
+            text(
+                "UPDATE users SET deleted_at = now(), display_name = NULL, "
+                "email = 'deleted-' || id::text || '@invalid', first_name = NULL, "
+                "last_name = NULL, cuit = NULL, country = NULL, adult_declared_at = NULL, "
+                "truthful_declared_at = NULL WHERE email = :email"
+            ),
+            {"email": ADMIN_EMAIL},
+        )
+        await session.commit()
+
+    response = await client.put(PROFILE, headers=OTHER_HEADERS, json=FORM)
+
+    assert response.status_code == 200, response.text
+    assert (await _profile_row(factory, OTHER_EMAIL))[2] == "20123456786"
+
+
+async def test_two_forms_with_one_cuit_sent_at_once_end_with_one_success_and_one_refusal(
+    client: AsyncClient, factory: async_sessionmaker[AsyncSession]
+) -> None:
+    first, second = await asyncio.gather(
+        client.put(PROFILE, headers=ADMIN_HEADERS, json=FORM),
+        client.put(PROFILE, headers=OTHER_HEADERS, json=FORM),
+    )
+
+    outcomes = sorted(
+        (r.status_code, r.json()["detail"]["error"] if r.status_code != 200 else "")
+        for r in (first, second)
+    )
+    assert outcomes == [(200, ""), (409, "CUIT_TAKEN")]
+    holders = [
+        email
+        for email in (ADMIN_EMAIL, OTHER_EMAIL)
+        if (await _profile_row(factory, email))[2] is not None
+    ]
+    assert len(holders) == 1
+    assert len(await _acceptances(factory, holders[0])) == 1

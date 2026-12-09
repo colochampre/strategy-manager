@@ -55,7 +55,7 @@ from strategy_manager.identity.application.my_plan import (
     ChooseWhatStays,
     ReadMyPlan,
 )
-from strategy_manager.identity.application.ports import DisplayNameTakenError
+from strategy_manager.identity.application.ports import CuitTakenError, DisplayNameTakenError
 from strategy_manager.identity.application.sign_up import (
     AcceptLegalTerms,
     CompleteProfile,
@@ -270,6 +270,16 @@ async def give_profile(
                 "error": "PROFILE_ALREADY_GIVEN",
                 "message": "The profile was already given. Write to the contact address "
                 "to correct it.",
+            },
+        ) from exc
+    except CuitTakenError as exc:
+        await session.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "error": "CUIT_TAKEN",
+                "message": "This CUIT is already registered in another account. If it is "
+                "yours, write to the contact address.",
             },
         ) from exc
     return await _me(replace(user, profile=profile), settings, session)

@@ -17,6 +17,8 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from strategy_manager.identity.application.ports import CuitTakenError
+from strategy_manager.identity.domain.profile import Profile
 from strategy_manager.identity.infrastructure.user_repository import SqlAlchemyUserRepository
 from tests.ledger.infrastructure.conftest import (  # noqa: F401
     pg_engine,
@@ -134,3 +136,45 @@ async def test_two_concurrent_first_requests_make_one_user(
 
     assert second == first
     assert await _count(factory) == 1
+
+
+async def test_two_concurrent_gives_of_one_cuit_wait_and_the_second_is_refused(
+    factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """The unique index serializes them: the second UPDATE waits on the first's
+    uncommitted entry in ``ux_users_cuit``, then fails on it once it commits."""
+    async with factory() as seed:
+        first_user = await SqlAlchemyUserRepository(seed).find_or_create("a@example.com", T0)
+        second_user = await SqlAlchemyUserRepository(seed).find_or_create("b@example.com", T0)
+        await seed.commit()
+    profile = Profile.of(first_name="Ana", last_name="Perez", cuit="20123456786", country="AR")
+
+    async def waiting_on_a_transaction() -> bool:
+        async with factory() as probe:
+            found = await probe.execute(
+                text(
+                    "SELECT count(*) FROM pg_locks "
+                    "WHERE locktype = 'transactionid' AND NOT granted"
+                )
+            )
+            return int(found.scalar_one()) >= 1
+
+    async def second_give() -> bool:
+        async with factory() as session:
+            try:
+                return await SqlAlchemyUserRepository(session).give(second_user.id, profile, T0)
+            finally:
+                await session.rollback()
+
+    async with factory() as holder:
+        assert await SqlAlchemyUserRepository(holder).give(first_user.id, profile, T0)
+        task = asyncio.create_task(second_give())
+        await _until(waiting_on_a_transaction, "the second give to wait on the first")
+        assert not task.done()
+        await holder.commit()
+
+    with pytest.raises(CuitTakenError):
+        await task
+    async with factory() as check:
+        held = await check.execute(text("SELECT count(*) FROM users WHERE cuit IS NOT NULL"))
+        assert held.scalar_one() == 1

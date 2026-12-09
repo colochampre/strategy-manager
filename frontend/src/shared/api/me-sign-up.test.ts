@@ -94,6 +94,7 @@ describe("giveProfile", () => {
     [422, { error: "DECLARATION_MISSING", field: "adult", message: "m" }, { kind: "unticked", field: "adult" }],
     [409, { error: "LEGAL_VERSION_CHANGED", message: "m" }, { kind: "versionChanged" }],
     [409, { error: "PROFILE_ALREADY_GIVEN", message: "m" }, { kind: "alreadyGiven" }],
+    [409, { error: "CUIT_TAKEN", message: "m" }, { kind: "cuitTaken" }],
     [401, "unauthorized", { kind: "unauthorized" }],
     [500, "boom", { kind: "unknown" }],
   ])("reads a %i %j as its refusal", async (status, detail, expected) => {

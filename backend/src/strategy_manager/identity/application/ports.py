@@ -29,6 +29,10 @@ class DisplayNameTakenError(Exception):
     """Another user holds this name, ignoring case. It says nothing about who."""
 
 
+class CuitTakenError(Exception):
+    """Another live account holds this CUIT. It says nothing about whose."""
+
+
 class IdentityVerifierPort(Protocol):
     """Turns the request's Access assertion into the e-mail it vouches for.
 

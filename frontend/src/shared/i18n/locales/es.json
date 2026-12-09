@@ -1790,6 +1790,7 @@
     "submit": "Continuar",
     "versionChanged": "Los términos o la política de privacidad cambiaron mientras completaba el formulario. Léalos y vuelva a marcar la casilla.",
     "alreadyGiven": "Sus datos ya estaban guardados.",
+    "cuitTaken": "Este CUIT ya está registrado en otra cuenta. Si es suyo, escriba a {{contact}}.",
     "failed": "No se pudieron guardar sus datos. Inténtelo de nuevo.",
     "again": {
       "title": "Los términos cambiaron",

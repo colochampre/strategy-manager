@@ -115,7 +115,8 @@ class CompleteProfile:
         ``DeclarationMissingError``, ``LegalVersionChangedError`` or
         ``ProfileAlreadyGivenError``, in that order, having stored nothing. After
         the last one the caller rolls back: nothing was written, but the
-        statement ran."""
+        statement ran. ``CuitTakenError`` (another live account holds the CUIT)
+        comes out of ``give`` and the caller rolls back the same way."""
         profile = Profile.of(
             first_name=form.first_name,
             last_name=form.last_name,
