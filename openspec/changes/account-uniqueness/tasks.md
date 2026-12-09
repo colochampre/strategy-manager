@@ -89,6 +89,11 @@ order. Runners: backend `uv run pytest`, frontend `npm test`; strict TDD.
     line said the identity goes "with the key", but a deleted or replaced key's row is kept, deactivated, until the
     account is deleted; it now says so. `store_pionex_credentials.py` still writes the vault directly with no
     identity: no Pionex adapter places orders (see "Open risks" in `CLAUDE.md`).
+    Verified: an independent verifier passed S2-S4 and D2-D5 with no blocker. Advisories left open: the backfill's
+    preview counts two pre-rule rows holding one key as both writable (only `--confirm`, which writes the first,
+    counts the second as a collision); the preview opens every key and reads Bybit, so it runs on the server; a
+    Bybit read the backfill cannot make is counted, not logged. Gates: ruff, mypy and the full backend suite exit 0;
+    `npm run lint` and the full frontend suite (202 files, 4,799 tests) green.
     Choices where the spec was silent: a Bybit account id the backfill
     cannot read still gets its fingerprint and is retried by the next run; the backfill leaves `updated_at` alone.
     RED seen on an assertion for the vault refusals, the stored identity, the use case's identity and refusal, the
