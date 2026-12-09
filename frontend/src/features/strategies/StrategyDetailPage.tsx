@@ -8,6 +8,7 @@ import { ArchiveControl } from "@/features/strategies/ArchiveControl";
 import { DeleteStrategyControl } from "@/features/strategies/DeleteStrategyControl";
 import { EnablementHistory } from "@/features/strategies/EnablementHistory";
 import { EnableToggle } from "@/features/strategies/EnableToggle";
+import { useOpenedFromSubscriptions } from "@/features/strategies/opened-from";
 import { PAGE_ASIDE } from "@/features/strategies/page-aside";
 import { SeatSettings } from "@/features/strategies/SeatSettings";
 import { AuthorFigures } from "@/features/strategies/RecordFigures";
@@ -44,6 +45,7 @@ export function StrategyDetailPage() {
   const { strategyId = "" } = useParams();
   const strategy = useStrategy(strategyId);
   const scope = useExchangeScope();
+  const fromSubscriptions = useOpenedFromSubscriptions();
   // The page has an aside, so its main may grow wider (L26); asked from the first render, loading included.
   useWideMain();
 
@@ -78,7 +80,9 @@ export function StrategyDetailPage() {
   const subject = strategy.data;
   const crumbs = [
     { label: t("nav.strategies") },
-    { label: t("nav.authored"), to: "/strategies/authored" },
+    fromSubscriptions
+      ? { label: t("nav.subscriptions"), to: "/strategies" }
+      : { label: t("nav.authored"), to: "/strategies/authored" },
     { label: subject.name },
   ];
   return (

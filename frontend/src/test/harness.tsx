@@ -788,7 +788,10 @@ export function resetExchangeScope(): void {
 }
 
 /** `queries` replaces the client's query defaults: `{ retryDelay: 0 }` keeps the library's own retries, as in `main.tsx`. */
-export function renderAt(ui: ReactElement, path = "/", queries: NonNullable<DefaultOptions["queries"]> = { retry: false }) {
+/** Where a test starts: a path, or a path with the navigation state a link passed (where the page was opened from). */
+export type StartAt = string | { pathname: string; state: unknown };
+
+export function renderAt(ui: ReactElement, path: StartAt = "/", queries: NonNullable<DefaultOptions["queries"]> = { retry: false }) {
   const queryClient = new QueryClient({ defaultOptions: { queries } });
   return render(
     <QueryClientProvider client={queryClient}>

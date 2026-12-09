@@ -118,6 +118,29 @@ describe("the public page", () => {
     expect(screen.queryByRole("link", { name: i18n.t("strategies.public.back") })).not.toBeInTheDocument();
   });
 
+  it("names My subscriptions in the breadcrumb when opened from that list, and links back to it", async () => {
+    serve({ held: () => Promise.resolve(jsonResponse([heldSubscription()])) });
+    renderAt(<AppRoutes />, "/strategies");
+
+    fireEvent.click(await screen.findByRole("link", { name: "Alpha" }));
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Alpha" })).toBeInTheDocument();
+    const trail = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(within(trail).getByRole("link", { name: "My subscriptions" })).toHaveAttribute("href", "/strategies");
+    expect(within(trail).queryByRole("link", { name: "Explore" })).not.toBeInTheDocument();
+    expect(within(trail).getByText("Alpha")).toHaveAttribute("aria-current", "page");
+  });
+
+  it("keeps Explore in the breadcrumb when opened with no origin, as from Explore or a shared link", async () => {
+    serve();
+    renderAt(<AppRoutes />, { pathname: `/strategies/explore/${ID}`, state: { from: "elsewhere" } });
+
+    await screen.findByRole("heading", { level: 1, name: "Alpha" });
+    const trail = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(within(trail).getByRole("link", { name: "Explore" })).toHaveAttribute("href", "/strategies/explore");
+    expect(within(trail).queryByRole("link", { name: "My subscriptions" })).not.toBeInTheDocument();
+  });
+
   it("shows the capital's dash, not words, where there is no return yet (owner, 2026-11-08)", async () => {
     serve({
       strategy: () =>

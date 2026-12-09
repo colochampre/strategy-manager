@@ -1833,6 +1833,11 @@
       "signInAgain": "Ingresar de nuevo"
     }
   },
+  "signOut": {
+    "title": "¿Cerrar sesión?",
+    "body": "Para volver, tendrá que iniciar sesión otra vez con su e-mail.",
+    "cancel": "Cancelar"
+  },
   "accountDeleted": {
     "title": "Su cuenta fue eliminada",
     "body": "Su e-mail, su nombre y sus claves ya no están. Si vuelve a ingresar con el mismo e-mail, se crea una cuenta nueva y vacía.",

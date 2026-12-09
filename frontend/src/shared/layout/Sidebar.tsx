@@ -12,6 +12,7 @@ import { BrandIcon } from "@/shared/layout/BrandIcon";
 import { type NavGroup, type NavLeaf, type NavLinkItem, NOTIFICATIONS, useNavigation } from "@/shared/layout/navItems";
 import { DOT_TONE, useUnseenKinds } from "@/shared/layout/NotificationBell";
 import { useSidebarStore } from "@/shared/layout/sidebar-store";
+import { SignOutDialog } from "@/shared/layout/SignOutDialog";
 import { useBuildTag } from "@/shared/layout/useBuildTag";
 
 /** One row of the sidebar, as the prototype draws it: 40 px high, the icon at 16 px. */
@@ -234,6 +235,7 @@ function SidebarBody({ collapsed, onNavigate, control }: BodyProps) {
   const setCollapsed = useSidebarStore((state) => state.setCollapsed);
   const expandSidebar = () => setCollapsed(false);
   const signedInAs = me?.displayName ?? me?.email;
+  const [signingOut, setSigningOut] = useState(false);
   // The bell's dot, by the bell's own rule; and amber, the colour of what asks the user to act, while no exchange has
   // a key. Nothing until the keys are read, so a slow answer never flashes it.
   const firstNew = useUnseenKinds()[0];
@@ -289,10 +291,19 @@ function SidebarBody({ collapsed, onNavigate, control }: BodyProps) {
           upward
           subtitle={signedInAs}
         />
-        <a href={ACCESS_LOGOUT} className={cn(ROW, collapsed && ROW_COLLAPSED, "text-ink-2")}>
+        {/* A link to the logout, so it still names where it goes; a click asks first. */}
+        <a
+          href={ACCESS_LOGOUT}
+          onClick={(event) => {
+            event.preventDefault();
+            setSigningOut(true);
+          }}
+          className={cn(ROW, collapsed && ROW_COLLAPSED, "text-ink-2")}
+        >
           <LogOut aria-hidden="true" className="size-4 shrink-0" />
           <Label collapsed={collapsed}>{t("nav.signOut")}</Label>
         </a>
+        {signingOut && <SignOutDialog onClose={() => setSigningOut(false)} />}
         <BuildTag collapsed={collapsed} />
       </div>
     </>

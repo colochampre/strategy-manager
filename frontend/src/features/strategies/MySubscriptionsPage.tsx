@@ -4,6 +4,7 @@ import { Link } from "react-router";
 
 import { ageOrder, NO_PUBLIC_FIGURES, publicFigures, seatFigures, sortFigure } from "@/features/strategies/card-figures";
 import { DEFAULT_SORT, nextSort, sortCards } from "@/features/strategies/card-sort";
+import { FROM_SUBSCRIPTIONS } from "@/features/strategies/opened-from";
 import { OutOfPlanTag } from "@/features/strategies/OutOfPlanTag";
 import { PlanGraceNotice } from "@/features/strategies/PlanGraceNotice";
 import { readStored } from "@/features/strategies/share-value";
@@ -147,6 +148,7 @@ function HeldList({ query, sort }: { query: string; sort: typeof DEFAULT_SORT })
           content: (
             <NameCell
               to={subscription.authored ? `/strategies/${subscription.strategy_id}` : `/strategies/explore/${subscription.strategy_id}`}
+              state={FROM_SUBSCRIPTIONS}
               name={subscription.strategy_name}
               tag={
                 subscription.out_of_plan && subscription.status === "ACTIVE" ? (
