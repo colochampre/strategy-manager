@@ -233,7 +233,8 @@ async def test_a_signed_up_user_is_listed_with_the_identity_they_gave(
     other_id, other_email = await _user(pg_session_factory)
     async with pg_session_factory() as session:
         for each, first, last, cuit in (
-            (user_id, "Ana María", "Pérez", "20123456786"),
+            # CUITs of this file alone: ``users`` outlives the truncates (``ux_users_cuit``).
+            (user_id, "Ana María", "Pérez", "20555555556"),
             (other_id, "Juan", "Gómez", "27111111117"),
         ):
             await session.execute(
@@ -252,7 +253,7 @@ async def test_a_signed_up_user_is_listed_with_the_identity_they_gave(
     assert identity == {
         "first_name": "Ana María",
         "last_name": "Pérez",
-        "cuit": "20123456786",
+        "cuit": "20555555556",
         "country": "AR",
     }
     assert set(identity) == IDENTITY_KEYS

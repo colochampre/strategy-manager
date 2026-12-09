@@ -150,7 +150,8 @@ _ON_SEAT = {"subscription_id": SEAT_OF_A}
 _SIGN_UP: dict[str, Any] = {
     "first_name": "Beto",
     "last_name": "Gómez",
-    "cuit": "20-12345678-6",
+    # Its own CUIT: ``users`` outlives other modules' truncates, and a CUIT is one account's.
+    "cuit": "20-33333333-4",
     "country": "AR",
     "adult": True,
     "truthful": True,
