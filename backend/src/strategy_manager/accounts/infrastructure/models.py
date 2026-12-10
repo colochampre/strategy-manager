@@ -168,6 +168,17 @@ class ExchangeCredentialRow(Base):
             "AND withdraw_check <> 'OWNER_CONFIRMED')",
             name="ck_exchange_credentials_bybit_not_owner_confirmed",
         ),
+        # OKX signs with a passphrase beside the key and the secret (migration
+        # 0063, okx OKX.2): sealed in the same envelope, both halves or neither,
+        # and present exactly on an OKX key.
+        CheckConstraint(
+            "(api_passphrase_ciphertext IS NULL) = (api_passphrase_nonce IS NULL)",
+            name="ck_exchange_credentials_passphrase_sealed_together",
+        ),
+        CheckConstraint(
+            "(exchange = 'okx') = (api_passphrase_ciphertext IS NOT NULL)",
+            name="ck_exchange_credentials_passphrase_only_okx",
+        ),
         # One active key per USER and exchange (migration ``0030``, multi-user
         # design AD2): two users may each hold an active key on one exchange.
         # The name is 0029's, kept because the vault recognises a lost save race
@@ -218,6 +229,8 @@ class ExchangeCredentialRow(Base):
     api_key_nonce: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
     api_secret_ciphertext: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
     api_secret_nonce: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    api_passphrase_ciphertext: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    api_passphrase_nonce: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     api_key_last4: Mapped[str] = mapped_column(Text, nullable=False)
     # How each fact about the key was established. None of these has a
     # server default: 0027 adds them with one to backfill old rows, then drops

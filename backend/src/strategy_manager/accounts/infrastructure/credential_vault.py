@@ -57,6 +57,11 @@ EXCHANGE_ACCOUNT_CONSTRAINTS = frozenset(
 
 API_KEY = "api_key"
 API_SECRET = "api_secret"
+API_PASSPHRASE = "api_passphrase"
+
+# The one exchange whose keys sign with a passphrase (migration 0063). Spelled as
+# ``ck_exchange_credentials_passphrase_only_okx`` spells it.
+PASSPHRASE_EXCHANGES = frozenset({"okx"})
 
 
 class CredentialNotFound(InvariantViolation):
@@ -94,6 +99,7 @@ class SqlAlchemyCredentialVault:
             label=row.label,
             api_key=opened[API_KEY],
             api_secret=opened[API_SECRET],
+            api_passphrase=opened.get(API_PASSPHRASE),
         )
 
     async def hints(self, user_id: UUID) -> list[CredentialHint]:
@@ -135,12 +141,14 @@ class SqlAlchemyCredentialVault:
         that will hold them, which means knowing the id before encrypting.
         """
         _refuse_wrong_branch(credential.exchange, facts)
+        _refuse_wrong_passphrase(credential)
 
         row_id = uuid4()
-        envelope = self._cipher.seal(
-            {API_KEY: credential.api_key, API_SECRET: credential.api_secret},
-            _context(row_id),
-        )
+        values = {API_KEY: credential.api_key, API_SECRET: credential.api_secret}
+        if credential.api_passphrase is not None:
+            values[API_PASSPHRASE] = credential.api_passphrase
+        envelope = self._cipher.seal(values, _context(row_id))
+        passphrase = envelope.values.get(API_PASSPHRASE)
         row = ExchangeCredentialRow(
             id=row_id,
             user_id=user_id,
@@ -153,6 +161,8 @@ class SqlAlchemyCredentialVault:
             api_key_nonce=envelope.values[API_KEY].nonce,
             api_secret_ciphertext=envelope.values[API_SECRET].ciphertext,
             api_secret_nonce=envelope.values[API_SECRET].nonce,
+            api_passphrase_ciphertext=passphrase.ciphertext if passphrase else None,
+            api_passphrase_nonce=passphrase.nonce if passphrase else None,
             api_key_last4=credential.last4,
             trade_capable=facts.trade_capable,
             trade_capability_source=facts.trade_capability_source.value,
@@ -262,6 +272,19 @@ def _refuse_wrong_branch(exchange: str, facts: KeyFacts) -> None:
         )
 
 
+def _refuse_wrong_passphrase(credential: ExchangeCredential) -> None:
+    """``ck_exchange_credentials_passphrase_only_okx``, checked in code before the
+    previous active key is deactivated, for the same reason as the branch check:
+    an OKX key without its passphrase cannot sign, and any other exchange's key
+    has none to keep."""
+    needs = credential.exchange in PASSPHRASE_EXCHANGES
+    has = credential.api_passphrase is not None
+    if needs and not has:
+        raise InvariantViolation(f"a {credential.exchange} key is stored with its passphrase")
+    if has and not needs:
+        raise InvariantViolation(f"a {credential.exchange} key has no passphrase to store")
+
+
 class RecordedFacts(Protocol):
     """The columns that hold what was recorded about a key. An ORM row and a
     row selected for the listing both have them, so both can be read the same
@@ -298,14 +321,16 @@ def facts_of(row: RecordedFacts) -> KeyFacts:
 
 
 def _envelope_of(row: ExchangeCredentialRow) -> Envelope:
-    return Envelope(
-        wrapped_dek=row.wrapped_dek,
-        dek_nonce=row.dek_nonce,
-        values={
-            API_KEY: SealedValue(row.api_key_ciphertext, row.api_key_nonce),
-            API_SECRET: SealedValue(row.api_secret_ciphertext, row.api_secret_nonce),
-        },
-    )
+    values = {
+        API_KEY: SealedValue(row.api_key_ciphertext, row.api_key_nonce),
+        API_SECRET: SealedValue(row.api_secret_ciphertext, row.api_secret_nonce),
+    }
+    # Both halves or neither: ck_exchange_credentials_passphrase_sealed_together.
+    if row.api_passphrase_ciphertext is not None and row.api_passphrase_nonce is not None:
+        values[API_PASSPHRASE] = SealedValue(
+            row.api_passphrase_ciphertext, row.api_passphrase_nonce
+        )
+    return Envelope(wrapped_dek=row.wrapped_dek, dek_nonce=row.dek_nonce, values=values)
 
 
 def _context(row_id: UUID) -> str:

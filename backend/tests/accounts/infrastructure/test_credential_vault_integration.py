@@ -504,3 +504,173 @@ async def test_a_wrong_branch_write_fails_before_the_active_key_is_deactivated(
             )
         ).all()
     assert [(r.api_key_last4, r.is_active) for r in rows] == [("0000", True)]
+
+
+# OKX signs with a passphrase beside the key and the secret (okx OKX.2). It is a
+# third value in the same envelope, and only an OKX key has one.
+
+PASSPHRASE = "OKX-PASSPHRASE-qrst"
+
+
+def _okx(api_key: str = "OKX-KEY-abcd", passphrase: str | None = PASSPHRASE) -> ExchangeCredential:
+    return ExchangeCredential(
+        exchange="okx",
+        label="default",
+        api_key=api_key,
+        api_secret=SECRET,
+        api_passphrase=passphrase,
+    )
+
+
+async def test_an_okx_credential_round_trips_with_its_passphrase(
+    pg_session_factory: async_sessionmaker[AsyncSession], master_key: bytes
+) -> None:
+    async with pg_session_factory() as session:
+        vault = _vault(session, master_key)
+        await vault.store(OWNER_ID, _okx(), LEGACY_FACTS)
+        await session.commit()
+
+        loaded = await vault.load(OWNER_ID, "okx")
+
+    assert (loaded.api_key, loaded.api_secret, loaded.api_passphrase) == (
+        "OKX-KEY-abcd",
+        SECRET,
+        PASSPHRASE,
+    )
+
+
+async def test_the_passphrase_is_sealed_and_a_key_without_one_stores_none(
+    pg_session_factory: async_sessionmaker[AsyncSession], master_key: bytes
+) -> None:
+    async with pg_session_factory() as session:
+        vault = _vault(session, master_key)
+        await vault.store(OWNER_ID, _okx(), LEGACY_FACTS)
+        await vault.store(OWNER_ID, _credential(), LEGACY_FACTS)
+        await session.commit()
+
+        rows = {
+            row.exchange: row
+            for row in (await session.execute(select(ExchangeCredentialRow))).scalars()
+        }
+        pionex = await vault.load(OWNER_ID, EXCHANGE)
+
+    okx = rows["okx"]
+    assert okx.api_passphrase_ciphertext is not None
+    assert okx.api_passphrase_nonce is not None
+    assert PASSPHRASE.encode() not in okx.api_passphrase_ciphertext + okx.wrapped_dek
+    assert rows[EXCHANGE].api_passphrase_ciphertext is None
+    assert rows[EXCHANGE].api_passphrase_nonce is None
+    assert pionex.api_passphrase is None
+
+
+async def test_a_passphrase_moved_to_another_row_does_not_open(
+    pg_session_factory: async_sessionmaker[AsyncSession], master_key: bytes
+) -> None:
+    """Sealed under the row's own context, like the key and the secret."""
+    other = await _other_user(pg_session_factory)
+    async with pg_session_factory() as session:
+        vault = _vault(session, master_key)
+        await vault.store(OWNER_ID, _okx(api_key="OWNER-KEY-0001"), LEGACY_FACTS)
+        await vault.store(other, _okx(api_key="OTHER-KEY-0002"), LEGACY_FACTS)
+        await session.commit()
+        await session.execute(
+            text(
+                "UPDATE exchange_credentials SET "
+                "api_passphrase_ciphertext = src.api_passphrase_ciphertext, "
+                "api_passphrase_nonce = src.api_passphrase_nonce "
+                "FROM exchange_credentials src "
+                "WHERE exchange_credentials.user_id = :owner AND src.user_id = :other"
+            ),
+            {"owner": OWNER_ID, "other": other},
+        )
+        await session.commit()
+
+        with pytest.raises(DecryptionFailed):
+            await vault.load(OWNER_ID, "okx")
+
+
+@pytest.mark.parametrize(
+    "credential",
+    [
+        _okx(api_key="NEW-KEY-1111", passphrase=None),
+        ExchangeCredential(
+            exchange="bybit",
+            label="default",
+            api_key="NEW-KEY-1111",
+            api_secret=SECRET,
+            api_passphrase=PASSPHRASE,
+        ),
+    ],
+    ids=["okx-without-passphrase", "bybit-with-passphrase"],
+)
+async def test_a_passphrase_on_the_wrong_exchange_fails_before_the_active_key_steps_down(
+    pg_session_factory: async_sessionmaker[AsyncSession],
+    master_key: bytes,
+    credential: ExchangeCredential,
+) -> None:
+    """Only an OKX key has a passphrase, and every OKX key has one. Checked in
+    code, so the user's current key is still active after the refusal."""
+    old = (
+        _okx(api_key="OLD-KEY-0000")
+        if credential.exchange == "okx"
+        else _credential_on(credential.exchange, api_key="OLD-KEY-0000")
+    )
+    async with pg_session_factory() as session:
+        vault = _vault(session, master_key)
+        await vault.store(OWNER_ID, old, LEGACY_FACTS)
+        await session.commit()
+
+        with pytest.raises(InvariantViolation, match="passphrase"):
+            await vault.store(OWNER_ID, credential, LEGACY_FACTS)
+
+        rows = (
+            await session.execute(
+                text("SELECT api_key_last4, is_active FROM exchange_credentials")
+            )
+        ).all()
+    assert [(r.api_key_last4, r.is_active) for r in rows] == [("0000", True)]
+
+
+@pytest.mark.parametrize(
+    ("exchange", "ciphertext", "nonce", "constraint"),
+    [
+        ("okx", None, None, "ck_exchange_credentials_passphrase_only_okx"),
+        ("bybit", b"x", b"x", "ck_exchange_credentials_passphrase_only_okx"),
+        ("okx", b"x", None, "ck_exchange_credentials_passphrase_sealed_together"),
+        ("bybit", None, b"x", "ck_exchange_credentials_passphrase_sealed_together"),
+    ],
+)
+async def test_the_orm_refuses_a_passphrase_on_the_wrong_exchange_or_half_sealed(
+    pg_session_factory: async_sessionmaker[AsyncSession],
+    exchange: str,
+    ciphertext: bytes | None,
+    nonce: bytes | None,
+    constraint: str,
+) -> None:
+    """The table holds the rule too, so a writer that skips the vault cannot
+    store an OKX key that cannot sign. The ORM schema is what these tests build."""
+    async with pg_session_factory() as session:
+        session.add(
+            ExchangeCredentialRow(
+                user_id=OWNER_ID,
+                exchange=exchange,
+                label="default",
+                is_active=False,
+                wrapped_dek=b"x",
+                dek_nonce=b"x",
+                api_key_ciphertext=b"x",
+                api_key_nonce=b"x",
+                api_secret_ciphertext=b"x",
+                api_secret_nonce=b"x",
+                api_passphrase_ciphertext=ciphertext,
+                api_passphrase_nonce=nonce,
+                api_key_last4="abcd",
+                trade_capable=True,
+                trade_capability_source=FactSource.UNRECORDED.value,
+                withdraw_check=FactSource.UNRECORDED.value,
+            )
+        )
+        with pytest.raises(IntegrityError) as raised:
+            await session.flush()
+
+    assert getattr(raised.value.orig.__cause__, "constraint_name", None) == constraint
