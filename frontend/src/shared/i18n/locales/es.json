@@ -1855,7 +1855,7 @@
   },
   "privacy": {
     "title": "Política de privacidad",
-    "updated": "Última actualización: [FECHA]",
+    "updated": "Última actualización: 10 de diciembre de 2026",
     "intro": "Esta política explica qué guarda Strategy Manager sobre usted, para qué, quién más interviene y qué puede pedir. Se aplica a todas las personas que inician sesión. Si no está de acuerdo con ella, no use la app.",
     "link": "Política de privacidad",
     "copyright": "© {{year}} Strategy Manager",
@@ -1886,7 +1886,7 @@
         "billing": "Su saldo de pagos del plan y cada movimiento de él: cada pago recibido, con su red y su transacción, cada plan comprado con él, con su fecha y su precio (también el que compra la renovación automática), y cada renovación automática que no se hizo, con el plan, el período y el precio que habría comprado y su saldo en ese momento.",
         "renewal": "Sus ajustes de renovación (si el plan se renueva solo con el saldo, por qué período y con qué plan) y la compra que dejó armada, si hay alguna, hasta que el saldo la cubra.",
         "depositAddress": "Su propia dirección de depósito en cada red, asignada la primera vez que usted paga y que nunca cambia. Se deriva de una clave pública: el servidor no guarda ninguna clave que pueda mover lo que llega allí.",
-        "logs": "Un registro técnico de los pedidos que responde el servidor: cuándo ocurrió cada uno, qué se pidió y el resultado.",
+        "logs": "Un registro técnico de los pedidos que responde el servidor: cuándo ocurrió cada uno, qué se pidió, el resultado y la dirección IP desde la que llegó.",
         "messages": "Lo que nos escriba, y la dirección desde la que escribe.",
         "never": "La app nunca guarda contraseñas, imágenes de documentos de identidad ni datos de tarjetas o de cuentas bancarias, y no usa herramientas de analítica, publicidad ni seguimiento."
       },
@@ -1929,9 +1929,9 @@
         "trades": "Órdenes y operaciones: se conservan y nunca se modifican, porque sus resultados y la contabilidad dependen de ellas.",
         "billing": "Movimientos de su saldo: se conservan y nunca se modifican, como los registros de operaciones.",
         "acceptances": "Registros de aceptación: se conservan y nunca se modifican, como los registros de operaciones.",
-        "logs": "Registros del servidor: [RETENCIÓN DE REGISTROS]. Guardan identificadores internos y detalles de órdenes, nunca su e-mail, sus keys ni sus secretos.",
+        "logs": "Registros del servidor: hasta seis meses, y menos si antes se llena el espacio reservado para ellos. Guardan cuándo se hizo cada pedido, qué se pidió, el resultado y la dirección IP desde la que llegó, junto con identificadores internos y detalles de órdenes; nunca su e-mail, sus keys ni sus secretos.",
         "keyIdentity": "La huella de una key y, en Bybit, el identificador de su cuenta: mientras su cuenta exista, también para una key que usted eliminó o reemplazó; se borran junto con sus keys al eliminar su cuenta.",
-        "backups": "Copias de seguridad de la base de datos: [RETENCIÓN DE COPIAS]."
+        "backups": "Copias de seguridad de la base de datos: hasta 30 días. Los datos de una cuenta eliminada desaparecen de ellas dentro de ese plazo."
       },
       "rights": {
         "title": "Sus derechos",
@@ -1960,7 +1960,7 @@
   },
   "terms": {
     "title": "Términos y condiciones",
-    "updated": "Última actualización: [FECHA]",
+    "updated": "Última actualización: 9 de diciembre de 2026",
     "intro": "Estos términos regulan el uso de Strategy Manager. Usted los acepta al marcar la casilla de aceptación cuando se registra, y de nuevo cuando cambian. Si no está de acuerdo con ellos, no use la app.",
     "link": "Términos y condiciones",
     "sections": {

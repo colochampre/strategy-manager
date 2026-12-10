@@ -303,6 +303,39 @@ describe("privacy policy page", () => {
     expect(screen.queryAllByText(/correct your first and last name there/)).toHaveLength(1);
   });
 
+  it("says server logs keep each request's IP address for up to six months, and backups last 30 days", () => {
+    renderAt(<PrivacyPage />);
+
+    expect(screen.getByText(/A technical log of the requests/)).toHaveTextContent("the IP address it came from");
+    const logs = screen.getByText(/^Server logs:/);
+    expect(logs).toHaveTextContent("up to six months");
+    expect(logs).toHaveTextContent("the IP address it came from");
+    const backups = screen.getByText(/^Database backups:/);
+    expect(backups).toHaveTextContent("up to 30 days");
+    expect(backups).toHaveTextContent("The data of a deleted account leaves them within that time.");
+    expect(document.body).not.toHaveTextContent("[LOG RETENTION]");
+    expect(document.body).not.toHaveTextContent("[BACKUP RETENTION]");
+  });
+
+  it("says the same of logs and backups in Spanish", async () => {
+    await i18n.changeLanguage("es");
+    renderAt(<PrivacyPage />);
+
+    expect(screen.getByText(/^Registros del servidor:/)).toHaveTextContent("hasta seis meses");
+    expect(screen.getByText(/^Registros del servidor:/)).toHaveTextContent("la dirección IP desde la que llegó");
+    expect(screen.getByText(/^Copias de seguridad de la base de datos:/)).toHaveTextContent("hasta 30 días");
+    expect(document.body).not.toHaveTextContent("[RETENCIÓN DE REGISTROS]");
+    expect(document.body).not.toHaveTextContent("[RETENCIÓN DE COPIAS]");
+  });
+
+  it("is dated", async () => {
+    renderAt(<PrivacyPage />);
+    expect(screen.getByText(/Last updated/)).toHaveTextContent("Last updated: December 10, 2026");
+
+    await i18n.changeLanguage("es");
+    expect(await screen.findByText(/Última actualización/)).toHaveTextContent("Última actualización: 10 de diciembre de 2026");
+  });
+
   it("says the records answer a competent authority, and nobody else", () => {
     renderAt(<PrivacyPage />);
 

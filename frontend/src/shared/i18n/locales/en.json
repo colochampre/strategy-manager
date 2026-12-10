@@ -1855,7 +1855,7 @@
   },
   "privacy": {
     "title": "Privacy policy",
-    "updated": "Last updated: [DATE]",
+    "updated": "Last updated: December 10, 2026",
     "intro": "This policy explains what Strategy Manager stores about you, what it is for, who else handles it and what you can ask for. It applies to everyone who signs in. If you do not agree with it, do not use the app.",
     "link": "Privacy policy",
     "copyright": "© {{year}} Strategy Manager",
@@ -1886,7 +1886,7 @@
         "billing": "Your balance of the plan payments and every movement of it: each payment received, with its network and transaction, each plan bought with it, with its date and price (the automatic renewal's included), and each automatic renewal that was not done, with the plan, the period and the price it would have bought and your balance then.",
         "renewal": "Your renewal settings (whether the plan renews itself from the balance, for which period and with which plan) and the purchase you left armed, if any, until the balance covers it.",
         "depositAddress": "Your own deposit address on each network, assigned the first time you pay and never changed. It is derived from a public key: the server holds no key that can move what arrives there.",
-        "logs": "A technical log of the requests the server answers: when each happened, what was asked and the result.",
+        "logs": "A technical log of the requests the server answers: when each happened, what was asked, the result and the IP address it came from.",
         "messages": "What you write to us, and the address you write from.",
         "never": "The app never stores a password, images of identity documents or card or bank account details, and it uses no analytics, advertising or tracking tools."
       },
@@ -1929,9 +1929,9 @@
         "trades": "Orders and trades: they are kept and never altered, because your results and the accounting depend on them.",
         "billing": "Movements of your balance: they are kept and never altered, like the records of trades.",
         "acceptances": "Acceptance records: they are kept and never altered, like trade records.",
-        "logs": "Server logs: [LOG RETENTION]. They record internal identifiers and order details, never your e-mail, your keys or your secrets.",
+        "logs": "Server logs: up to six months, and less when the space set aside for them fills up first. They record when each request was made, what was asked, the result and the IP address it came from, along with internal identifiers and order details; never your e-mail, your keys or your secrets.",
         "keyIdentity": "The fingerprint of a key and, on Bybit, its account identifier: while your account exists, also for a key you deleted or replaced; they are erased with your keys when you delete your account.",
-        "backups": "Database backups: [BACKUP RETENTION]."
+        "backups": "Database backups: up to 30 days. The data of a deleted account leaves them within that time."
       },
       "rights": {
         "title": "Your rights",
@@ -1960,7 +1960,7 @@
   },
   "terms": {
     "title": "Terms of service",
-    "updated": "Last updated: [DATE]",
+    "updated": "Last updated: December 9, 2026",
     "intro": "These terms govern your use of Strategy Manager. You accept them by ticking the acceptance box when you sign up, and again when they change. If you do not agree with them, do not use the app.",
     "link": "Terms of service",
     "sections": {

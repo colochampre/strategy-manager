@@ -103,6 +103,14 @@ describe("terms of service page", () => {
     expect(screen.getByText(/never holds your funds/).closest("article")).toHaveClass("sm:text-justify");
   });
 
+  it("is dated", async () => {
+    renderAt(<TermsPage />);
+    expect(screen.getByText(/Last updated/)).toHaveTextContent("Last updated: December 9, 2026");
+
+    await i18n.changeLanguage("es");
+    expect(await screen.findByText(/Última actualización/)).toHaveTextContent("Última actualización: 9 de diciembre de 2026");
+  });
+
   it("answers for the service's own damage and leaves disputes to the user's courts, as consumer law requires", () => {
     renderAt(<TermsPage />);
 
