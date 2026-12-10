@@ -450,6 +450,7 @@ async def test_put_an_unserved_exchange_is_404_and_nothing_is_sent_to_any_venue(
     assert "pionex" in response.json()["detail"]
     assert served.inspector.calls == []
     assert served.writer.stored == []
+    _assert_no_secret(response.text)
 
 
 async def test_put_okx_is_404_until_an_inspector_serves_it() -> None:

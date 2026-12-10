@@ -280,9 +280,9 @@ def _refuse_wrong_passphrase(credential: ExchangeCredential) -> None:
     needs = credential.exchange in PASSPHRASE_EXCHANGES
     has = credential.api_passphrase is not None
     if needs and not has:
-        raise InvariantViolation(f"a {credential.exchange} key is stored with its passphrase")
+        raise InvariantViolation(f"{credential.exchange}: this key needs its passphrase")
     if has and not needs:
-        raise InvariantViolation(f"a {credential.exchange} key has no passphrase to store")
+        raise InvariantViolation(f"{credential.exchange}: this key has no passphrase to store")
 
 
 class RecordedFacts(Protocol):
