@@ -20,7 +20,7 @@ per change of its own when it starts, each cut from an up-to-date `main`. Runner
 Per venue, in this order; nothing is built for a venue before its probe is recorded, as with Bybit and Binance.
 
 - [ ] MV.1 BingX
-- [ ] MV.2 OKX
+- [ ] MV.2 OKX: started 2026-12-10 in `openspec/changes/okx/`; its probe is recorded there.
 - [ ] MV.3 KuCoin
 - [ ] MV.4 Hyperliquid
 
@@ -52,6 +52,6 @@ probe confirms or corrects it.
   user revokes access all need answers before the vault model is touched. Settlement is USDC, not USDT, which is a
   pool currency the system does not have today (rule 5, rule 7).
 - **OKX and KuCoin** sign with a passphrase beside the key and the secret, a third credential the vault does not hold
-  today.
+  today. Confirmed for OKX by its probe.
 - **KuCoin's futures** run on a separate API host and account from its spot.
 - Whether each venue serves residents of Argentina, and its terms for API trading.
