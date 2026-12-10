@@ -1,0 +1,98 @@
+# Tasks: OKX
+
+OKX USDT-margined perpetuals as a third venue beside Binance and Bybit. Task MV.2 of
+`openspec/changes/more-venues/`, whose specs S1-S3 apply here unchanged. Branch per PR from an
+up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict TDD.
+
+## Specs
+
+- **S1** A user trades a strategy on OKX as on Binance and Bybit today (more-venues S1).
+- **S2** Every rule that holds on Binance and Bybit holds on OKX (more-venues S2).
+- **S3** The privacy policy and the terms name OKX, with the versions bumped (more-venues S3).
+
+## Tasks
+
+- [x] OKX.1 Read-only probe (`backend/scripts/check_okx_read.py`), 2026-12-10. Findings below.
+- [ ] OKX.2 Vault and domain: a passphrase sealed beside the key and the secret, `okx` in the
+  `Exchange` enum and in every CHECK constraint that names exchanges; migration rehearsed on a
+  restored copy.
+- [ ] OKX.3 Adapters through `VenueExchangeRegistry`: balance reader, key inspector, sizing in
+  contracts, leverage set and read back, isolated margin, order placement with the stop attached,
+  fills, stop watcher, reconciliation. IPv4 only, with an explicit User-Agent (see below).
+- [ ] OKX.4 Write probe from the VPS: set leverage, place and cancel a resting stop, the
+  answers for an unknown client order id; recorded before the round trip.
+- [ ] OKX.5 Panel: OKX in the key form with the passphrase field, the IP to allow, the
+  exchange's name and marks.
+- [ ] OKX.6 One real round trip at the smallest size, recorded with its cost.
+- [ ] OKX.7 Privacy policy and terms name OKX; versions bumped.
+
+## Probe findings (verified live 2026-12-10)
+
+Run from the VPS against one main account with about 5.66 USDT, through a key with read and
+trade permission bound to the VPS's IPv4 address. The vault cannot hold an OKX key before
+OKX.2, so this probe reads the key from the terminal, stores nothing and prints which key it
+signs as; every later probe loads from the vault.
+
+**Reaching the API**
+
+- `https://www.okx.com` is the host. `my.okx.com` and `app.okx.com` answer `50119` "API key
+  doesn't exist" for the same key.
+- Cloudflare in front of OKX refuses Python's default `urllib` User-Agent with HTTP 403, error
+  code 1010, on public and signed paths alike, with an HTML body. An explicit User-Agent passes.
+  Whether httpx's default one is refused is not checked; the adapter sends its own either way.
+- The VPS reaches OKX over IPv6 by default, and a key bound to the IPv4 address is then refused
+  with `50110` (IP not in the key's whitelist). The adapter connects over IPv4 only, so the panel
+  keeps naming one address to allow.
+- Some error messages echo the API key and the caller's IP verbatim. Nothing may log an OKX
+  error message unredacted.
+- Clock skew from the VPS was about -120 ms.
+
+**Catalogue (public)**
+
+- 564 perpetuals, 549 of them USDT-settled `linear`; the rest are coin-margined `inverse`.
+- A fourth spelling of a symbol: `STX-USDT-SWAP`.
+- **Size is in contracts, not in the base coin.** Each instrument has its own contract value
+  (`ctVal`, in `ctValCcy`): BTC 0.01 BTC, SOL 1 SOL, STX 10 STX. So
+  `contracts = granted * leverage / price / ctVal`, floored to `lotSz`, at least `minSz`.
+  Forgetting `ctVal` opens ten times the reservation on STX and a hundredth of it on BTC.
+- The smallest order is `minSz * ctVal * price`: about 0.59 USDT on SOL, 0.21 on STX, 4.74 on
+  BTC at the time; half of the linear perpetuals open with 1 USDT or less.
+
+**Account (signed, `GET /api/v5/account/config`)**
+
+- `acctLv` is the account mode. `1` (spot) cannot trade perpetuals: `max-avail-size` answered
+  `51010` "You can't complete this request under your current account mode". After switching to
+  futures mode by hand it read `2` and the same call answered.
+- `posMode` read `long_short_mode` (hedged), with one leverage per side, and `net_mode` after
+  switching to one-way by hand, with a single `posSide: net` leverage per margin mode.
+- Both modes are read, never switched, as with Bybit's margin mode: an account in another mode
+  refuses every opening.
+- `perm` names the key's permissions: `read_only,trade`. The "Transfer" option shown when
+  creating a key does not appear in it. A key that can withdraw is refused by reading this field,
+  so capability is read from the venue as on Bybit.
+- `uid` (18 digits) equalled `mainUid` on a main account. It identifies the account for account
+  uniqueness, as Bybit's `userID` does.
+- `settleCcy` read `USDC`; it does not govern USDT-settled perpetuals.
+
+**Balance (`GET /api/v5/account/balance?ccy=USDT`)**
+
+- In spot mode `availEq` was empty; in futures mode it equalled `availBal`, `cashBal` and `eq`
+  (5.664 USDT).
+- `eqUsd` and `totalEq` (5.659) are a USD valuation and are not availability, as on Bybit.
+- The funding account (`/api/v5/asset/balances`) held 0: the funds were already in the trading
+  account.
+- `max-avail-size` for SOL isolated answered `availBuy` and `availSell` equal to `availBal`.
+- Which field drops when an isolated position holds margin is not observed yet (no position).
+
+**Fees (`GET /api/v5/account/trade-fee`)**: `takerU` -0.0005 and `makerU` -0.0002. A negative
+rate is a charge.
+
+## Not verified yet
+
+- Setting leverage and isolated margin, and reading them back; the stop attached to an opening
+  (`attachAlgoOrds`) and how a fired stop reads; fills; the answer for an unknown client order
+  id: OKX.4 and OKX.6.
+- The fee currency on fills, and whether a fee ever comes out of the base quantity.
+- The availability field with an open isolated position.
+
+## Delivery log
