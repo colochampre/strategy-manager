@@ -18,7 +18,7 @@ order. Runners: backend `uv run pytest`, frontend `npm test`; strict TDD.
 
 ## Tasks
 
-- [ ] AU.1 (S1, D1) One live account per CUIT. Risk: items 1 and 2 (a migration that adds a unique index to `users`;
+- [x] AU.1 (S1, D1) One live account per CUIT. Risk: items 1 and 2 (a migration that adds a unique index to `users`;
   the sign-up's identity guard) and 3 (a new refusal of `PUT /me/profile`). Route: one writer on Sonnet (context
   backstop: the parent session is long); the parent runs the full gates, then an independent verifier.
   - Migration 0061: a unique index on `users (cuit)`. Production was checked first (2026-12-09): no CUIT is held by
@@ -46,6 +46,12 @@ order. Runners: backend `uv run pytest`, frontend `npm test`; strict TDD.
     failed once under the full suite's load and passed five runs out of five alone), `npm run lint` and the full
     frontend suite. Advisories left open: a refused sign-up writes no log line, and no test pins that `give`
     re-raises an unrelated integrity error.
+    Delivered: PR #215, merged with PR #214 (a strategy's breadcrumb names My subscriptions when opened from it, and
+    Sign out asks first) as `122c6b49a990`. Rehearsal on a copy restored from a fresh backup (2026-12-09): the
+    upgrade took 583 ms, the downgrade and the second upgrade left every stored row the same, and a repeated CUIT was
+    refused. Deploy 2026-12-09 20:05 UTC: no CUIT held twice beforehand, backup taken, production at 0061 with
+    `ux_users_cuit`, both services `active`, panel bundle `122c6b49a990` served, `PUT /api/me/profile` answers 401
+    without identity, no ERROR, CRITICAL or Traceback line since the restart.
 - [ ] AU.2 (S2, S3, S4, D2-D5) One user per exchange account. Risk: items 1 (a migration adding columns and two
   unique indexes to `exchange_credentials`), 2 (credentials and a new server secret) and 3 (a new refusal of
   `PUT /credentials/{exchange}`). Route: one writer on Sonnet (context backstop); the parent runs the full gates, then
