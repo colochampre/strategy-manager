@@ -13,7 +13,7 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
 ## Tasks
 
 - [x] OKX.1 Read-only probe (`backend/scripts/check_okx_read.py`), 2026-12-10. Findings below.
-- [ ] OKX.2 Vault and domain: a passphrase sealed beside the key and the secret, `okx` in the
+- [x] OKX.2 Vault and domain: a passphrase sealed beside the key and the secret, `okx` in the
   `Exchange` enum and in every CHECK constraint that names exchanges; migration rehearsed on a
   restored copy. Built in migration `0063`:
   - The passphrase is a third value in the key's envelope (same data key, same row context),
@@ -105,3 +105,17 @@ rate is a charge.
 - The availability field with an open isolated position.
 
 ## Delivery log
+
+- **2026-12-10, OKX.1** (PR #224, merge `3817af27`): the read-only probe and its findings. No
+  deploy: documentation and a script only.
+- **2026-12-10, OKX.2** (PR #225, merge `3a6aee2bf73b`): the passphrase in the vault and `okx` in
+  the schema, migration `0063`.
+  - Rehearsed on a copy restored from a fresh backup. The upgrade took 628 ms and left every
+    stored row the same. The two CHECKs refused an OKX key without a passphrase and a Bybit key
+    with one, and accepted an OKX key with its passphrase. The downgrade refused while an OKX key
+    was stored and changed nothing. Without one it ran, and the upgrade ran again, rows the same
+    each time. The copy and its dump were deleted.
+  - Deployed 19:47 UTC: a backup first, production migrated to `0063` (2 columns, 2 CHECKs, 7
+    exchange CHECKs naming `okx`, no key with a passphrase), both services restarted and active,
+    no error line since. Active keys unchanged (binance 2, bybit 1). No panel change; the panel
+    still serves `16552a0cf152`.
