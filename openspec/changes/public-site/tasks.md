@@ -22,7 +22,7 @@ The plan is in `proposal.md`. Each task records its evidence when done. Push, PR
   - *Email Routing set up by the owner 2026-11-12:* Cloudflare's three MX records (`route1`..`route3.mx.cloudflare.net`) and its SPF and DKIM TXT records on `strategymanager.trade`; a rule sends `privacy@` to the owner's verified address, catch-all off. A test message arrived; the first one went to spam and was marked not spam. It only receives: replying as `privacy@` needs an SMTP relay and Gmail's "Send as", still to do.
   - *The notice closes by itself on `/privacy`* (owner, 2026-11-12: "al ir a la pagina /privacy el aviso podría cerrarse automaticamente"): opening the policy counts as reading this version. RED on an assertion (the notice was found). The mutant that keeps the version unstored is killed; the one that drops the render guard survives in jsdom, where the effect runs before the assertion, and the guard is kept because in a browser it stops the notice being painted for one frame.
 
-- [ ] PS.1 Confirm the data inventory's open items, without printing an address, e-mail or credential:
+- [x] PS.1 Confirm the data inventory's open items, without printing an address, e-mail or credential:
   - ~~what the API's access log records as the client address behind the tunnel~~: the visitor's own IP address.
     The API runs with `--proxy-headers` and listens on loopback only, so uvicorn takes the address `cloudflared`
     forwards; on 2026-12-10, 896 of the last day's 911 access lines carried an address other than loopback. The
@@ -43,6 +43,12 @@ The plan is in `proposal.md`. Each task records its evidence when done. Push, PR
     `2026-12-10-draft-17`; the terms carry the date of their own version, 2026-12-09, unchanged otherwise. What
     remains open is for the lawyer: how long a deleted account's identity is kept with its trade records, and the
     refund of an unused balance.
+  - *Delivered 2026-12-10 as PR #220* (merge `16552a0cf152`, with PR #219: the Keys column of `/users` counts
+    several keys, as the Pairs column of My strategies does, and names their exchanges in a tooltip). The backup
+    timer was installed first, so the 30-day term held before the text was served. Deploy 2026-12-10 15:22 UTC: no
+    migration (production at 0062), both services `active`, panel bundle `16552a0cf152` served, `/users`, `/privacy`
+    and `/terms` answer 200, `GET /api/admin/users` answers 401 without identity, no ERROR, CRITICAL or Traceback
+    line since the restart. Every user accepts privacy `2026-12-10-draft-17` at their next visit.
   - ~~the VPS provider and its country~~: netcup GmbH, Nuremberg, Germany (owner, 2026-11-12: "el VPS está hosteado en Nuremberg. Es un servicio de Netcup"). Written into the privacy policy (`others.server`, test pinned, RED on an assertion), `PRIVACY_VERSION` bumped to `2026-11-12-draft-3`, and into the lawyer questions.
 - [ ] PS.2 Drafts of the privacy policy and the terms of service, in English and Spanish, written from `proposal.md`'s inventory and nothing else.
   - Placeholders: `[FULL NAME]` and `[ADDRESS]`.
