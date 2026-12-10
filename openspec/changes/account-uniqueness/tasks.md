@@ -52,7 +52,7 @@ order. Runners: backend `uv run pytest`, frontend `npm test`; strict TDD.
     refused. Deploy 2026-12-09 20:05 UTC: no CUIT held twice beforehand, backup taken, production at 0061 with
     `ux_users_cuit`, both services `active`, panel bundle `122c6b49a990` served, `PUT /api/me/profile` answers 401
     without identity, no ERROR, CRITICAL or Traceback line since the restart.
-- [ ] AU.2 (S2, S3, S4, D2-D5) One user per exchange account. Risk: items 1 (a migration adding columns and two
+- [x] AU.2 (S2, S3, S4, D2-D5) One user per exchange account. Risk: items 1 (a migration adding columns and two
   unique indexes to `exchange_credentials`), 2 (credentials and a new server secret) and 3 (a new refusal of
   `PUT /credentials/{exchange}`). Route: one writer on Sonnet (context backstop); the parent runs the full gates, then
   an independent verifier.
@@ -110,6 +110,16 @@ order. Runners: backend `uv run pytest`, frontend `npm test`; strict TDD.
     on the migration, the NULL test; dropping `exchange` from the key failed the other-exchange tests; removing
     `fingerprinter=` from the wiring failed the wiring tests; dropping the new `OUTCOME_STATUS` entry failed the
     coverage test.
+    Delivered: PR #217, merged as `40e811000fec`. `CREDENTIAL_FINGERPRINT_KEY` was generated on the server and
+    appended to `backend/.env` as the `strategy` user without being printed; read back, it decodes to 32 bytes.
+    Rehearsal on a copy restored from a fresh backup (2026-12-10): the upgrade took 658 ms and left every stored row
+    the same; on the copy, a second active key with an active key's fingerprint or account id was refused, an inactive
+    key could repeat a fingerprint, and the downgrade and the second upgrade left every row the same. Deploy
+    2026-12-10 13:34 UTC: backup taken, production at 0062 with both columns and both indexes, both services
+    `active`, panel bundle `40e811000fec` served, `PUT /api/credentials/bybit` answers 401 without identity, no
+    ERROR, CRITICAL or Traceback line since the restart. Backfill on the server: the preview found the three active
+    keys (binance 2, bybit 1) writable with no collision and the Bybit account id readable; `--confirm` wrote all
+    three. Every user accepts the new terms and privacy versions at their next visit.
 
 ## Decisions
 
