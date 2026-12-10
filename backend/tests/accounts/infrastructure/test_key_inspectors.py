@@ -25,9 +25,12 @@ from strategy_manager.accounts.domain.exchange_credential import ExchangeCredent
 from strategy_manager.accounts.domain.key_policy import PermissionSnapshot, UnservedExchange
 from strategy_manager.accounts.infrastructure.key_inspectors import binance as binance_module
 from strategy_manager.accounts.infrastructure.key_inspectors import bybit as bybit_module
+from strategy_manager.accounts.infrastructure.key_inspectors import okx as okx_module
 from strategy_manager.accounts.infrastructure.key_inspectors.binance import BinanceKeyInspector
 from strategy_manager.accounts.infrastructure.key_inspectors.bybit import BybitKeyInspector
+from strategy_manager.accounts.infrastructure.key_inspectors.okx import OkxKeyInspector
 from strategy_manager.accounts.infrastructure.key_inspectors.registry import KeyInspectorRegistry
+from strategy_manager.shared.config import Settings
 
 API_KEY = "FAKE-INSPECTOR-KEY-abcd"
 API_SECRET = "FAKE-INSPECTOR-SECRET-wxyz"
@@ -385,10 +388,217 @@ async def test_binance_inspector_a_non_object_body_is_venue_unreachable_not_a_pa
         await _binance(recorder).inspect(_credential("binance"))
 
 
+# --- OKX -------------------------------------------------------------------
+
+OKX_API_KEY = "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"
+OKX_PASSPHRASE = "FAKE-INSPECTOR-PASSPHRASE"
+OKX_UID = "100000000000000001"
+"""A made-up 18-digit OKX ``uid``, a string on the wire as OKX sends it."""
+
+
+def _okx_credential(passphrase: str | None = OKX_PASSPHRASE) -> ExchangeCredential:
+    return ExchangeCredential(
+        exchange="okx",
+        label="default",
+        api_key=OKX_API_KEY,
+        api_secret=API_SECRET,
+        api_passphrase=passphrase,
+    )
+
+
+def _okx_config(*, perm: object = "read_only,trade", uid: object = OKX_UID) -> dict[str, Any]:
+    """Probe OKX.1's ``account/config`` shape, reduced to the fields read plus
+    two that are present and not read."""
+    entry: dict[str, Any] = {"acctLv": "2", "posMode": "net_mode", "ip": WHITELISTED_IP}
+    if perm is not None:
+        entry["perm"] = perm
+    if uid is not None:
+        entry["uid"] = uid
+    return {"code": "0", "msg": "", "data": [entry]}
+
+
+OKX_BALANCE: dict[str, Any] = {
+    "code": "0",
+    "msg": "",
+    "data": [{"details": [{"ccy": "USDT", "cashBal": "5.664", "availBal": "5.664"}]}],
+}
+
+
+def _okx_answer(
+    config: dict[str, Any] | None = None, balance: dict[str, Any] | None = None
+) -> Callable[[httpx.Request], httpx.Response]:
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/v5/account/balance":
+            return httpx.Response(200, json=balance or OKX_BALANCE)
+        if request.url.path == "/api/v5/account/config":
+            return httpx.Response(200, json=config or _okx_config())
+        return httpx.Response(404, json={"code": "404", "msg": "unexpected path"})
+
+    return answer
+
+
+def _okx(recorder: Recorder) -> OkxKeyInspector:
+    return OkxKeyInspector(
+        base_url="https://okx.test",
+        timeout_seconds=5,
+        clock=FrozenClock(),
+        transport=httpx.MockTransport(recorder),
+    )
+
+
+async def test_okx_inspector_reads_the_balance_then_the_config_never_an_order() -> None:
+    recorder = Recorder(_okx_answer())
+
+    snapshot = await _okx(recorder).inspect(_okx_credential())
+
+    assert recorder.methods == ["GET", "GET"]
+    assert recorder.paths == ["/api/v5/account/balance", "/api/v5/account/config"]
+    assert recorder.requests[0].headers["OK-ACCESS-PASSPHRASE"] == OKX_PASSPHRASE
+    assert snapshot == PermissionSnapshot(
+        wallet_permissions=frozenset(), read_only=False, account_id=OKX_UID
+    )
+
+
+async def test_okx_inspector_a_key_without_trade_is_read_only() -> None:
+    recorder = Recorder(_okx_answer(config=_okx_config(perm="read_only")))
+
+    snapshot = await _okx(recorder).inspect(_okx_credential())
+
+    assert snapshot.read_only is True
+    assert snapshot.wallet_permissions == frozenset()
+
+
+@pytest.mark.parametrize(
+    ("perm", "beyond"),
+    [("read_only,trade,withdraw", {"withdraw"}), ("read_only, trade ,transfer", {"transfer"})],
+)
+async def test_okx_inspector_reports_every_permission_beyond_read_and_trade(
+    perm: str, beyond: set[str]
+) -> None:
+    """``withdraw`` and any token not known here land in ``wallet_permissions``,
+    which ``evaluate_key`` refuses: an unknown permission is never read as harmless."""
+    recorder = Recorder(_okx_answer(config=_okx_config(perm=perm)))
+
+    snapshot = await _okx(recorder).inspect(_okx_credential())
+
+    assert snapshot.wallet_permissions == frozenset(beyond)
+    assert snapshot.read_only is False
+
+
+@pytest.mark.parametrize("perm", [None, "", "   ", 7, ["read_only", "trade"]])
+async def test_okx_inspector_unusable_perm_is_none_and_warns_once_naming_the_exchange(
+    perm: object, caplog: pytest.LogCaptureFixture
+) -> None:
+    recorder = Recorder(_okx_answer(config=_okx_config(perm=perm)))
+
+    with caplog.at_level(logging.WARNING):
+        snapshot = await _okx(recorder).inspect(_okx_credential())
+
+    assert snapshot.wallet_permissions is None
+    assert snapshot.read_only is None
+    warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(warnings) == 1
+    assert "okx" in warnings[0].getMessage()
+    assert "perm" in warnings[0].getMessage()
+    assert WHITELISTED_IP not in caplog.text
+
+
+@pytest.mark.parametrize("uid", [None, "", "  ", 0, True, 1.5, "12ab"])
+async def test_okx_inspector_a_payload_without_a_usable_uid_gives_none_and_warns_once(
+    uid: object, caplog: pytest.LogCaptureFixture
+) -> None:
+    recorder = Recorder(_okx_answer(config=_okx_config(uid=uid)))
+
+    with caplog.at_level(logging.WARNING):
+        snapshot = await _okx(recorder).inspect(_okx_credential())
+
+    assert snapshot.account_id is None
+    assert snapshot.read_only is False
+    warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(warnings) == 1
+    assert "uid" in warnings[0].getMessage()
+
+
+async def test_okx_inspector_a_complete_answer_logs_nothing_and_never_the_uid(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.DEBUG):
+        await _okx(Recorder(_okx_answer())).inspect(_okx_credential())
+
+    assert [r for r in caplog.records if r.levelno >= logging.WARNING] == []
+    assert OKX_UID not in caplog.text
+
+
+async def test_okx_inspector_a_key_without_its_passphrase_is_rejected_before_any_call() -> None:
+    recorder = Recorder(_okx_answer())
+
+    with pytest.raises(KeyRejected, match="passphrase"):
+        await _okx(recorder).inspect(_okx_credential(passphrase=None))
+
+    assert recorder.requests == []
+
+
+@pytest.mark.parametrize("code", ["50100", "50101", "50105", "50111", "50113", "50114", "50119"])
+@pytest.mark.parametrize("failing_path", ["/api/v5/account/balance", "/api/v5/account/config"])
+@pytest.mark.parametrize("status", [200, 401])
+async def test_okx_inspector_maps_auth_codes_to_key_rejected_on_either_call(
+    code: str, failing_path: str, status: int
+) -> None:
+    refusal = {"code": code, "msg": f"Invalid OK-ACCESS-KEY {OKX_API_KEY}", "data": []}
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path == failing_path:
+            return httpx.Response(status, json=refusal)
+        return _okx_answer()(request)
+
+    with pytest.raises(KeyRejected) as raised:
+        await _okx(Recorder(answer)).inspect(_okx_credential())
+
+    assert str(raised.value) == f"okx rejected the key (code {code})"
+
+
+async def test_okx_inspector_maps_50110_to_key_rejected_naming_the_ip_binding() -> None:
+    body = {"code": "50110", "msg": f"Your IP {WHITELISTED_IP} is not included", "data": []}
+    recorder = Recorder(lambda _r: httpx.Response(401, json=body))
+
+    with pytest.raises(KeyRejected) as raised:
+        await _okx(recorder).inspect(_okx_credential())
+
+    assert str(raised.value) == (
+        "okx rejected the key (code 50110): the source IP is not bound to this key"
+    )
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        httpx.Response(503, text="upstream down"),
+        httpx.Response(403, text="<html>error code: 1010</html>"),
+        httpx.Response(200, json={"code": "50102", "msg": "Timestamp request expired"}),
+        httpx.Response(200, json={"code": "0", "data": {"not": "a list"}}),
+    ],
+)
+async def test_okx_inspector_maps_everything_else_to_venue_unreachable(
+    answer: httpx.Response,
+) -> None:
+    with pytest.raises(VenueUnreachable) as raised:
+        await _okx(Recorder(lambda _r: answer)).inspect(_okx_credential())
+
+    assert WHITELISTED_IP not in str(raised.value)
+
+
+async def test_okx_inspector_maps_a_transport_failure_to_venue_unreachable() -> None:
+    def refuse(_request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("no route")
+
+    with pytest.raises(VenueUnreachable):
+        await _okx(Recorder(refuse)).inspect(_okx_credential())
+
+
 # --- structure and registry -------------------------------------------------
 
 
-@pytest.mark.parametrize("module", [bybit_module, binance_module])
+@pytest.mark.parametrize("module", [bybit_module, binance_module, okx_module])
 def test_inspector_modules_cannot_reach_a_writing_client(module: Any) -> None:
     """Structural: no trade client import, no POST in the source."""
     tree = ast.parse(Path(module.__file__).read_text(encoding="utf-8"))
@@ -418,3 +628,12 @@ def test_registry_dispatches_by_exchange_unserved_raises() -> None:
     assert registry.for_exchange("binance") is binance
     with pytest.raises(UnservedExchange, match="pionex"):
         registry.for_exchange("pionex")
+
+
+def test_the_settings_registry_serves_okx_against_its_configured_host() -> None:
+    settings = Settings(_env_file=None, okx_base_url="https://okx.test")  # type: ignore[call-arg]
+
+    inspector = KeyInspectorRegistry.for_settings(settings, FrozenClock()).for_exchange("okx")
+
+    assert isinstance(inspector, OkxKeyInspector)
+    assert inspector.base_url == "https://okx.test"

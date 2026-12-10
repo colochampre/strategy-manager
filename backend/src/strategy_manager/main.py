@@ -51,6 +51,7 @@ from strategy_manager.accounts.infrastructure.key_coverage import (
     UserExchange,
     read_key_coverage,
 )
+from strategy_manager.accounts.infrastructure.okx_balance_reader import OkxBalanceReader
 from strategy_manager.accounts.infrastructure.pool_repository import CapitalPoolRepository
 from strategy_manager.accounts.infrastructure.pool_status_adapter import SqlAlchemyPoolStatus
 from strategy_manager.accounts.infrastructure.pools_router import router as pools_router
@@ -283,6 +284,7 @@ from strategy_manager.shared.application.watchdog import AlertChannelPort, Watch
 from strategy_manager.shared.application.watchdog_handler import WatchdogHandler
 from strategy_manager.shared.config import Settings, get_settings
 from strategy_manager.shared.db import engine, session_factory
+from strategy_manager.shared.domain.errors import InvariantViolation
 from strategy_manager.shared.domain.mode import Mode
 from strategy_manager.shared.domain.money import Currency
 from strategy_manager.shared.infrastructure.access_log import (
@@ -315,6 +317,11 @@ from strategy_manager.shared.infrastructure.no_store import NoStoreMiddleware
 from strategy_manager.shared.infrastructure.observed_job_queue import (
     ExhaustionObservingJobQueue,
 )
+from strategy_manager.shared.infrastructure.okx import EXCHANGE as OKX_EXCHANGE
+from strategy_manager.shared.infrastructure.okx.factory import (
+    read_only_client as okx_read_only_client,
+)
+from strategy_manager.shared.infrastructure.okx.signer import OkxCredentials
 from strategy_manager.shared.infrastructure.recurring_jobs import RECURRING_KINDS
 from strategy_manager.shared.infrastructure.spa import (
     assert_panel_dist_ready,
@@ -953,6 +960,19 @@ def _end_leaving(session: AsyncSession) -> EndLeavingSubscription:
             ReadSymbolHoldings(SqlAlchemyLedgerRepository(session)),
         ),
         SystemClock(),
+    )
+
+
+def okx_credentials(credential: ExchangeCredential) -> OkxCredentials:
+    """The signing credentials of a user's OKX vault key. The vault refuses to
+    store an OKX key without its passphrase, so a missing one here is a broken
+    invariant, never a key to sign without."""
+    if credential.api_passphrase is None:
+        raise InvariantViolation("an okx vault key came back without its passphrase")
+    return OkxCredentials(
+        api_key=credential.api_key,
+        api_secret=credential.api_secret,
+        passphrase=credential.api_passphrase,
     )
 
 
@@ -1660,13 +1680,24 @@ def build_worker_runner(
                 )
             )
             return BybitBalanceReader(bybit, SystemClock())
-        binance = await clients.enter_async_context(
-            binance_read_only_client(
-                settings,
-                BinanceCredentials(api_key=credential.api_key, api_secret=credential.api_secret),
+        if exchange == BINANCE_EXCHANGE:
+            binance = await clients.enter_async_context(
+                binance_read_only_client(
+                    settings,
+                    BinanceCredentials(
+                        api_key=credential.api_key, api_secret=credential.api_secret
+                    ),
+                )
             )
-        )
-        return BinanceBalanceReader(binance, SystemClock())
+            return BinanceBalanceReader(binance, SystemClock())
+        if exchange == OKX_EXCHANGE:
+            okx = await clients.enter_async_context(
+                okx_read_only_client(settings, okx_credentials(credential))
+            )
+            return OkxBalanceReader(okx, SystemClock())
+        # Never another venue's reader: an OKX key once would have signed
+        # Binance requests here.
+        raise InvariantViolation(f"no balance reader is wired for exchange {exchange!r}")
 
     # The fakes above hold their placed orders in memory, so place and settle
     # have to share the same instance per exchange or settlement finds
@@ -1827,6 +1858,13 @@ def build_worker_runner(
                 )
                 return BinanceBalanceReader(binance, SystemClock())
 
+            async def okx_reader() -> ExchangeBalanceReaderPort:
+                credential = await vault.load(owner, OKX_EXCHANGE)
+                okx = await clients.enter_async_context(
+                    okx_read_only_client(settings, okx_credentials(credential))
+                )
+                return OkxBalanceReader(okx, SystemClock())
+
             factories: dict[str, ReaderFactory] = {}
 
             if (
@@ -1840,6 +1878,12 @@ def build_worker_runner(
                 and (owner, BINANCE_EXCHANGE) in active
             ):
                 factories[BINANCE_EXCHANGE] = binance_reader
+
+            if (
+                _holds_pool(pool_set.by_key, owner, OKX_EXCHANGE)
+                and (owner, OKX_EXCHANGE) in active
+            ):
+                factories[OKX_EXCHANGE] = okx_reader
 
             yield ReaderByExchange(factories)
 
@@ -2160,7 +2204,7 @@ def build_worker_runner(
             async with AsyncExitStack() as clients:
                 syncs: list[SyncBalances] = []
 
-                for exchange in (BYBIT_EXCHANGE, BINANCE_EXCHANGE):
+                for exchange in (BYBIT_EXCHANGE, BINANCE_EXCHANGE, OKX_EXCHANGE):
                     for user_id, markets in _markets_per_user(pool_set.by_key, exchange).items():
                         if (user_id, exchange) not in active:
                             continue

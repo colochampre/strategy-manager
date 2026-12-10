@@ -27,6 +27,8 @@ export interface KeyEntryFormProps {
   hasKey: boolean;
   /** The confirmations the exchange asks for, by name (from `served-exchanges.json`). */
   confirmations: readonly string[];
+  /** Whether the exchange's key signs with a passphrase too (OKX, from `served-exchanges.json`). */
+  passphrase?: boolean;
   onClose: () => void;
   onSaved: (saved: SavedKey) => void;
   /** Called with `true` when an attempt starts and `false` when it ends, so the page can disable every button. */
@@ -43,17 +45,30 @@ const CLOSE =
   "inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-rule px-3.5 text-sm text-ink-2 hover:bg-panel-2 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-gain";
 
 /**
- * The key form, inside its card (design § F). The two fields are UNCONTROLLED:
- * what the owner types lives in those two DOM elements and nowhere else, not in
+ * The key form, inside its card (design § F). The fields are UNCONTROLLED:
+ * what the owner types lives in those DOM elements and nowhere else, not in
  * state, not in a ref's copy, not in a store. Component state holds only whether
  * each field has text, which boxes are ticked, whether a request is in flight and
- * the last refusal as `{reason, missing, status}`.
+ * the last refusal as `{reason, missing, status}`. An exchange whose key signs
+ * with a passphrase (OKX) gets a third field, held the same way.
  */
-export function KeyEntryForm({ id, exchange, name, hasKey, confirmations, onClose, onSaved, onBusyChange }: KeyEntryFormProps) {
+export function KeyEntryForm({
+  id,
+  exchange,
+  name,
+  hasKey,
+  confirmations,
+  passphrase = false,
+  onClose,
+  onSaved,
+  onBusyChange,
+}: KeyEntryFormProps) {
   const { t } = useTranslation();
   const titleId = useId();
   const keyId = useId();
   const secretId = useId();
+  const passphraseId = useId();
+  const passphraseHelpId = useId();
   const helpId = useId();
   const ipLabelId = useId();
   const ipHelpId = useId();
@@ -64,8 +79,9 @@ export function KeyEntryForm({ id, exchange, name, hasKey, confirmations, onClos
   }
   const keyRef = useRef<HTMLInputElement>(null);
   const secretRef = useRef<HTMLInputElement>(null);
+  const passphraseRef = useRef<HTMLInputElement>(null);
   const inFlight = useRef(false);
-  const [hasText, setHasText] = useState({ key: false, secret: false });
+  const [hasText, setHasText] = useState({ key: false, secret: false, passphrase: false });
   const [ticked, setTicked] = useState<readonly string[]>([]);
   const [checking, setChecking] = useState(false);
   const [refusal, setRefusal] = useState<{ reason: SaveRefusal; missing: readonly string[]; status: number } | null>(null);
@@ -81,13 +97,13 @@ export function KeyEntryForm({ id, exchange, name, hasKey, confirmations, onClos
   }, []);
 
   const allTicked = confirmations.every((confirmation) => ticked.includes(confirmation));
-  const canSubmit = hasText.key && hasText.secret && allTicked && !checking;
+  const canSubmit = hasText.key && hasText.secret && (!passphrase || hasText.passphrase) && allTicked && !checking;
 
   /**
    * One attempt, step by step (design § F). A ref marks it in flight, because the
-   * disabled attribute stops a click and not an Enter. The two strings exist only
+   * disabled attribute stops a click and not an Enter. The strings exist only
    * in the locals below, which go to `saveCredential` and nowhere else. `finally`
-   * empties BOTH elements whatever happened, also when the form has left the
+   * empties EVERY field whatever happened, also when the form has left the
    * document (the elements are held by this closure), unticks the boxes and
    * clears the two flags. Every ending but a 401 reads the two lists again, and
    * only a form that is still mounted shows the result; a 401 does nothing, the
@@ -98,21 +114,25 @@ export function KeyEntryForm({ id, exchange, name, hasKey, confirmations, onClos
     const keyField = keyRef.current;
     const secretField = secretRef.current;
     if (keyField === null || secretField === null) return;
+    const passphraseField = passphrase ? passphraseRef.current : null;
+    if (passphrase && passphraseField === null) return;
     const apiKey = keyField.value.trim();
     const apiSecret = secretField.value.trim();
-    if (apiKey === "" || apiSecret === "" || !allTicked) return;
+    const apiPassphrase = passphraseField?.value.trim();
+    if (apiKey === "" || apiSecret === "" || apiPassphrase === "" || !allTicked) return;
     inFlight.current = true;
     setRefusal(null);
     setChecking(true);
     onBusyChange(true);
     let result: SaveResult | null = null;
     try {
-      result = await saveCredential(exchange, apiKey, apiSecret, confirmations);
+      result = await saveCredential(exchange, apiKey, apiSecret, confirmations, apiPassphrase);
     } finally {
       keyField.value = "";
       secretField.value = "";
+      if (passphraseField !== null) passphraseField.value = "";
       inFlight.current = false;
-      setHasText({ key: false, secret: false });
+      setHasText({ key: false, secret: false, passphrase: false });
       setTicked([]);
       setChecking(false);
       onBusyChange(false);
@@ -235,6 +255,29 @@ export function KeyEntryForm({ id, exchange, name, hasKey, confirmations, onClos
               className={FIELD}
             />
           </div>
+          {passphrase && (
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <label htmlFor={passphraseId} className={LABEL}>
+                {t("settings.form.apiPassphrase")}
+              </label>
+              <input
+                ref={passphraseRef}
+                id={passphraseId}
+                type="password"
+                autoComplete="new-password"
+                readOnly={checking}
+                aria-describedby={passphraseHelpId}
+                onChange={(event) => {
+                  const filled = event.target.value.trim() !== "";
+                  setHasText((current) => ({ ...current, passphrase: filled }));
+                }}
+                className={FIELD}
+              />
+              <p id={passphraseHelpId} className={HELP}>
+                {t("settings.form.passphraseHelp", { exchange: name })}
+              </p>
+            </div>
+          )}
         </div>
 
         <p id={helpId} className={HELP}>

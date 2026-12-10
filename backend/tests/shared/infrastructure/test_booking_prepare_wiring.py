@@ -222,7 +222,7 @@ def test_binance_balance_sync_signs_with_vault_key() -> None:
     opener = opener[: opener.index("async def live_adapters_for")]
 
     assert "SqlAlchemyCredentialVault(" in body
-    assert "for exchange in (BYBIT_EXCHANGE, BINANCE_EXCHANGE):" in body
+    assert "for exchange in (BYBIT_EXCHANGE, BINANCE_EXCHANGE, OKX_EXCHANGE):" in body
     assert "_open_balance_reader(" in body
     assert "binance_credentials_from_settings" not in opener
     assert "vault.load(user_id, exchange)" in opener

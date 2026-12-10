@@ -38,20 +38,18 @@ def test_the_versions_in_force_are_named() -> None:
     assert CURRENT_VERSIONS.privacy
 
 
-def test_the_privacy_version_names_the_log_and_backup_retention() -> None:
-    """Public site PS.1: the policy now says the server logs keep each request's IP
-    address for up to six months and the database backups last up to 30 days, so every
-    user accepts it again. (draft-16 named the key fingerprint and the Bybit account id;
-    draft-15 the payments on public networks, who reads those networks, and the balance's
-    movements; draft-14 each automatic renewal not done; draft-11 the access seat survey;
-    draft-10 the plan and its record.)"""
-    assert CURRENT_VERSIONS.privacy == "2026-12-10-draft-17"
+def test_the_privacy_version_names_okx_its_passphrase_and_its_account_id() -> None:
+    """OKX OKX.7: the policy now says OKX's passphrase is stored with its key and OKX's
+    account id beside Bybit's, and names OKX among the exchanges, so every user accepts
+    it again. (draft-17 named the log and backup retention; draft-16 the key fingerprint
+    and the Bybit account id; draft-15 the payments on public networks, who reads those
+    networks, and the balance's movements; draft-14 each automatic renewal not done;
+    draft-11 the access seat survey; draft-10 the plan and its record.)"""
+    assert CURRENT_VERSIONS.privacy == "2026-12-10-draft-18"
 
 
-def test_the_terms_version_says_one_account_per_person_and_one_user_per_exchange_account() -> (
-    None
-):
-    """Account uniqueness AU.2: the terms now say a person holds one account and an
-    exchange account is linked to one user only, so every user accepts them again.
-    (draft-2 set out the plans and payments.)"""
-    assert CURRENT_VERSIONS.terms == "2026-12-09-draft-3"
+def test_the_terms_version_names_okx_among_the_exchanges() -> None:
+    """OKX OKX.7: the terms now name OKX among the exchanges the orders go to, so every
+    user accepts them again. (draft-3 said one account per person and one user per
+    exchange account; draft-2 set out the plans and payments.)"""
+    assert CURRENT_VERSIONS.terms == "2026-12-10-draft-4"

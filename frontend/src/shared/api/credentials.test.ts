@@ -175,6 +175,31 @@ const SAVED_BODY = {
   warnings: [] as string[],
 };
 
+describe("saveCredential, the body it sends", () => {
+  const P = "FAKE-PASSPHRASE-SENTINEL-CCCC7777";
+
+  function sentBody(fetchMock: ReturnType<typeof answer>): unknown {
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    return JSON.parse(String(init.body));
+  }
+
+  it("sends an OKX key's passphrase as api_passphrase", async () => {
+    const fetchMock = answer(200, SAVED_BODY);
+
+    await saveCredential("okx", K, S, [], P);
+
+    expect(sentBody(fetchMock)).toEqual({ api_key: K, api_secret: S, api_passphrase: P });
+  });
+
+  it("sends no api_passphrase when none is given", async () => {
+    const fetchMock = answer(200, SAVED_BODY);
+
+    await saveCredential("bybit", K, S, []);
+
+    expect(sentBody(fetchMock)).toEqual({ api_key: K, api_secret: S });
+  });
+});
+
 describe("saveCredential, a save that worked", () => {
   it("is saved with the last four characters the server answered", async () => {
     answer(200, SAVED_BODY);
@@ -937,12 +962,19 @@ describe("useDeleteCredential", () => {
 });
 
 describe("served-exchanges.json", () => {
-  it("lists bybit then binance, in display order", () => {
-    expect(Object.keys(served)).toEqual(["bybit", "binance"]);
+  it("lists bybit, binance then okx, in display order", () => {
+    expect(Object.keys(served)).toEqual(["bybit", "binance", "okx"]);
   });
 
-  it("asks nothing of Bybit and both confirmations of Binance, in the form's order", () => {
+  it("asks nothing of Bybit and OKX and both confirmations of Binance, in the form's order", () => {
     expect(served.bybit.confirmations).toEqual([]);
     expect(served.binance.confirmations).toEqual(["withdrawals_disabled_confirmed", "futures_enabled_confirmed"]);
+    expect(served.okx.confirmations).toEqual([]);
+  });
+
+  it("asks a passphrase of OKX alone", () => {
+    expect(served.okx.passphrase).toBe(true);
+    expect("passphrase" in served.bybit).toBe(false);
+    expect("passphrase" in served.binance).toBe(false);
   });
 });

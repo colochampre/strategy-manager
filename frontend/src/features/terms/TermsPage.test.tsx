@@ -105,10 +105,22 @@ describe("terms of service page", () => {
 
   it("is dated", async () => {
     renderAt(<TermsPage />);
-    expect(screen.getByText(/Last updated/)).toHaveTextContent("Last updated: December 9, 2026");
+    expect(screen.getByText(/Last updated/)).toHaveTextContent("Last updated: December 10, 2026");
 
     await i18n.changeLanguage("es");
-    expect(await screen.findByText(/Última actualización/)).toHaveTextContent("Última actualización: 9 de diciembre de 2026");
+    expect(await screen.findByText(/Última actualización/)).toHaveTextContent("Última actualización: 10 de diciembre de 2026");
+  });
+
+  it("names OKX among the exchanges the orders go to, in both locales (OKX.7)", async () => {
+    renderAt(<TermsPage />);
+    expect(screen.getByText(/^Strategy Manager receives the signals/)).toHaveTextContent(
+      "on an exchange (for example Binance, Bybit or OKX), with the API key you add.",
+    );
+
+    await i18n.changeLanguage("es");
+    expect(await screen.findByText(/^Strategy Manager recibe las señales/)).toHaveTextContent(
+      "en su propia cuenta de un exchange (por ejemplo Binance, Bybit u OKX), con la API key que usted carga.",
+    );
   });
 
   it("answers for the service's own damage and leaves disputes to the user's courts, as consumer law requires", () => {
