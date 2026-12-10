@@ -220,6 +220,15 @@ still describes two keys, or one key shared by every user, is stale.
   its user holds anything real on that exchange: it would supersede the key that
   closes it, and the worker does not start on a real open allocation with no
   key that can trade.
+- **An exchange account belongs to one user only.** A save stores the key's
+  fingerprint (HMAC-SHA256 under `credential_fingerprint_key`, a base64 32-byte
+  secret that is not the master key) and, on Bybit, the account's own id (`userID`
+  of `query-api`); two partial unique indexes over active rows refuse a second
+  user with `EXCHANGE_ACCOUNT_TAKEN` (409). A key of the same user never collides
+  with itself, and a deactivated or deleted key frees both. Without the secret
+  the save answers 503: no key is stored that nothing compares. Binance names no
+  account, so only the same key is caught there.
+  `scripts/backfill_credential_identity.py` fills the keys saved before it.
 - **How capability is known differs by exchange.** Bybit's is read from the
   venue when the key is saved. Binance's cannot be read from the VPS, so the
   user saving the key confirms it (decisions 24 and 30).

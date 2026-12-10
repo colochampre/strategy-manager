@@ -29,7 +29,7 @@ import httpx
 import pytest
 from fastapi import Depends
 from httpx import ASGITransport, AsyncClient, Response
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from strategy_manager.accounts.application.delete_credential import DeleteCredential
@@ -37,6 +37,7 @@ from strategy_manager.accounts.application.ports import PoolExposure
 from strategy_manager.accounts.application.save_credential import SaveCredential, SaveOutcome
 from strategy_manager.accounts.domain.errors import (
     ConcurrentCredentialSave,
+    ExchangeAccountTaken,
     KeyRejected,
     VenueUnreachable,
 )
@@ -59,6 +60,7 @@ from strategy_manager.accounts.infrastructure.credentials_router import (
     get_save_credential,
 )
 from strategy_manager.accounts.infrastructure.key_inspectors.bybit import BybitKeyInspector
+from strategy_manager.accounts.infrastructure.models import ExchangeCredentialRow
 from strategy_manager.accounts.infrastructure.pool_exposure_adapter import PoolExposureAdapter
 from strategy_manager.execution.infrastructure.live_exposure import SqlAlchemyLiveExposure
 from strategy_manager.identity.infrastructure.dependencies import UNAUTHORIZED_DETAIL
@@ -87,6 +89,7 @@ from tests.accounts.fakes import (
     RecordingPoolWriter,
     RecordingWriter,
     TickingClock,
+    any_fingerprinter,
     registry_for,
 )
 from tests.accounts.pool_seed import (
@@ -160,6 +163,7 @@ def _use_case(
         TickingClock(),
         RecordingPoolLock(),
         FixedRealExposure(real),
+        fingerprinter=any_fingerprinter(),
     )
 
 
@@ -379,6 +383,12 @@ REFUSALS: list[tuple[SaveOutcome, int, RecordingInspector, RecordingWriter]] = [
         409,
         RecordingInspector(TRADING_SNAPSHOT),
         RecordingWriter(error=ConcurrentCredentialSave("another save was stored first")),
+    ),
+    (
+        SaveOutcome.EXCHANGE_ACCOUNT_TAKEN,
+        409,
+        RecordingInspector(TRADING_SNAPSHOT),
+        RecordingWriter(error=ExchangeAccountTaken("another user already holds this account")),
     ),
 ]
 
@@ -729,6 +739,7 @@ async def _serve_db(
             clock,
             PoolLockAdapter(session),
             SqlAlchemyLiveExposure(session),
+            fingerprinter=any_fingerprinter(),
         )
 
     app.dependency_overrides[shared_db.get_session] = _session
@@ -1107,6 +1118,11 @@ async def test_the_real_wiring_saves_a_bybit_key_through_the_real_inspector_and_
         "master_encryption_key",
         base64.b64encode(os.urandom(MASTER_KEY_BYTES)).decode(),
     )
+    monkeypatch.setattr(
+        get_settings(),
+        "credential_fingerprint_key",
+        base64.b64encode(os.urandom(MASTER_KEY_BYTES)).decode(),
+    )
     requests: list[tuple[str, str]] = []
 
     def venue(request: httpx.Request) -> httpx.Response:
@@ -1129,6 +1145,7 @@ async def test_the_real_wiring_saves_a_bybit_key_through_the_real_inspector_and_
                     "result": {
                         "permissions": {"Wallet": ["AccountTransfer"]},
                         "readOnly": 0,
+                        "userID": 900000001,
                     },
                 },
             )
@@ -1159,7 +1176,15 @@ async def test_the_real_wiring_saves_a_bybit_key_through_the_real_inspector_and_
         ("GET", "/v5/user/query-api"),
     ]
     _assert_no_secret(response.text)
+    assert "900000001" not in response.text
     assert await _is_active(factory, "bybit") == [True]
+    # What S2 compares is stored with the key, and none of it is in the response.
+    async with factory() as session:
+        row = (await session.execute(select(ExchangeCredentialRow))).scalar_one()
+    assert row.exchange_account_id == "900000001"
+    assert row.api_key_fingerprint is not None
+    assert BYBIT_KEY not in row.api_key_fingerprint
+    assert row.api_key_fingerprint not in response.text
 
 
 @pytest.mark.integration

@@ -239,6 +239,32 @@ describe("privacy policy page", () => {
     );
   });
 
+  it("says a key's fingerprint and, on Bybit, its account identifier are kept to link an exchange account to one user only, right after the keys, in both locales (AU.2)", async () => {
+    const { unmount } = renderAt(<PrivacyPage />);
+    const itemEn = screen.getByText(/^When you save a key, a fingerprint of it/);
+    expect(itemEn).toHaveTextContent(
+      "When you save a key, a fingerprint of it (a keyed hash that cannot be turned back into the key) and, on Bybit, the identifier of the Bybit account the key belongs to, which Bybit reports. They serve only to prevent one exchange account from being linked to more than one user.",
+    );
+    expect(itemEn.previousElementSibling).toHaveTextContent(/^The API keys you add for your exchanges/);
+    expect(
+      screen.getByText(
+        "The fingerprint of a key and, on Bybit, its account identifier: while your account exists, also for a key you deleted or replaced; they are erased with your keys when you delete your account.",
+      ),
+    ).toBeInTheDocument();
+    unmount();
+
+    await i18n.changeLanguage("es");
+    renderAt(<PrivacyPage />);
+    expect(screen.getByText(/^Al guardar una key, una huella de ella/)).toHaveTextContent(
+      "Al guardar una key, una huella de ella (un hash con clave que no puede convertirse de nuevo en la key) y, en Bybit, el identificador de la cuenta de Bybit a la que pertenece la key, que informa Bybit. Sirven solo para impedir que una misma cuenta de exchange se vincule a más de un usuario.",
+    );
+    expect(
+      screen.getByText(
+        "La huella de una key y, en Bybit, el identificador de su cuenta: mientras su cuenta exista, también para una key que usted eliminó o reemplazó; se borran junto con sus keys al eliminar su cuenta.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("lists the signals the subscriptions receive and what became of them, right after the orders, in both locales (SO.1)", async () => {
     const { unmount } = renderAt(<PrivacyPage />);
     const itemEn = screen.getByText(/^Every signal your subscriptions receive and what became of it:/);

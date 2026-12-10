@@ -1702,6 +1702,7 @@
         "venueUnreachable": "{{exchange}} could not be reached, so the key was not checked and not saved. Nothing is known to be wrong with it. Try again.",
         "concurrentSave": "Another save for {{exchange}} finished first, so this one was not stored. The card shows the key that is stored now. Check it before saving again.",
         "holdsRealExposure": "You hold something real on {{exchange}}, and a key that cannot trade could not close it, so this key was not saved. Close what is open, or enter a key that can trade.",
+        "accountTaken": "This exchange account is already linked to another user. Use a subaccount of your own.",
         "confirmationRequired": "The key was not saved, and nothing was sent to {{exchange}}, because a confirmation is missing:",
         "confirmationRequiredUnlisted": "The key was not saved, and nothing was sent to {{exchange}}, because a confirmation is missing. Tick both and enter the key again.",
         "confirmationNotApplicable": "The panel sent a confirmation that {{exchange}} does not take, so the key was not saved. Reload the page and enter the key again.",
@@ -1869,6 +1870,7 @@
         "identity": "Your first name, last name, CUIT and country of residence, which you give when you sign up, and your declarations that you are 18 or older and that this data is true.",
         "name": "The display name you choose, if you choose one.",
         "keys": "The API keys you add for your exchanges. They are encrypted before they are stored, opened only to sign your orders, and never shown again except for their last four characters. A key that allows withdrawals is refused.",
+        "keyIdentity": "When you save a key, a fingerprint of it (a keyed hash that cannot be turned back into the key) and, on Bybit, the identifier of the Bybit account the key belongs to, which Bybit reports. They serve only to prevent one exchange account from being linked to more than one user.",
         "balances": "The balances the app reads from your exchange account, to size your orders.",
         "strategies": "The strategies you create and subscribe to, and your settings: the share of your capital, the leverage, and whether you trade in simulation or live.",
         "alertExpiry": "The day the TradingView alert of a strategy you create expires, if you enter one. It is used only to remind you, only you see it, and it is kept with that strategy's settings, like the rest of its data.",
@@ -1926,6 +1928,7 @@
         "billing": "Movements of your balance: they are kept and never altered, like the records of trades.",
         "acceptances": "Acceptance records: they are kept and never altered, like trade records.",
         "logs": "Server logs: [LOG RETENTION]. They record internal identifiers and order details, never your e-mail, your keys or your secrets.",
+        "keyIdentity": "The fingerprint of a key and, on Bybit, its account identifier: while your account exists, also for a key you deleted or replaced; they are erased with your keys when you delete your account.",
         "backups": "Database backups: [BACKUP RETENTION]."
       },
       "rights": {
@@ -1974,6 +1977,7 @@
         "title": "Who may use it",
         "body": "The service is offered only to adults resident in Argentina: you must be 18 or older and live in Argentina. It is not offered to residents of other countries.",
         "data": "When you sign up you give your first name, last name, CUIT and country of residence, and you declare that you are 18 or older and that this data is true. You must keep it up to date.",
+        "oneAccount": "Each person may hold one account. An exchange account, with its API keys, may be linked to one user only: if another user has already linked it, saving its key is refused.",
         "false": "We may suspend or close an account whose data is false, or whose holder does not meet these conditions."
       },
       "commitments": {

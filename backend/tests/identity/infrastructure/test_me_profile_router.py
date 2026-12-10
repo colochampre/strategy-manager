@@ -7,6 +7,7 @@ tables, not from the answer.
 """
 
 import asyncio
+import logging
 import re
 from collections.abc import AsyncIterator
 from typing import Any
@@ -799,6 +800,26 @@ async def test_a_cuit_another_live_account_holds_is_a_409_and_stores_nothing(
     # The session was rolled back, so the same account can still give a CUIT of its own.
     retry = await client.put(PROFILE, headers=OTHER_HEADERS, json={**FORM, "cuit": "27-12345678-0"})
     assert retry.status_code == 200, retry.text
+
+
+async def test_a_refused_cuit_is_one_info_line_that_names_no_cuit_and_no_email(
+    client: AsyncClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    """What fails here without a single log line? A sign-up refused for a held CUIT
+    (an AU.1 advisory). The line says so and carries neither the CUIT nor an e-mail."""
+    await client.put(PROFILE, headers=ADMIN_HEADERS, json=FORM)
+
+    with caplog.at_level(logging.DEBUG):
+        response = await client.put(
+            PROFILE, headers=OTHER_HEADERS, json={**FORM, "first_name": "Eva"}
+        )
+
+    assert response.status_code == 409
+    lines = [r for r in caplog.records if "CUIT" in r.getMessage()]
+    assert len(lines) == 1
+    assert lines[0].levelno == logging.INFO
+    for leaked in ("20123456786", "20-12345678-6", ADMIN_EMAIL, OTHER_EMAIL):
+        assert leaked not in caplog.text
 
 
 async def test_the_cuit_of_a_deleted_account_can_be_given_by_a_new_account(

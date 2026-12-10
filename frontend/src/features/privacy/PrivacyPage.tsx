@@ -13,7 +13,7 @@ const SECTIONS: ReadonlyArray<LegalSection> = [
   {
     id: "stores",
     paragraphs: ["intro"],
-    items: ["email", "identity", "name", "keys", "balances", "strategies", "alertExpiry", "trades", "signals", "acceptances", "suspension", "plan", "planChoice", "seat", "billing", "renewal", "depositAddress", "logs", "messages"],
+    items: ["email", "identity", "name", "keys", "keyIdentity", "balances", "strategies", "alertExpiry", "trades", "signals", "acceptances", "suspension", "plan", "planChoice", "seat", "billing", "renewal", "depositAddress", "logs", "messages"],
     after: ["never"],
   },
   { id: "use", paragraphs: ["body", "identity", "required", "basis"] },
@@ -24,7 +24,7 @@ const SECTIONS: ReadonlyArray<LegalSection> = [
     after: ["abroad", "links"],
   },
   { id: "cookies", paragraphs: ["access", "storage", "none"] },
-  { id: "retention", items: ["account", "identity", "trades", "billing", "acceptances", "logs", "backups"] },
+  { id: "retention", items: ["account", "identity", "trades", "billing", "acceptances", "keyIdentity", "logs", "backups"] },
   { id: "rights", paragraphs: ["body", "deletion", "authority"] },
   { id: "security", paragraphs: ["body", "limits"] },
   { id: "age", paragraphs: ["body"] },

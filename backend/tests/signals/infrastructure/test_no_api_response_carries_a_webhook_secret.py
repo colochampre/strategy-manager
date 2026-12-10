@@ -59,6 +59,7 @@ from tests.accounts.fakes import (
     TRADING_SNAPSHOT,
     RecordingInspector,
     TickingClock,
+    any_fingerprinter,
     registry_for,
 )
 from tests.accounts.infrastructure.test_pools_router import _reserve, _snapshot
@@ -374,6 +375,7 @@ async def test_no_api_response_carries_a_secret_or_a_hash_except_the_two_that_is
             clock,
             PoolLockAdapter(session),
             SqlAlchemyLiveExposure(session),
+            fingerprinter=any_fingerprinter(),
         )
 
     app.dependency_overrides[get_save_credential] = _save_credential

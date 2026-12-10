@@ -1701,6 +1701,7 @@
         "venueUnreachable": "No se pudo contactar con {{exchange}}, así que la clave no se comprobó ni se guardó. No se sabe que haya nada mal en ella. Inténtelo de nuevo.",
         "concurrentSave": "Otro guardado de {{exchange}} terminó primero, así que este no se almacenó. La tarjeta muestra la clave que está guardada ahora. Compruébela antes de guardar de nuevo.",
         "holdsRealExposure": "Usted tiene algo real en {{exchange}}, y una clave que no puede operar no podría cerrarlo, así que esta clave no se guardó. Cierre lo que esté abierto o ingrese una clave que pueda operar.",
+        "accountTaken": "Esta cuenta de exchange ya está vinculada a otro usuario. Use una subcuenta propia.",
         "confirmationRequired": "La clave no se guardó y no se envió nada a {{exchange}}, porque falta una confirmación:",
         "confirmationRequiredUnlisted": "La clave no se guardó y no se envió nada a {{exchange}}, porque falta una confirmación. Marque las dos y vuelva a introducir la clave.",
         "confirmationNotApplicable": "El panel envió una confirmación que {{exchange}} no admite, así que la clave no se guardó. Recargue la página y vuelva a introducir la clave.",
@@ -1869,6 +1870,7 @@
         "identity": "Su nombre, apellido, CUIT y país de residencia, que informa al registrarse, y sus declaraciones de que tiene 18 años o más y de que esos datos son verdaderos.",
         "name": "El nombre público que elija, si elige uno.",
         "keys": "Las API keys que cargue de sus exchanges. Se cifran antes de guardarse, solo se abren para firmar sus órdenes y nunca se vuelven a mostrar, salvo sus últimos cuatro caracteres. Una key que permite retiros se rechaza.",
+        "keyIdentity": "Al guardar una key, una huella de ella (un hash con clave que no puede convertirse de nuevo en la key) y, en Bybit, el identificador de la cuenta de Bybit a la que pertenece la key, que informa Bybit. Sirven solo para impedir que una misma cuenta de exchange se vincule a más de un usuario.",
         "balances": "Los saldos que la app lee de su cuenta en el exchange, para dimensionar sus órdenes.",
         "strategies": "Las estrategias que crea y a las que se suscribe, y su configuración: la parte de su capital, el apalancamiento y si opera en simulación o en real.",
         "alertExpiry": "La fecha en que vence la alerta de TradingView de una estrategia que usted crea, si la carga. Sirve solo para recordársela, solo usted la ve y se conserva con la configuración de esa estrategia, como el resto de sus datos.",
@@ -1926,6 +1928,7 @@
         "billing": "Movimientos de su saldo: se conservan y nunca se modifican, como los registros de operaciones.",
         "acceptances": "Registros de aceptación: se conservan y nunca se modifican, como los registros de operaciones.",
         "logs": "Registros del servidor: [RETENCIÓN DE REGISTROS]. Guardan identificadores internos y detalles de órdenes, nunca su e-mail, sus keys ni sus secretos.",
+        "keyIdentity": "La huella de una key y, en Bybit, el identificador de su cuenta: mientras su cuenta exista, también para una key que usted eliminó o reemplazó; se borran junto con sus keys al eliminar su cuenta.",
         "backups": "Copias de seguridad de la base de datos: [RETENCIÓN DE COPIAS]."
       },
       "rights": {
@@ -1974,6 +1977,7 @@
         "title": "Quién puede usarlo",
         "body": "El servicio se ofrece solo a personas mayores de edad residentes en Argentina: debe tener 18 años o más y vivir en Argentina. No se ofrece a residentes de otros países.",
         "data": "Al registrarse, usted informa su nombre, apellido, CUIT y país de residencia, y declara que tiene 18 años o más y que esos datos son verdaderos. Debe mantenerlos actualizados.",
+        "oneAccount": "Cada persona puede tener una sola cuenta. Una cuenta de exchange, con sus API keys, puede vincularse a un solo usuario: si otro usuario ya la vinculó, se rechaza guardar su key.",
         "false": "Podemos suspender o cerrar una cuenta cuyos datos sean falsos, o cuyo titular no cumpla estas condiciones."
       },
       "commitments": {

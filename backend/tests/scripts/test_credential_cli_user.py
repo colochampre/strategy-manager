@@ -15,8 +15,8 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from strategy_manager.shared.config import get_settings
-from strategy_manager.shared.infrastructure.crypto import MASTER_KEY_BYTES
+from strategy_manager.shared.config import Settings
+from strategy_manager.shared.infrastructure.crypto import FINGERPRINT_SECRET_BYTES, MASTER_KEY_BYTES
 from tests.ledger.infrastructure.conftest import (  # noqa: F401
     pg_engine,
     pg_session_factory,
@@ -25,14 +25,17 @@ from tests.owner import seed_other_user
 
 
 @pytest.fixture
-def usable_master_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        get_settings(), "master_encryption_key", base64.b64encode(bytes(MASTER_KEY_BYTES)).decode()
+def usable_secrets() -> Settings:
+    """Its own settings, never the process's: a master key and a fingerprint secret."""
+    return Settings(  # type: ignore[call-arg]
+        _env_file=None,
+        master_encryption_key=base64.b64encode(bytes(MASTER_KEY_BYTES)).decode(),
+        credential_fingerprint_key=base64.b64encode(bytes(FINGERPRINT_SECRET_BYTES)).decode(),
     )
 
 
 async def test_an_unknown_email_builds_no_saver_and_says_so(
-    usable_master_key: None, capsys: pytest.CaptureFixture[str]
+    usable_secrets: Settings, capsys: pytest.CaptureFixture[str]
 ) -> None:
     asked: list[str] = []
 
@@ -40,7 +43,9 @@ async def test_an_unknown_email_builds_no_saver_and_says_so(
         asked.append(email)
         return None
 
-    saver = await credential_cli.vault_saver("nobody@example.com", resolve=nobody)
+    saver = await credential_cli.vault_saver(
+        "nobody@example.com", resolve=nobody, settings=usable_secrets
+    )
 
     err = capsys.readouterr().err
     assert saver is None
@@ -49,13 +54,45 @@ async def test_an_unknown_email_builds_no_saver_and_says_so(
     assert "Nothing was stored" in err
 
 
-async def test_a_known_email_builds_a_saver(usable_master_key: None) -> None:
+async def test_a_known_email_builds_a_saver(usable_secrets: Settings) -> None:
     async def the_owner(email: str) -> UUID | None:
         return UUID("0a1b2c3d-0000-4000-8000-00000000a0a0")
 
-    saver = await credential_cli.vault_saver("owner@example.com", resolve=the_owner)
+    saver = await credential_cli.vault_saver(
+        "owner@example.com", resolve=the_owner, settings=usable_secrets
+    )
 
     assert saver is not None
+
+
+@pytest.mark.parametrize("secret", ["", "not base64!", base64.b64encode(b"short").decode()])
+async def test_without_a_usable_fingerprint_secret_no_saver_is_built_and_it_says_so(
+    secret: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """account-uniqueness D5, as the route's 503: a key the script stored with no
+    fingerprint would be compared with nobody's. It stops before any prompt, and
+    asks for no user."""
+    asked: list[str] = []
+
+    async def the_owner(email: str) -> UUID | None:
+        asked.append(email)
+        return UUID("0a1b2c3d-0000-4000-8000-00000000a0a0")
+
+    settings = Settings(  # type: ignore[call-arg]
+        _env_file=None,
+        master_encryption_key=base64.b64encode(bytes(MASTER_KEY_BYTES)).decode(),
+        credential_fingerprint_key=secret,
+    )
+
+    saver = await credential_cli.vault_saver(
+        "owner@example.com", resolve=the_owner, settings=settings
+    )
+
+    err = capsys.readouterr().err
+    assert saver is None
+    assert asked == []
+    assert "CREDENTIAL_FINGERPRINT_KEY problem" in err
+    assert secret == "" or secret not in err
 
 
 @pytest.mark.integration

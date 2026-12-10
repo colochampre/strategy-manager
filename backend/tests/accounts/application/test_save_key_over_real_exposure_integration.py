@@ -41,6 +41,7 @@ from tests.accounts.fakes import (
     TRADING_SNAPSHOT,
     RecordingInspector,
     TickingClock,
+    any_fingerprinter,
     bybit_credential,
     registry_for,
 )
@@ -75,6 +76,7 @@ def _use_case(session: AsyncSession, snapshot: PermissionSnapshot) -> SaveCreden
         clock,
         PoolLockAdapter(session),
         SqlAlchemyLiveExposure(session),
+        fingerprinter=any_fingerprinter(),
     )
 
 
@@ -243,6 +245,11 @@ async def test_the_routes_own_wiring_refuses_it(
     monkeypatch.setattr(
         get_settings(),
         "master_encryption_key",
+        base64.b64encode(secrets.token_bytes(MASTER_KEY_BYTES)).decode(),
+    )
+    monkeypatch.setattr(
+        get_settings(),
+        "credential_fingerprint_key",
         base64.b64encode(secrets.token_bytes(MASTER_KEY_BYTES)).decode(),
     )
     monkeypatch.setattr(

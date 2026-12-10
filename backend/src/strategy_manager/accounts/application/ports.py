@@ -11,6 +11,7 @@ from uuid import UUID
 
 from strategy_manager.accounts.domain.exchange_credential import (
     CredentialHint,
+    CredentialIdentity,
     ExchangeCredential,
     KeyFacts,
 )
@@ -138,12 +139,25 @@ class CredentialWriterPort(Protocol):
     Deliberately has NO ``load``: the save path seals and never opens. Only the
     worker decrypts, at signing time (CLAUDE.md rule 8, decision 5). Raises
     ``ConcurrentCredentialSave`` when another save by the same user for the same
-    exchange won the race.
+    exchange won the race, and ``ExchangeAccountTaken`` when another user holds an
+    active key for the same exchange account (``identity`` names it; ``None``
+    stores a key with nothing to compare, as one saved before the rule).
     """
 
     async def store(
-        self, user_id: UUID, credential: ExchangeCredential, facts: KeyFacts
+        self,
+        user_id: UUID,
+        credential: ExchangeCredential,
+        facts: KeyFacts,
+        identity: CredentialIdentity | None = None,
     ) -> CredentialHint: ...
+
+
+class KeyFingerprintPort(Protocol):
+    """A keyed hash of an API key, the same key always giving the same answer and
+    nothing in it giving the key back."""
+
+    def fingerprint(self, api_key: str) -> str: ...
 
 
 class CapitalPoolWriterPort(Protocol):

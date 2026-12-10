@@ -17,9 +17,14 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from strategy_manager.accounts.domain.errors import AccountDeleted, ConcurrentCredentialSave
+from strategy_manager.accounts.domain.errors import (
+    AccountDeleted,
+    ConcurrentCredentialSave,
+    ExchangeAccountTaken,
+)
 from strategy_manager.accounts.domain.exchange_credential import (
     CredentialHint,
+    CredentialIdentity,
     ExchangeCredential,
     FactSource,
     KeyFacts,
@@ -39,6 +44,16 @@ from strategy_manager.shared.infrastructure.crypto import (
 # concurrent save by the same user is recognised by THIS name, never by message
 # text.
 ONE_ACTIVE_PER_EXCHANGE_CONSTRAINT = "ux_exchange_credentials_one_active_per_exchange"
+
+# The two partial unique indexes behind "one user per exchange account"
+# (migration 0062): an ACTIVE key's fingerprint, and a venue account id, each
+# held by one row per exchange. Recognised by name, like the one above.
+EXCHANGE_ACCOUNT_CONSTRAINTS = frozenset(
+    {
+        "ux_exchange_credentials_active_key_fingerprint",
+        "ux_exchange_credentials_active_exchange_account",
+    }
+)
 
 API_KEY = "api_key"
 API_SECRET = "api_secret"
@@ -105,7 +120,11 @@ class SqlAlchemyCredentialVault:
         ]
 
     async def store(
-        self, user_id: UUID, credential: ExchangeCredential, facts: KeyFacts
+        self,
+        user_id: UUID,
+        credential: ExchangeCredential,
+        facts: KeyFacts,
+        identity: CredentialIdentity | None = None,
     ) -> CredentialHint:
         """Seals a credential and makes it ``user_id``'s active one for its
         exchange. Only THAT user's previous active key steps down; another
@@ -142,6 +161,8 @@ class SqlAlchemyCredentialVault:
             withdraw_confirmed_at=facts.withdraw_confirmed_at,
             validated_at=facts.validated_at,
             internal_transfer=facts.internal_transfer,
+            api_key_fingerprint=identity.api_key_fingerprint if identity else None,
+            exchange_account_id=identity.exchange_account_id if identity else None,
         )
 
         await self._lock_live_owner(user_id)
@@ -153,9 +174,17 @@ class SqlAlchemyCredentialVault:
                 self._session.add(row)
                 await self._session.flush()
         except IntegrityError as error:
-            if _constraint_name(error) == ONE_ACTIVE_PER_EXCHANGE_CONSTRAINT:
+            name = _constraint_name(error)
+            if name == ONE_ACTIVE_PER_EXCHANGE_CONSTRAINT:
                 raise ConcurrentCredentialSave(
                     f"another save for {credential.exchange} was stored first"
+                ) from None
+            if name in EXCHANGE_ACCOUNT_CONSTRAINTS:
+                # Nothing about the other holder, the key or the account id:
+                # the exchange alone. ``from None`` drops the driver's text, which
+                # quotes the colliding values.
+                raise ExchangeAccountTaken(
+                    f"another user already holds this {credential.exchange} account"
                 ) from None
             raise
         return credential.hint(facts)
@@ -198,6 +227,13 @@ class SqlAlchemyCredentialVault:
         # The partial unique index is checked per statement, so the old row
         # must be deactivated and flushed before the new one is inserted.
         await self._session.flush()
+
+
+def refuses_exchange_account(error: IntegrityError) -> bool:
+    """Whether the database refused a row because another active key already holds
+    its fingerprint or its venue account id. For the backfill script, which writes
+    those two columns outside ``store``."""
+    return _constraint_name(error) in EXCHANGE_ACCOUNT_CONSTRAINTS
 
 
 def _constraint_name(error: IntegrityError) -> str | None:

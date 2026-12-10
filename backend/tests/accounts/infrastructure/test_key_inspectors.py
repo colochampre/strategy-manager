@@ -75,8 +75,15 @@ BYBIT_WALLET_BALANCE: dict[str, Any] = {
 }
 
 
+BYBIT_USER_ID = 900000001
+"""A made-up Bybit ``userID``, an integer on the wire as Bybit sends it."""
+
+
 def _bybit_key_info(
-    *, read_only: object = 0, wallet: object = ("AccountTransfer", "SubMemberTransfer")
+    *,
+    read_only: object = 0,
+    wallet: object = ("AccountTransfer", "SubMemberTransfer"),
+    user_id: object = BYBIT_USER_ID,
 ) -> dict[str, Any]:
     """P1/P2 shape. The lists other than ``Wallet`` are present on purpose: a
     read-only key still lists ``ContractTrade`` and ``Derivatives``."""
@@ -96,6 +103,8 @@ def _bybit_key_info(
     }
     if read_only is not None:
         result["readOnly"] = read_only
+    if user_id is not None:
+        result["userID"] = user_id
     return {"retCode": 0, "retMsg": "OK", "result": result}
 
 
@@ -133,6 +142,7 @@ async def test_bybit_inspector_calls_wallet_balance_and_query_api_never_an_order
     assert snapshot == PermissionSnapshot(
         wallet_permissions=frozenset({"AccountTransfer", "SubMemberTransfer"}),
         read_only=False,
+        account_id=str(BYBIT_USER_ID),
     )
 
 
@@ -191,6 +201,49 @@ async def test_bybit_inspector_a_complete_answer_logs_nothing(
         await _bybit(recorder).inspect(_credential("bybit"))
 
     assert [r for r in caplog.records if r.levelno >= logging.WARNING] == []
+
+
+@pytest.mark.parametrize("user_id", [900000001, "900000001"])
+async def test_bybit_inspector_reads_the_account_id_from_the_payload_it_already_fetched(
+    user_id: object,
+) -> None:
+    recorder = Recorder(_bybit_answer(_bybit_key_info(user_id=user_id)))
+
+    snapshot = await _bybit(recorder).inspect(_credential("bybit"))
+
+    assert snapshot.account_id == "900000001"
+    assert recorder.paths == ["/v5/account/wallet-balance", "/v5/user/query-api"]
+
+
+@pytest.mark.parametrize("user_id", [None, "", "   ", 0, True, 1.5, ["900000001"]])
+async def test_bybit_inspector_a_payload_without_a_usable_user_id_gives_none_and_warns_once(
+    user_id: object, caplog: pytest.LogCaptureFixture
+) -> None:
+    recorder = Recorder(_bybit_answer(_bybit_key_info(user_id=user_id)))
+
+    with caplog.at_level(logging.WARNING):
+        snapshot = await _bybit(recorder).inspect(_credential("bybit"))
+
+    assert snapshot.account_id is None
+    # The rest of the answer is still read: only the account id is missing.
+    assert snapshot.read_only is False
+    warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(warnings) == 1
+    message = warnings[0].getMessage()
+    assert "bybit" in message
+    for leaked in (API_KEY, API_SECRET, WHITELISTED_IP, "900000001"):
+        assert leaked not in message
+
+
+async def test_bybit_inspector_never_logs_the_account_id(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    recorder = Recorder(_bybit_answer(_bybit_key_info(read_only="x")))
+
+    with caplog.at_level(logging.DEBUG):
+        await _bybit(recorder).inspect(_credential("bybit"))
+
+    assert str(BYBIT_USER_ID) not in caplog.text
 
 
 @pytest.mark.parametrize("code", [10003, 10004, 33004])

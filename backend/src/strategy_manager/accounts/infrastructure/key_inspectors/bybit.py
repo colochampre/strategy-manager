@@ -5,7 +5,9 @@ Two GETs, in this order:
 1. ``GET /v5/account/wallet-balance`` -- rule 8a, the live read. A key the
    venue refuses fails here (``KeyRejected``) and nothing else is asked.
 2. ``GET /v5/user/query-api`` -- ``permissions.Wallet`` and ``readOnly``, the
-   two facts Bybit can prove (probes P1 and P2).
+   two facts Bybit can prove (probes P1 and P2), and ``userID``, the account the
+   key belongs to (account-uniqueness D2). A payload without a usable ``userID``
+   is NOT refused (D3): the snapshot carries ``None`` and one WARNING says so.
 
 **Fail-closed.** A missing or non-list ``Wallet``, or a ``readOnly`` that is not
 exactly 0 or 1, comes back as ``None`` in the snapshot, and ``evaluate_key``
@@ -124,7 +126,29 @@ def _snapshot(info: Mapping[str, Any]) -> PermissionSnapshot:
             EXCHANGE,
             " or ".join(unusable),
         )
-    return PermissionSnapshot(wallet_permissions=wallet, read_only=read_only)
+    account_id = _account_id(info.get("userID"))
+    if account_id is None:
+        # Account-uniqueness D3: the key is still saved, with its fingerprint
+        # only, because refusing it would refuse every key the day the payload
+        # changes. So the gap is said once. The id itself is never logged.
+        logger.warning(
+            "%s key-info answer had no usable userID; the key is saved with its "
+            "fingerprint only, so a different key of the same account is not caught",
+            EXCHANGE,
+        )
+    return PermissionSnapshot(
+        wallet_permissions=wallet, read_only=read_only, account_id=account_id
+    )
+
+
+def _account_id(value: object) -> str | None:
+    """Bybit's ``userID`` is an integer on the wire; a numeric string is taken
+    too. A bool, zero, a float, a blank or anything else is not an id."""
+    if type(value) is int and value > 0:
+        return str(value)
+    if isinstance(value, str) and value.strip():
+        return value.strip()
+    return None
 
 
 def _wallet_permissions(permissions: object) -> frozenset[str] | None:

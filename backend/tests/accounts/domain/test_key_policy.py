@@ -214,6 +214,9 @@ def test_evaluate_key_bybit_never_reads_the_permission_lists_for_trade_capabilit
     assert {f.name for f in dataclasses.fields(PermissionSnapshot)} == {
         "wallet_permissions",
         "read_only",
+        # The venue's account id (account-uniqueness D2): identity, not a
+        # permission, and never read by ``evaluate_key``.
+        "account_id",
     }
     tree = ast.parse(Path(inspect.getsourcefile(key_policy) or "").read_text(encoding="utf-8"))
     # The module docstring names canTrade/canWithdraw to say why they are

@@ -37,6 +37,15 @@ class ConcurrentCredentialSave(DomainError):
     """
 
 
+class ExchangeAccountTaken(DomainError):
+    """Another user has an active key for the same exchange account (S2).
+
+    Raised by the credential store when one of the two identity indexes refuses
+    the insert. The message names the exchange only: never the other user, a key,
+    a fingerprint or an account id.
+    """
+
+
 class AccountDeleted(DomainError):
     """The user saving the key deleted their account (account-deletion S3) while
     the save was on its way: nothing is stored for an account that is gone."""

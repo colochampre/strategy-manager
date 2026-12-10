@@ -70,6 +70,27 @@ class ExchangeCredential:
         )
 
 
+@dataclass(frozen=True, slots=True, repr=False)
+class CredentialIdentity:
+    """What identifies the exchange account a key belongs to, as stored beside
+    the sealed key so no other user may link the same account (S2).
+
+    ``api_key_fingerprint`` is a keyed hash of the API key; ``exchange_account_id``
+    is the venue's own account id where the venue reports one (Bybit). Neither is
+    ever shown or logged, hence the redacted repr.
+    """
+
+    api_key_fingerprint: str
+    exchange_account_id: str | None = None
+
+    def __post_init__(self) -> None:
+        if not self.api_key_fingerprint:
+            raise InvariantViolation("CredentialIdentity.api_key_fingerprint must not be empty")
+
+    def __repr__(self) -> str:
+        return "CredentialIdentity(***)"
+
+
 @dataclass(frozen=True, slots=True)
 class CredentialHint:
     """The most a client may ever learn about a stored credential: its last
