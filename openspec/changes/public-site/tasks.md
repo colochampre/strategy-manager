@@ -34,9 +34,11 @@ The plan is in `proposal.md`. Each task records its evidence when done. Push, PR
   - ~~backup retention under `/var/backups/strategy-manager`~~: nothing deleted them and nothing made one on a
     schedule. 52 dumps (194 MB), one before each deploy and one per rehearsal, the oldest from 2026-11-05; a deleted
     account stayed in every older dump. Decided 2026-12-10: up to 30 days. A daily systemd timer
-    (`strategy-manager-prune-backups.timer`, 03:17 UTC) dumps the database and deletes every file there older than
-    30 days, so a recent copy exists even with no deploy for a month; the rehearsal dumps are deleted, since a
-    rehearsal needs its dump only while it runs, and each rehearsal script deletes its own from now on.
+    (`strategy-manager-prune-backups.timer`, 03:17 in the VPS's local time, which is CET) dumps the database and
+    deletes every file there older than 30 days, so a recent copy exists even with no deploy for a month; the
+    rehearsal dumps are deleted, since a rehearsal needs its dump only while it runs, and each rehearsal script deletes
+    its own from now on. Installed 2026-12-10: 25 rehearsal dumps and 4 dumps older than 30 days deleted; 24 files
+    (93 MB) kept, the oldest from 2026-11-13, the first daily dump 4.2 MB.
   - The policy states both terms (`retention.logs`, `retention.backups`), carries its date, and its version is
     `2026-12-10-draft-17`; the terms carry the date of their own version, 2026-12-09, unchanged otherwise. What
     remains open is for the lawyer: how long a deleted account's identity is kept with its trade records, and the
