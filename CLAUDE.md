@@ -232,6 +232,10 @@ still describes two keys, or one key shared by every user, is stale.
 - **How capability is known differs by exchange.** Bybit's is read from the
   venue when the key is saved. Binance's cannot be read from the VPS, so the
   user saving the key confirms it (decisions 24 and 30).
+- **An OKX key has a passphrase**, a third sealed value in the same envelope as
+  the key and the secret (migration `0063`). The table refuses an OKX key without
+  one and any other exchange's key with one, and the vault checks the same rule
+  before the user's current key steps down.
 - **Only the worker decrypts.** The API seals a key on save and never opens
   one: its write port has no `load`. The worker opens every user's active key
   at startup and refuses to start if one does not open, whoever it belongs to.

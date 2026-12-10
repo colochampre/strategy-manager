@@ -61,6 +61,38 @@ def test_empty_values_are_rejected(api_key: str, api_secret: str) -> None:
         _credential(api_key=api_key, api_secret=api_secret)
 
 
+PASSPHRASE = "OKX-PASSPHRASE-qrst"
+
+
+def _okx(api_passphrase: str | None = PASSPHRASE) -> ExchangeCredential:
+    return ExchangeCredential(
+        exchange="okx",
+        label="default",
+        api_key=KEY,
+        api_secret=SECRET,
+        api_passphrase=api_passphrase,
+    )
+
+
+def test_a_credential_has_no_passphrase_unless_given_one() -> None:
+    assert _credential().api_passphrase is None
+    assert _okx().api_passphrase == PASSPHRASE
+
+
+def test_repr_never_shows_the_passphrase() -> None:
+    rendered = repr(_okx())
+
+    assert PASSPHRASE not in rendered
+    assert SECRET not in rendered
+    assert "api_passphrase='***'" in rendered
+
+
+def test_an_empty_passphrase_is_rejected() -> None:
+    """Empty is not "none": a blank field must not be sealed as a passphrase."""
+    with pytest.raises(InvariantViolation, match="api_passphrase"):
+        _okx(api_passphrase="")
+
+
 def test_a_key_too_short_to_hint_is_rejected() -> None:
     """A three-character key would make ``last4`` silently return the whole
     key, turning the hint into the secret."""

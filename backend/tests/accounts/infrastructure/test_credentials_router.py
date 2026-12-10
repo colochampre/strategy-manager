@@ -453,6 +453,21 @@ async def test_put_an_unserved_exchange_is_404_and_nothing_is_sent_to_any_venue(
     _assert_no_secret(response.text)
 
 
+async def test_put_okx_is_404_until_an_inspector_serves_it() -> None:
+    """OKX is a known exchange from migration 0063, before anything serves it:
+    a key sent for it is refused as unserved, not as a broken credential."""
+    async with _serve() as served:
+        response = await served.api.put(
+            "/api/credentials/okx", json=_bybit_body(), headers=ADMIN_HEADERS
+        )
+
+    assert response.status_code == 404
+    assert "okx" in response.json()["detail"]
+    assert served.inspector.calls == []
+    assert served.writer.stored == []
+    _assert_no_secret(response.text)
+
+
 # --- PUT: the body ------------------------------------------------------------------------
 
 

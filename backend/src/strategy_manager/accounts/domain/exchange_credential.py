@@ -35,18 +35,25 @@ class FactSource(StrEnum):
 
 @dataclass(frozen=True, slots=True, repr=False)
 class ExchangeCredential:
-    """A decrypted API key pair. Never persist, serialize or log this."""
+    """A decrypted API key pair, with the passphrase a venue such as OKX signs
+    with beside them. Never persist, serialize or log this."""
 
     exchange: str
     label: str
     api_key: str
     api_secret: str
+    api_passphrase: str | None = None
 
     def __post_init__(self) -> None:
         if not self.api_key:
             raise InvariantViolation("ExchangeCredential.api_key must not be empty")
         if not self.api_secret:
             raise InvariantViolation("ExchangeCredential.api_secret must not be empty")
+        if self.api_passphrase is not None and not self.api_passphrase:
+            # None means the venue signs without one; empty is a blank field.
+            raise InvariantViolation(
+                "ExchangeCredential.api_passphrase must not be empty; leave it None"
+            )
         if len(self.api_key) < LAST4_LENGTH:
             raise InvariantViolation(
                 f"ExchangeCredential.api_key must be at least {LAST4_LENGTH} characters"
@@ -62,11 +69,12 @@ class ExchangeCredential:
         )
 
     def __repr__(self) -> str:
-        """Redacted. A default dataclass repr would put both secrets into
+        """Redacted. A default dataclass repr would put every secret into
         every traceback that touches this object."""
+        passphrase = ", api_passphrase='***'" if self.api_passphrase is not None else ""
         return (
             f"ExchangeCredential(exchange={self.exchange!r}, label={self.label!r}, "
-            f"api_key='***{self.last4}', api_secret='***')"
+            f"api_key='***{self.last4}', api_secret='***'{passphrase})"
         )
 
 

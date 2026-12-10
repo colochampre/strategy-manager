@@ -44,6 +44,8 @@ class Exchange(StrEnum):
     PIONEX = "pionex"
     BYBIT = "bybit"
     BINANCE = "binance"
+    # Known to the schema from migration 0063; nothing serves it yet (okx OKX.3).
+    OKX = "okx"
 
 
 @dataclass(frozen=True, slots=True)

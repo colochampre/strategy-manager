@@ -15,7 +15,16 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
 - [x] OKX.1 Read-only probe (`backend/scripts/check_okx_read.py`), 2026-12-10. Findings below.
 - [ ] OKX.2 Vault and domain: a passphrase sealed beside the key and the secret, `okx` in the
   `Exchange` enum and in every CHECK constraint that names exchanges; migration rehearsed on a
-  restored copy.
+  restored copy. Built in migration `0063`:
+  - The passphrase is a third value in the key's envelope (same data key, same row context),
+    stored in `api_passphrase_ciphertext` and `api_passphrase_nonce`.
+  - `ck_exchange_credentials_passphrase_sealed_together`: both halves or neither.
+  - `ck_exchange_credentials_passphrase_only_okx`: a passphrase exactly on an `okx` row. The
+    vault checks the same rule before the user's current key steps down.
+  - The seven `ck_<table>_exchange` CHECKs accept `okx`.
+  - The downgrade refuses while an OKX key is stored, since the passphrase cannot be written
+    again.
+  - Nothing serves OKX yet: a key sent for it is answered 404, as for any unserved exchange.
 - [ ] OKX.3 Adapters through `VenueExchangeRegistry`: balance reader, key inspector, sizing in
   contracts, leverage set and read back, isolated margin, order placement with the stop attached,
   fills, stop watcher, reconciliation. IPv4 only, with an explicit User-Agent (see below).
