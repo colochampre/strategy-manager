@@ -129,9 +129,17 @@ is rehearsed on a throwaway database restored from a fresh backup.
     deletion. 2 tests, RED first (polls kept coming during and after).
   - A8: `request_close` answers whether it queued a new job, and
     `closes_requested` counts only those. 1 unit test, RED first.
-- [ ] T4 S7 policy and terms text. **Blocked:** the privacy policy, the terms
+- [x] T4 S7 policy and terms text. **Blocked:** the privacy policy, the terms
   and `PRIVACY_VERSION` exist only on `feat/public-site`, not merged and on
   standby. The text changes there, with that branch.
+  - Done with that branch, delivered as PR #120 (merge `cfcd3b6fe069`,
+    2026-11-20; commit `4089c61e`): the policy's `rights.deletion` describes
+    the button and what is erased and kept, and the terms' `stopping.you`
+    points to the button and to the policy; `PrivacyPage.test.tsx` and
+    `TermsPage.test.tsx` pin both. The backups part of S7 holds since
+    PR #220 (2026-12-10): `retention.backups` says a deleted account's data
+    leaves the backups within 30 days, which a daily timer enforces. The
+    privacy version was bumped with each of those changes. Closed 2026-12-10.
 - [x] T5 Migration rehearsal, deploy steps for the owner, and the delivery log.
   - Delivered 2026-11-19 as PR #118 (merge `833712e9f006`), 8 commits.
   - Rehearsal (`rehearse_0045.sh`, by the owner) on `sm_rehearsal_0045`,
