@@ -185,8 +185,30 @@ function Keys({ user, placement }: { user: AdminUser; placement: TipPlacement })
     // A block flex box, not an inline one: an inline box would sit on the icon's foot and lift the text beside it.
     <span data-testid="admin-user-keys" className="flex items-center gap-2">
       <span className="inline-flex w-3.5 shrink-0 justify-center">{mark}</span>
-      {held ? names(user.exchanges_with_key) : <span className="text-ink-3">{t("users.noKeys")}</span>}
+      <KeysHeld exchanges={user.exchanges_with_key} names={names} placement={placement} />
     </span>
+  );
+}
+
+/** One key is its exchange; several are their count, dotted, and the exchanges are in the tooltip, as a strategy's pairs. */
+function KeysHeld({
+  exchanges,
+  names,
+  placement,
+}: {
+  exchanges: string[];
+  names: (exchanges: string[]) => string;
+  placement: TipPlacement;
+}) {
+  const { t } = useTranslation();
+  if (exchanges.length === 0) return <span className="text-ink-3">{t("users.noKeys")}</span>;
+  if (exchanges.length === 1) return <>{names(exchanges)}</>;
+  return (
+    <Tooltip text={names(exchanges)} placement={placement} className="cursor-help">
+      <span data-testid="admin-user-keys-count" className="underline decoration-dotted decoration-ink-3 underline-offset-4">
+        {t("users.keysCount", { count: exchanges.length })}
+      </span>
+    </Tooltip>
   );
 }
 

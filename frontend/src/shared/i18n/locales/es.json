@@ -229,6 +229,8 @@
     "mode": "Modo",
     "keys": "Claves",
     "noKeys": "Ninguna",
+    "keysCount_one": "{{count}} clave",
+    "keysCount_other": "{{count}} claves",
     "subscriptions": "Suscripciones",
     "positions": "Posiciones abiertas",
     "seen": "Último ingreso",

@@ -302,10 +302,29 @@ describe("Users", () => {
     expect(tipOf(within(row).getByTestId("admin-user-email"))).toBe("No name");
   });
 
-  it("lists every exchange with a key, by its proper name", async () => {
+  it("counts several keys, as a strategy's pairs, naming their exchanges in the tip", async () => {
     const row = await rowOf(adminUser({ exchanges_with_key: ["binance", "bybit"] }));
 
-    expect(within(row).getByTestId("admin-user-keys")).toHaveTextContent("Binance, Bybit");
+    const keys = within(row).getByTestId("admin-user-keys");
+    expect(keys).toHaveTextContent("2 keys");
+    expect(keys).not.toHaveTextContent("Binance");
+    const count = within(row).getByTestId("admin-user-keys-count");
+    expect(count).toHaveClass("underline", "decoration-dotted");
+    expect(tipOf(count)).toBe("Binance, Bybit");
+  });
+
+  it("names a single key's exchange, with no tip", async () => {
+    const row = await rowOf(adminUser({ exchanges_with_key: ["binance"] }));
+
+    expect(within(row).getByTestId("admin-user-keys")).toHaveTextContent("Binance");
+    expect(within(row).queryByTestId("admin-user-keys-count")).not.toBeInTheDocument();
+  });
+
+  it("counts several keys in Spanish", async () => {
+    await i18n.changeLanguage("es");
+    const row = await rowOf(adminUser({ exchanges_with_key: ["binance", "bybit"] }));
+
+    expect(within(row).getByTestId("admin-user-keys")).toHaveTextContent("2 claves");
   });
 
   it("marks keys on every enabled pool with a gain dot on the left (L48)", async () => {
