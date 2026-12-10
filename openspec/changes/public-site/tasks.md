@@ -23,9 +23,24 @@ The plan is in `proposal.md`. Each task records its evidence when done. Push, PR
   - *The notice closes by itself on `/privacy`* (owner, 2026-11-12: "al ir a la pagina /privacy el aviso podría cerrarse automaticamente"): opening the policy counts as reading this version. RED on an assertion (the notice was found). The mutant that keeps the version unstored is killed; the one that drops the render guard survives in jsdom, where the effect runs before the assertion, and the guard is kept because in a browser it stops the notice being painted for one frame.
 
 - [ ] PS.1 Confirm the data inventory's open items, without printing an address, e-mail or credential:
-  - what the API's access log records as the client address behind the tunnel;
-  - journald retention on the VPS;
-  - backup retention under `/var/backups/strategy-manager`;
+  - ~~what the API's access log records as the client address behind the tunnel~~: the visitor's own IP address.
+    The API runs with `--proxy-headers` and listens on loopback only, so uvicorn takes the address `cloudflared`
+    forwards; on 2026-12-10, 896 of the last day's 911 access lines carried an address other than loopback. The
+    policy said Cloudflare sees the IP, not that the server keeps it; it now says so, in what is collected and in how
+    long logs are kept.
+  - ~~journald retention on the VPS~~: persistent storage, `SystemMaxUse=500M`, `SystemMaxFileSize=50M`,
+    `MaxRetentionSec=6month`. The size cap was already full on 2026-12-10 (oldest line 2026-10-02), so lines last up to
+    six months and less when the space fills first; the policy says exactly that.
+  - ~~backup retention under `/var/backups/strategy-manager`~~: nothing deleted them and nothing made one on a
+    schedule. 52 dumps (194 MB), one before each deploy and one per rehearsal, the oldest from 2026-11-05; a deleted
+    account stayed in every older dump. Decided 2026-12-10: up to 30 days. A daily systemd timer
+    (`strategy-manager-prune-backups.timer`, 03:17 UTC) dumps the database and deletes every file there older than
+    30 days, so a recent copy exists even with no deploy for a month; the rehearsal dumps are deleted, since a
+    rehearsal needs its dump only while it runs, and each rehearsal script deletes its own from now on.
+  - The policy states both terms (`retention.logs`, `retention.backups`), carries its date, and its version is
+    `2026-12-10-draft-17`; the terms carry the date of their own version, 2026-12-09, unchanged otherwise. What
+    remains open is for the lawyer: how long a deleted account's identity is kept with its trade records, and the
+    refund of an unused balance.
   - ~~the VPS provider and its country~~: netcup GmbH, Nuremberg, Germany (owner, 2026-11-12: "el VPS está hosteado en Nuremberg. Es un servicio de Netcup"). Written into the privacy policy (`others.server`, test pinned, RED on an assertion), `PRIVACY_VERSION` bumped to `2026-11-12-draft-3`, and into the lawyer questions.
 - [ ] PS.2 Drafts of the privacy policy and the terms of service, in English and Spanish, written from `proposal.md`'s inventory and nothing else.
   - Placeholders: `[FULL NAME]` and `[ADDRESS]`.

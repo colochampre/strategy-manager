@@ -38,13 +38,14 @@ def test_the_versions_in_force_are_named() -> None:
     assert CURRENT_VERSIONS.privacy
 
 
-def test_the_privacy_version_names_the_key_fingerprint_and_the_exchange_account() -> None:
-    """Account uniqueness AU.2: the policy now says a key's fingerprint and, on Bybit, the
-    id of the account the key belongs to are kept so one exchange account is linked to one
-    user, so every user accepts it again. (draft-15 named the payments on public networks,
-    who reads those networks, and the balance's movements; draft-14 each automatic renewal
-    not done; draft-11 the access seat survey; draft-10 the plan and its record.)"""
-    assert CURRENT_VERSIONS.privacy == "2026-12-09-draft-16"
+def test_the_privacy_version_names_the_log_and_backup_retention() -> None:
+    """Public site PS.1: the policy now says the server logs keep each request's IP
+    address for up to six months and the database backups last up to 30 days, so every
+    user accepts it again. (draft-16 named the key fingerprint and the Bybit account id;
+    draft-15 the payments on public networks, who reads those networks, and the balance's
+    movements; draft-14 each automatic renewal not done; draft-11 the access seat survey;
+    draft-10 the plan and its record.)"""
+    assert CURRENT_VERSIONS.privacy == "2026-12-10-draft-17"
 
 
 def test_the_terms_version_says_one_account_per_person_and_one_user_per_exchange_account() -> (
