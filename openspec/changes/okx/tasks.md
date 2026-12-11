@@ -154,6 +154,14 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
     beside what the balance moved.
   - Whatever fails after the opening, what is open is closed and then, only once flat, every
     stop left is cancelled; a position still open fails the run with CLOSE BY HAND.
+- [ ] OKX.6b A stop that fires on the mark price, and how it reads once fired: built as
+  `backend/scripts/check_okx_stop.py`; the run and its findings are pending. It opens
+  `minSz` contracts long with the stop attached 0.15% under the mark, polls the position
+  every 10 seconds for up to 15 minutes, and once flat reads the conditional order in
+  `orders-algo-history`, the order ids it names (`ordIdList`) and their fills, and the cost.
+  It never closes over a fired stop; one that has not fired in time is closed at market and
+  the run ends STOP DID NOT FIRE (exit 2). Guards and cleanup are the round trip's, now shared
+  through `Trader` in `check_okx_round_trip.py`.
 - [ ] OKX.8 Guide: OKX among the guide's exchanges, with it the key's note that its "Crypto"
   list must hold the coin of every pair the user's subscribed strategies trade, or OKX
   refuses those orders (OKX.4). Delivered with OKX.3b: until OKX executes, the guide's
