@@ -19,7 +19,9 @@ owner decision 77's lettering). Branch `feat/exchange-marks`, cut from `main` at
   - Every colour is a palette token in `index.css`; a gradient's stops take theirs through `@utility` classes.
   - An exchange with no mark (Pionex, or any other) is written by its display name.
 - **S2 The exchange tabs are square buttons.** A tab with a mark is a 36 px square (the tabs' former height, border
-  and radius) holding the mark alone; its accessible name stays the exchange's display name. An unselected tab's mark
+  and radius) holding the mark alone; its accessible name stays the exchange's display name, and the browser's own
+  tip (`title`) names it on hover, because a tip drawn inside the bar would be clipped by the bar's sideways scroll.
+  An unselected tab's mark
   is dimmed as before. A tab with only a name is 36 px tall and as wide as its name. This replaces the tabs sharing
   the row's width below `lg` (decision 59): a square neither stretches nor shrinks.
 - **S3 The key list and the new key's card** head each exchange with its mark in a 24 px tile and its name written
@@ -37,3 +39,6 @@ owner decision 77's lettering). Branch `feat/exchange-marks`, cut from `main` at
   (a ring around the figure; the button's ground the same as the others; only the disc in the dark green).
 - L2 2026-12-11: BingX, KuCoin and Hyperliquid are not served yet (`more-venues`); their marks are drawn as soon as
   an exchange of that id appears.
+- L3 2026-12-11: reviewed on the fixture server; the owner asked for a tip naming the exchange on each tab. The new
+  key button is not drawn there because every exchange served on `main` (Bybit, Binance) already has a key; OKX is
+  served from `feat/okx-read`.

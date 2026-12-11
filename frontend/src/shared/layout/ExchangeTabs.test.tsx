@@ -400,6 +400,19 @@ describe("the exchange's mark on its tab (exchange-marks S2)", () => {
     }
   });
 
+  it("names the exchange in a tip on a tab that shows only its mark, and adds none to a tab that writes its name", async () => {
+    renderTabs(THREE, ALL_KEYED);
+
+    for (const bar of await bothBars()) {
+      await tabNamed(bar, "Kraken");
+      // The browser's own tip: one drawn inside the bar would be clipped, because the bar scrolls sideways.
+      const tips = within(bar)
+        .getAllByRole("button")
+        .map((tab) => tab.getAttribute("title"));
+      expect(tips).toEqual(["Bybit", "Binance", null]);
+    }
+  });
+
   it("dims the mark of every tab but the selected one, and draws each at the tab's size", async () => {
     renderTabs(THREE, ALL_KEYED);
 

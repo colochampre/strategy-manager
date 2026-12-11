@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 
 import { useMe } from "@/shared/api/me";
 import { ExchangeMark, hasMark } from "@/shared/exchanges/ExchangeMark";
+import { exchangeName } from "@/shared/exchanges/exchange-name";
 import { cn } from "@/shared/lib/cn";
 import { useExchangeScope } from "@/shared/scope/exchange-store";
 
@@ -36,7 +37,7 @@ export function ExchangeTabs({ className }: ExchangeTabsProps) {
 }
 
 function ExchangeTabsBar({ className }: ExchangeTabsProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const scope = useExchangeScope();
 
   return (
@@ -62,6 +63,9 @@ function ExchangeTabsBar({ className }: ExchangeTabsProps) {
               key={exchange}
               type="button"
               aria-pressed={selected}
+              // A tab that shows only its mark names the exchange in the browser's own tip: one drawn inside the bar
+              // would be clipped, because the bar scrolls sideways.
+              title={hasMark(exchange) ? exchangeName(t, i18n, exchange) : undefined}
               onClick={() => scope.select(exchange)}
               className={cn(
                 // A tab with a mark is a 36 px square (exchange-marks S2); one with only a name is as wide as it.
