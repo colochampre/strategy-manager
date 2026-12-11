@@ -51,16 +51,31 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
 - [ ] OKX.3b Execution through `VenueExchangeRegistry`: account and position modes read before
   each opening, sizing in contracts, leverage set and read back, isolated margin, order
   placement with the stop attached, fills, stop watcher, reconciliation, pair catalogue.
-- [ ] OKX.4 Write probe from the VPS: set leverage, place and cancel a resting stop, the
+- [x] OKX.4 Write probe from the VPS: set leverage, place and cancel a resting stop, the
   answers for an unknown client order id; recorded before the round trip. Built as
-  `backend/scripts/check_okx_write.py` (PR #230). First run on 2026-12-11 from the VPS, on
-  `SOL-USDT-SWAP` (mark 57.05, isolated 3x); the stops are still to be seen (below).
-  - **A key whose `perm` reads `read_only,trade` could not place a stop.** Both stops were
-    refused with `50123` "This API Key does not have trading permission for the Crypto", at
-    HTTP 401 (the docs list it at 200). The same key set the leverage and answered the
-    cancels, so `trade` in `account/config` does not prove a key can place orders, and the
-    key inspection (OKX.3a), which reads it as trade-capable, is not enough on its own. What
-    grants that permission is not yet known.
+  `backend/scripts/check_okx_write.py` (PR #230). Run twice on 2026-12-11 from the VPS, on
+  `SOL-USDT-SWAP` (mark about 57, isolated 3x).
+  - **An OKX key trades only the coins on its own list.** Its trading permission is granted
+    per market (Spot & Margin, Perpetuals, Expiry, Options, Events) and then per coin: the
+    key's "Crypto" list. With SOL off that list, both stops were refused with `50123` "This
+    API Key does not have trading permission for the Crypto", at HTTP 401 (the docs list it
+    at 200); with SOL added, the next run placed the stop. `account/config` still read
+    `perm: read_only,trade` both times, so `trade` there does not prove a key can trade a
+    given pair, and the key inspection (OKX.3a) cannot see that list. The same key set the
+    leverage and answered the cancels without SOL on it. Open for OKX.3b: whether the list
+    can be read over the API, and whether an empty list means every coin.
+  - **A resting stop is accepted with no position open.** The conditional sell, `sz` 0.01
+    contracts, `reduceOnly`, `slTriggerPx` 39.99 on the `mark`, `slOrdPx` -1, answered
+    `code 0` and `sCode 0` with an `algoId` of 19 characters. It rested `state: live`, read
+    back `reduceOnly: "true"` (a string), `sz: "0.01"` and `lever: "2"` (the leverage at
+    placement), and was found both in `orders-algo-pending` and by its own `algoClOrdId`.
+  - It cancelled by `algoClOrdId` with `code 0`. Read by that id right after, it answered
+    `51603` "Order does not exist": a cancelled algo order reads exactly like one that never
+    existed.
+  - `closeFraction: "1"` without `reduceOnly` is refused with `sCode 51328` "closeFraction is
+    only available for reduceOnly orders" (`code 1`, empty `msg`). The whole-position stop
+    is left to the round trip (OKX.6), where the stop is expected to travel on the opening
+    order as `attachAlgoOrds`.
   - The isolated leverage is writable: `set-leverage` to 2x answered `code 0` with
     `posSide: ""`, `leverage-info` read 2x back with `posSide: "net"`, and the restore to 3x
     read back 3x.
