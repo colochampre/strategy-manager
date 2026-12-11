@@ -27,6 +27,7 @@ from strategy_manager.accounts.domain.key_policy import (
     KeyRefused,
     OwnerConfirmations,
     PermissionSnapshot,
+    PolicyBasis,
     RefusalOutcome,
     UnservedExchange,
     check_confirmations,
@@ -183,8 +184,39 @@ def test_evaluate_key_unserved_exchange_raises_no_fallback() -> None:
         check_confirmations("kraken", BOTH)
 
 
-def test_key_policies_serve_exactly_bybit_and_binance() -> None:
-    assert set(KEY_POLICIES) == {"bybit", "binance"}
+def test_key_policies_serve_exactly_bybit_binance_and_okx() -> None:
+    assert set(KEY_POLICIES) == {"bybit", "binance", "okx"}
+
+
+def test_okx_is_verified_by_the_venue_and_takes_no_owner_confirmation() -> None:
+    """OKX reports the key's permissions in ``account/config`` (probe OKX.1), so
+    its facts are read, as Bybit's, never confirmed by the owner."""
+    assert KEY_POLICIES["okx"] is PolicyBasis.SERVER_VERIFIED
+    refusal = check_confirmations("okx", OwnerConfirmations(withdrawals_disabled=True))
+
+    assert refusal is not None
+    assert refusal.outcome is RefusalOutcome.CONFIRMATION_NOT_APPLICABLE
+
+
+def test_an_okx_key_that_can_withdraw_is_refused_naming_the_permission() -> None:
+    snapshot = PermissionSnapshot(wallet_permissions=frozenset({"withdraw"}), read_only=False)
+
+    refusal = _refused(evaluate_key("okx", snapshot, NONE))
+
+    assert refusal.outcome is RefusalOutcome.WITHDRAW_PERMISSION
+    assert "withdraw" in refusal.detail
+
+
+def test_an_okx_trading_key_is_accepted_as_verified_with_no_internal_transfer() -> None:
+    snapshot = PermissionSnapshot(wallet_permissions=frozenset(), read_only=False)
+
+    verdict = _accepted(evaluate_key("okx", snapshot, NONE))
+
+    assert verdict.trade_capable is True
+    assert verdict.trade_capability_source is FactSource.VERIFIED
+    assert verdict.withdraw_check is FactSource.VERIFIED
+    assert verdict.internal_transfer is False
+    assert verdict.warnings == ()
 
 
 # --- trade side (6a.2) ------------------------------------------------------

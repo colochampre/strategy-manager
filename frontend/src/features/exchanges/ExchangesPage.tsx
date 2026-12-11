@@ -26,6 +26,13 @@ const CONFIRMATIONS: Readonly<Record<string, readonly string[]>> = Object.fromEn
   Object.entries(served).map(([id, entry]) => [id, entry.confirmations]),
 );
 
+/** The served exchanges whose key signs with a passphrase (OKX). */
+const PASSPHRASE = new Set(
+  Object.entries(served)
+    .filter(([, entry]) => "passphrase" in entry && entry.passphrase === true)
+    .map(([id]) => id),
+);
+
 const RETRY_BUTTON = "min-h-11 rounded-lg border border-rule px-3.5 text-sm text-ink hover:bg-panel-2";
 
 /**
@@ -231,6 +238,7 @@ export function ExchangesPage() {
           justSaved(exchange)
         }
         confirmations={CONFIRMATIONS[exchange] ?? []}
+        passphrase={PASSPHRASE.has(exchange)}
         onClose={() => closeForm(exchange)}
         onSaved={(answer) => saved(exchange, answer)}
         onBusyChange={setSaving}

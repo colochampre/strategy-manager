@@ -31,10 +31,19 @@ def test_binance_maps_to_usdt_m_usdt() -> None:
     assert (pool.venue, pool.settlement_currency) == (Venue.USDT_M, Currency.USDT)
 
 
-def test_the_constant_names_exactly_the_two_exchanges_that_can_execute() -> None:
+def test_okx_maps_to_usdt_m_usdt() -> None:
+    """One trading account stands behind every product in OKX's futures mode,
+    so OKX has one USDT pool, as Bybit does."""
+    pool = KNOWN_FUTURES_POOLS.get(Exchange.OKX)
+
+    assert pool is not None
+    assert (pool.venue, pool.settlement_currency) == (Venue.USDT_M, Currency.USDT)
+
+
+def test_the_constant_names_exactly_the_exchanges_a_key_can_be_saved_for() -> None:
     """Pionex is outside it: no futures order placement, and its script never
     goes through ``SaveCredential``."""
-    assert set(KNOWN_FUTURES_POOLS) == {Exchange.BYBIT, Exchange.BINANCE}
+    assert set(KNOWN_FUTURES_POOLS) == {Exchange.BYBIT, Exchange.BINANCE, Exchange.OKX}
 
 
 def test_every_known_pool_is_a_futures_pool_never_spot() -> None:

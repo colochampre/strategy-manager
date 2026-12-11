@@ -270,6 +270,10 @@ def _refuse_wrong_branch(exchange: str, facts: KeyFacts) -> None:
         raise InvariantViolation(
             "a bybit key cannot be recorded as OWNER_CONFIRMED (constraint 6)"
         )
+    # OKX's facts are read from the venue, as Bybit's. Checked in code only: no
+    # table constraint names OKX's branch.
+    if exchange == "okx" and FactSource.OWNER_CONFIRMED in sources:
+        raise InvariantViolation("an okx key cannot be recorded as OWNER_CONFIRMED")
 
 
 def _refuse_wrong_passphrase(credential: ExchangeCredential) -> None:

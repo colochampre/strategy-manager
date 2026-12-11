@@ -68,7 +68,10 @@ from strategy_manager.accounts.infrastructure.credential_listing import (
 from strategy_manager.accounts.infrastructure.credential_revoker import (
     SqlAlchemyCredentialRevoker,
 )
-from strategy_manager.accounts.infrastructure.credential_vault import SqlAlchemyCredentialVault
+from strategy_manager.accounts.infrastructure.credential_vault import (
+    PASSPHRASE_EXCHANGES,
+    SqlAlchemyCredentialVault,
+)
 from strategy_manager.accounts.infrastructure.key_inspectors.registry import KeyInspectorRegistry
 from strategy_manager.accounts.infrastructure.pool_exposure_adapter import PoolExposureAdapter
 from strategy_manager.execution.infrastructure.live_exposure import SqlAlchemyLiveExposure
@@ -217,6 +220,19 @@ class CredentialBody(BaseModel):
             StringConstraints(min_length=1, max_length=MAX_TOKEN_LENGTH, pattern=PRINTABLE_ASCII),
         ]
     ]
+    # OKX signs with a passphrase chosen when the key was created; no other
+    # exchange takes one. Masked like the secret, so a refusal never echoes it.
+    api_passphrase: (
+        Secret[
+            Annotated[
+                str,
+                StringConstraints(
+                    min_length=1, max_length=MAX_TOKEN_LENGTH, pattern=PRINTABLE_ASCII
+                ),
+            ]
+        ]
+        | None
+    ) = None
     label: str = Field(default=DEFAULT_LABEL, min_length=1, max_length=64)
     withdrawals_disabled_confirmed: bool = False
     futures_enabled_confirmed: bool = False
@@ -359,11 +375,22 @@ async def put_credential(
     exchange: str, body: CredentialBody, use_case: SaveCredentialDep, user: CurrentUserDep
 ) -> SavedBody | JSONResponse:
     """The pool switched on is the signed-in user's (multi-user design AD8)."""
+    passphrase = None if body.api_passphrase is None else body.api_passphrase.get_secret_value()
+    if (exchange in PASSPHRASE_EXCHANGES) != (passphrase is not None):
+        # Refused before any venue is called: an OKX key cannot sign without its
+        # passphrase, and the vault keeps none for any other exchange's key.
+        detail = (
+            f"an {exchange} key needs its passphrase"
+            if passphrase is None
+            else f"a {exchange} key takes no passphrase"
+        )
+        raise HTTPException(status_code=422, detail=detail)
     credential = ExchangeCredential(
         exchange=exchange,
         label=body.label,
         api_key=body.api_key,
         api_secret=body.api_secret.get_secret_value(),
+        api_passphrase=passphrase,
     )
     confirmations = OwnerConfirmations(
         withdrawals_disabled=body.withdrawals_disabled_confirmed,

@@ -155,6 +155,12 @@ class Settings(BaseSettings):
     # than this window. 5000ms is Binance's own default; 60000ms its ceiling.
     binance_recv_window_ms: int = Field(default=5000)
 
+    # OKX V5 REST API. ``www.okx.com`` is the host that knew the key; ``my.`` and
+    # ``app.okx.com`` answered 50119 "API key doesn't exist" for it (probe OKX.1).
+    # No OKX key lives here either: the vault holds it with its passphrase.
+    okx_base_url: str = Field(default="https://www.okx.com")
+    okx_timeout_seconds: float = Field(default=10.0)
+
     # How long the API process keeps a venue's list of available pairs in memory
     # (decision 41). Long enough that opening the dialog and saving share one
     # read of a catalogue that takes seconds; short enough that a new listing

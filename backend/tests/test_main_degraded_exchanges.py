@@ -188,8 +188,8 @@ def test_balance_sync_gates_on_the_active_key_listing_before_building_syncs() ->
 
     assert "read_key_coverage(session)" in body
     assert "_track_degraded_exchanges(" in body
-    # One sync per pair holding an active key (AD9), both exchanges.
-    assert "for exchange in (BYBIT_EXCHANGE, BINANCE_EXCHANGE):" in body
+    # One sync per pair holding an active key (AD9), every keyed exchange.
+    assert "for exchange in (BYBIT_EXCHANGE, BINANCE_EXCHANGE, OKX_EXCHANGE):" in body
     assert "if (user_id, exchange) not in active:" in body
 
 

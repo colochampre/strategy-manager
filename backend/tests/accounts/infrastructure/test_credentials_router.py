@@ -453,19 +453,79 @@ async def test_put_an_unserved_exchange_is_404_and_nothing_is_sent_to_any_venue(
     _assert_no_secret(response.text)
 
 
-async def test_put_okx_is_404_until_an_inspector_serves_it() -> None:
-    """OKX is a known exchange from migration 0063, before anything serves it:
-    a key sent for it is refused as unserved, not as a broken credential."""
+OKX_KEY = "OKX-ROUTER-KEY-mnop"
+OKX_SECRET = "OKX-ROUTER-SECRET-qrst"
+OKX_PASSPHRASE = "OKX-ROUTER-PASSPHRASE-uvwx"
+
+
+def _okx_body(**over: Any) -> dict[str, Any]:
+    return {
+        "api_key": OKX_KEY,
+        "api_secret": OKX_SECRET,
+        "api_passphrase": OKX_PASSPHRASE,
+        **over,
+    }
+
+
+def _assert_no_okx_secret(text_: str) -> None:
+    for sentinel in (OKX_KEY, OKX_SECRET, OKX_PASSPHRASE):
+        assert sentinel not in text_
+
+
+async def test_put_okx_carries_the_passphrase_to_the_inspector_and_the_vault() -> None:
     async with _serve() as served:
         response = await served.api.put(
-            "/api/credentials/okx", json=_bybit_body(), headers=ADMIN_HEADERS
+            "/api/credentials/okx", json=_okx_body(), headers=ADMIN_HEADERS
         )
 
-    assert response.status_code == 404
-    assert "okx" in response.json()["detail"]
+    assert response.status_code == 200
+    assert response.json()["last4"] == OKX_KEY[-4:]
+    assert [c.api_passphrase for c in served.inspector.credentials] == [OKX_PASSPHRASE]
+    assert [(c.exchange, c.api_passphrase) for c, _ in served.writer.stored] == [
+        ("okx", OKX_PASSPHRASE)
+    ]
+    assert (served.pools.users, served.pools.enabled) == ([SIGNED_IN_ID], ["okx"])
+    _assert_no_okx_secret(response.text)
+
+
+async def test_put_okx_without_its_passphrase_is_422_and_nothing_is_sent() -> None:
+    body = _okx_body()
+    del body["api_passphrase"]
+    async with _serve() as served:
+        response = await served.api.put("/api/credentials/okx", json=body, headers=ADMIN_HEADERS)
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "an okx key needs its passphrase"
+    assert served.inspector.calls == []
+    assert served.writer.stored == []
+    _assert_no_okx_secret(response.text)
+
+
+async def test_put_a_passphrase_for_another_exchange_is_422_and_nothing_is_sent() -> None:
+    async with _serve() as served:
+        response = await _put_bybit(served, api_passphrase=OKX_PASSPHRASE)
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "a bybit key takes no passphrase"
     assert served.inspector.calls == []
     assert served.writer.stored == []
     _assert_no_secret(response.text)
+    _assert_no_okx_secret(response.text)
+
+
+async def test_an_invalid_passphrase_is_422_without_echoing_it() -> None:
+    """``Secret`` alone does not stop pydantic echoing the raw input in a 422;
+    the application's redacting validation handler does (proven by removing it)."""
+    bad ="OKX-PASSPHRASE-é-yz"
+    async with _serve() as served:
+        response = await served.api.put(
+            "/api/credentials/okx", json=_okx_body(api_passphrase=bad), headers=ADMIN_HEADERS
+        )
+
+    assert response.status_code == 422
+    assert bad not in response.text
+    assert "OKX-PASSPHRASE" not in response.text
+    assert served.inspector.calls == []
 
 
 # --- PUT: the body ------------------------------------------------------------------------

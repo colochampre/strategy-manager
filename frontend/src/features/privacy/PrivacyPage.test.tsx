@@ -239,16 +239,16 @@ describe("privacy policy page", () => {
     );
   });
 
-  it("says a key's fingerprint and, on Bybit, its account identifier are kept to link an exchange account to one user only, right after the keys, in both locales (AU.2)", async () => {
+  it("says a key's fingerprint and, on Bybit and OKX, its account identifier are kept to link an exchange account to one user only, right after the keys, in both locales (AU.2, OKX.7)", async () => {
     const { unmount } = renderAt(<PrivacyPage />);
     const itemEn = screen.getByText(/^When you save a key, a fingerprint of it/);
     expect(itemEn).toHaveTextContent(
-      "When you save a key, a fingerprint of it (a keyed hash that cannot be turned back into the key) and, on Bybit, the identifier of the Bybit account the key belongs to, which Bybit reports. They serve only to prevent one exchange account from being linked to more than one user.",
+      "When you save a key, a fingerprint of it (a keyed hash that cannot be turned back into the key) and, on Bybit and OKX, the identifier of the exchange account the key belongs to, which the exchange reports. They serve only to prevent one exchange account from being linked to more than one user.",
     );
     expect(itemEn.previousElementSibling).toHaveTextContent(/^The API keys you add for your exchanges/);
     expect(
       screen.getByText(
-        "The fingerprint of a key and, on Bybit, its account identifier: while your account exists, also for a key you deleted or replaced; they are erased with your keys when you delete your account.",
+        "The fingerprint of a key and, on Bybit and OKX, its account identifier: while your account exists, also for a key you deleted or replaced; they are erased with your keys when you delete your account.",
       ),
     ).toBeInTheDocument();
     unmount();
@@ -256,13 +256,33 @@ describe("privacy policy page", () => {
     await i18n.changeLanguage("es");
     renderAt(<PrivacyPage />);
     expect(screen.getByText(/^Al guardar una key, una huella de ella/)).toHaveTextContent(
-      "Al guardar una key, una huella de ella (un hash con clave que no puede convertirse de nuevo en la key) y, en Bybit, el identificador de la cuenta de Bybit a la que pertenece la key, que informa Bybit. Sirven solo para impedir que una misma cuenta de exchange se vincule a más de un usuario.",
+      "Al guardar una key, una huella de ella (un hash con clave que no puede convertirse de nuevo en la key) y, en Bybit y OKX, el identificador de la cuenta del exchange a la que pertenece la key, que informa el exchange. Sirven solo para impedir que una misma cuenta de exchange se vincule a más de un usuario.",
     );
     expect(
       screen.getByText(
-        "La huella de una key y, en Bybit, el identificador de su cuenta: mientras su cuenta exista, también para una key que usted eliminó o reemplazó; se borran junto con sus keys al eliminar su cuenta.",
+        "La huella de una key y, en Bybit y OKX, el identificador de su cuenta: mientras su cuenta exista, también para una key que usted eliminó o reemplazó; se borran junto con sus keys al eliminar su cuenta.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("says OKX's passphrase is stored with its key, and names OKX among the exchanges, in both locales (OKX.7)", async () => {
+    const { unmount } = renderAt(<PrivacyPage />);
+    expect(screen.getByText(/^The API keys you add for your exchanges/)).toHaveTextContent(
+      "The API keys you add for your exchanges, with the passphrase OKX asks for beside its key. They are encrypted before they are stored, opened only to sign your orders, and never shown again except for their last four characters. A key that allows withdrawals is refused.",
+    );
+    expect(screen.getByText(/^Your exchange \(for example/)).toHaveTextContent(
+      "Your exchange (for example Binance, Bybit or OKX) receives your orders, in your own account and with your own key. Its own privacy policy applies there.",
+    );
+    unmount();
+
+    await i18n.changeLanguage("es");
+    renderAt(<PrivacyPage />);
+    expect(screen.getByText(/^Las API keys que cargue de sus exchanges/)).toHaveTextContent(
+      "Las API keys que cargue de sus exchanges, con la passphrase que OKX pide junto a su key. Se cifran antes de guardarse, solo se abren para firmar sus órdenes y nunca se vuelven a mostrar, salvo sus últimos cuatro caracteres. Una key que permite retiros se rechaza.",
+    );
+    expect(screen.getByText(/^Su exchange \(por ejemplo/)).toHaveTextContent(
+      "Su exchange (por ejemplo Binance, Bybit u OKX) recibe sus órdenes, en su propia cuenta y con su propia key. Allí rige su propia política de privacidad.",
+    );
   });
 
   it("lists the signals the subscriptions receive and what became of them, right after the orders, in both locales (SO.1)", async () => {

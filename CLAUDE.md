@@ -189,6 +189,29 @@ UUID4 is exactly 36, and 40 DATED futures (`BTCUSDT-25DEC26`) sit beside 800
 perpetuals under the one `linear` category — so `contractType` is checked
 before every order, because a dated contract settles underneath a position.
 
+## OKX (read side only, 2026-12-10)
+
+Base `https://www.okx.com`, V5. A key is saved, inspected and read for its
+pool; nothing executes on OKX yet (`openspec/changes/okx/tasks.md`, OKX.3b).
+Three things fail silently if forgotten, and `shared/infrastructure/okx/`
+handles each for every client:
+
+- **IPv4 only.** The VPS reaches OKX over IPv6 by default, and a key bound to
+  its IPv4 address is then refused with `50110`. `okx_http_client` binds the
+  local side to `0.0.0.0`.
+- **An explicit User-Agent.** Cloudflare in front of OKX refused Python's
+  default `urllib` one with an HTML 403 (error 1010).
+- **Redacted messages.** Some OKX errors echo the API key and the caller's
+  IP. The transport redacts every message before it is kept.
+
+Signing is base64 HMAC-SHA256 over timestamp + method + path with its query +
+body, with the key's passphrase in `OK-ACCESS-PASSPHRASE`. `perm` in
+`account/config` names the key's permissions (`read_only,trade`), so OKX is
+server-verified as Bybit is; `uid` is the account id. In futures mode one
+trading account backs every product, so OKX has one USDT pool. Size is in
+CONTRACTS (`ctVal` per instrument), not in the base coin: STX's contract is 10
+STX and BTC's 0.01 BTC.
+
 ## Credentials: one key per user and exchange, in the vault
 
 Each user has at most ONE key per exchange, envelope-encrypted in the vault, and

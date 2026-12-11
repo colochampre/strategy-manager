@@ -166,6 +166,75 @@ describe("the IP to restrict the key to", () => {
   });
 });
 
+describe("an exchange that signs with a passphrase (OKX)", () => {
+  const PASSPHRASE = "FAKE-PASSPHRASE-sentinel-not-a-credential-0003";
+  const PASSPHRASE_HELP =
+    "The passphrase you chose when you created this key at OKX. It is not the password of your OKX account.";
+  const okx = { id: "key-form-okx", exchange: "okx", name: "OKX", passphrase: true } as const;
+  const passphraseField = () =>
+    found(screen.queryByLabelText<HTMLInputElement>("API passphrase"), "API passphrase");
+
+  it("asks for the passphrase in a third hidden field, 44 px on the ground colour, with its own help", () => {
+    renderForm(okx);
+
+    const field = passphraseField();
+    expect(field.tagName).toBe("INPUT");
+    expect(field).toHaveAttribute("type", "password");
+    expect(field).toHaveAttribute("autocomplete", "new-password");
+    expect(field).toHaveClass("min-h-11", "bg-ground", "border-rule");
+    expect(field).toHaveAccessibleDescription(PASSPHRASE_HELP);
+    expect(found(screen.queryByText(PASSPHRASE_HELP), "the passphrase help")).toHaveClass("text-ink-3");
+  });
+
+  it("does not ask an exchange without one for a passphrase", () => {
+    renderForm();
+
+    expect(screen.queryByLabelText("API passphrase")).not.toBeInTheDocument();
+    expect(screen.queryByText(PASSPHRASE_HELP)).not.toBeInTheDocument();
+  });
+
+  it("keeps the button disabled until the passphrase is typed too", () => {
+    renderForm(okx);
+    typeBoth();
+    expect(submit()).toBeDisabled();
+
+    fireEvent.change(passphraseField(), { target: { value: PASSPHRASE } });
+    expect(submit()).toBeEnabled();
+    fireEvent.change(passphraseField(), { target: { value: "  " } });
+    expect(submit()).toBeDisabled();
+  });
+
+  it("sends the passphrase trimmed beside the key and the secret, then empties all three fields", async () => {
+    const { fetchMock } = renderForm(okx);
+    typeBoth();
+    fireEvent.change(passphraseField(), { target: { value: ` ${PASSPHRASE}\t` } });
+
+    fireEvent.click(submit());
+
+    await waitFor(() => expect(puts(fetchMock)).toHaveLength(1));
+    const [url, init] = puts(fetchMock)[0] as [string, RequestInit];
+    expect(String(url)).toMatch(/\/credentials\/okx$/);
+    expect(JSON.parse(String(init.body))).toEqual({
+      api_key: KEY,
+      api_secret: SECRET,
+      api_passphrase: PASSPHRASE,
+    });
+    await waitFor(() => expect(passphraseField().value).toBe(""));
+    expect(keyField().value).toBe("");
+    expect(secretField().value).toBe("");
+  });
+
+  it("says the passphrase field and its help in Spanish, in usted", async () => {
+    await i18n.changeLanguage("es");
+    renderForm(okx);
+
+    const field = found(screen.queryByLabelText<HTMLInputElement>("Passphrase de API"), "Passphrase de API");
+    expect(field).toHaveAccessibleDescription(
+      "La passphrase que usted eligió al crear esta clave en OKX. No es la contraseña de su cuenta de OKX.",
+    );
+  });
+});
+
 describe("the form's shape (design § F)", () => {
   it.each([
     [false, "Add a Bybit key"],

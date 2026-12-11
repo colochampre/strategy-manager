@@ -1164,21 +1164,33 @@ describe("the `New key` button (p24.2)", () => {
   });
 
   it("is not drawn when every served exchange has a key", async () => {
-    stub(ok(storedKey("bybit"), storedKey("binance")));
+    stub(ok(storedKey("bybit"), storedKey("binance"), storedKey("okx")));
     mountPage();
     await cardsDrawn();
 
-    expect(cardNames()).toEqual(["Bybit", "Binance"]);
+    expect(cardNames()).toEqual(["Bybit", "Binance", "OKX"]);
     expect(newKeyButton()).not.toBeInTheDocument();
   });
 
   it("is not drawn when the only served exchange left is degraded: its own card has `Add key`", async () => {
-    stub(ok(storedKey("bybit")), [pool("bybit"), pool("binance")]);
+    stub(ok(storedKey("bybit"), storedKey("okx")), [pool("bybit"), pool("binance"), pool("okx")]);
     mountPage();
     await cardsDrawn();
 
     expect(screen.queryByRole("button", { name: "Add key Binance" })).toBeInTheDocument();
     expect(newKeyButton()).not.toBeInTheDocument();
+  });
+
+  it("opens OKX's form with the passphrase field the file asks of it, and Bybit's without one", async () => {
+    stub(ok(storedKey("bybit"), storedKey("okx")), [pool("bybit"), pool("okx")]);
+    mountPage();
+    await cardsDrawn();
+
+    fireEvent.click(toggleOf("OKX"));
+    expect(screen.queryByLabelText("API passphrase")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(toggleOf("Bybit"));
+    expect(screen.queryByLabelText("API passphrase")).not.toBeInTheDocument();
   });
 
   it("is disabled while a save is in flight", async () => {
@@ -1210,7 +1222,7 @@ describe("the select of `New key` (p24.3)", () => {
     expect(select).toHaveFocus();
     expect(newKeyButton()).not.toBeInTheDocument();
     // The file's order, by display name; Pionex has a pool, but the panel does not serve its key (decision 80 Q1).
-    expect(optionsOf(select)).toEqual(["Choose an exchange", "Bybit", "Binance"]);
+    expect(optionsOf(select)).toEqual(["Choose an exchange", "Bybit", "Binance", "OKX"]);
     expect((select as HTMLSelectElement).value).toBe("");
   });
 
@@ -1221,7 +1233,7 @@ describe("the select of `New key` (p24.3)", () => {
 
     await pressNewKey();
 
-    expect(optionsOf(found(exchangeSelect(), "the select"))).toEqual(["Choose an exchange", "Binance"]);
+    expect(optionsOf(found(exchangeSelect(), "the select"))).toEqual(["Choose an exchange", "Binance", "OKX"]);
   });
 
   it("draws the choice and Cancel in the redesign's look: a 36 px panel-2 select that fills its row and a secondary rounded-lg Cancel (L13)", async () => {
@@ -1403,7 +1415,7 @@ describe("`New key` in Spanish (p24.6)", () => {
     fireEvent.click(button);
 
     const select = found(screen.queryByRole("combobox", { name: "Exchange" }), "the select");
-    expect(optionsOf(select)).toEqual(["Elija un exchange", "Binance"]);
+    expect(optionsOf(select)).toEqual(["Elija un exchange", "Binance", "OKX"]);
     expect(screen.queryByRole("button", { name: "Cancelar" })).toBeInTheDocument();
     expect(es.settings.keys).toMatchObject({
       newKey: "Vincular exchange",
