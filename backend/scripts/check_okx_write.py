@@ -198,33 +198,33 @@ def account_refusal(config: Mapping[str, Any]) -> str | None:
     return None
 
 
-def _accepted(answer: Answer) -> bool:
+def accepted(answer: Answer) -> bool:
     return answer.code == OK and all(
         str(row.get("sCode", OK)) == OK for row in answer.data if isinstance(row, Mapping)
     )
 
 
-async def _held(okx: RawOkx, inst: str, *, after_writes: bool) -> list[str]:
+async def what_is_held(okx: RawOkx, inst: str, *, after_writes: bool) -> list[str]:
     """What rests or is open on the instrument, and what could not be read: a refused read
     answers no rows, and reading those as "nothing" would write under a real position."""
     held: list[str] = []
     pending = await okx.get(
         "/api/v5/trade/orders-algo-pending", {"ordType": "conditional", "instId": inst}
     )
-    if not _accepted(pending):
+    if not accepted(pending):
         held.append(f"the conditional orders on {inst} could not be read (code {pending.code})")
     elif pending.data:
         how = "still" if after_writes else "already"
         held.append(f"{len(pending.data)} conditional order(s) {how} rest on {inst}")
     positions = await okx.get("/api/v5/account/positions", {"instType": "SWAP", "instId": inst})
-    if not _accepted(positions):
+    if not accepted(positions):
         held.append(f"the positions on {inst} could not be read (code {positions.code})")
     elif any(str(row.get("pos", "0")) not in ("0", "") for row in positions.data):
         held.append(f"a position is open on {inst}")
     return held
 
 
-def _first(answer: Answer) -> Mapping[str, Any]:
+def first(answer: Answer) -> Mapping[str, Any]:
     row = answer.data[0] if answer.data else {}
     return row if isinstance(row, Mapping) else {}
 
@@ -255,10 +255,10 @@ async def run_probe(  # noqa: PLR0911, PLR0913, PLR0915 -- a linear script, one 
         return refuse(f"--leverage must be 1 to {MAX_LEVERAGE}, got {leverage}")
 
     config = await okx.get("/api/v5/account/config")
-    if not _accepted(config):
+    if not accepted(config):
         show("account/config", config)
         return refuse("the account configuration could not be read")
-    modes = _first(config)
+    modes = first(config)
     say(
         f"account: acctLv={modes.get('acctLv')} posMode={modes.get('posMode')}"
         f" perm={modes.get('perm')}"
@@ -267,10 +267,10 @@ async def run_probe(  # noqa: PLR0911, PLR0913, PLR0915 -- a linear script, one 
     if reason is not None:
         return refuse(reason)
 
-    instrument = _first(
+    instrument = first(
         await okx.get("/api/v5/public/instruments", {"instType": "SWAP", "instId": inst})
     )
-    mark_row = _first(
+    mark_row = first(
         await okx.get("/api/v5/public/mark-price", {"instType": "SWAP", "instId": inst})
     )
     if instrument.get("state") != "live" or not mark_row.get("markPx"):
@@ -284,7 +284,7 @@ async def run_probe(  # noqa: PLR0911, PLR0913, PLR0915 -- a linear script, one 
     )
     say(f"the stops' trigger: {trigger} ({distance:%} below the mark)")
 
-    held = await _held(okx, inst, after_writes=False)
+    held = await what_is_held(okx, inst, after_writes=False)
     if held:
         return refuse("; ".join(held))
 
@@ -292,7 +292,7 @@ async def run_probe(  # noqa: PLR0911, PLR0913, PLR0915 -- a linear script, one 
         "/api/v5/account/leverage-info", {"instId": inst, "mgnMode": "isolated"}
     )
     show("leverage-info, isolated, before", lever_info)
-    original = str(_first(lever_info).get("lever", ""))
+    original = str(first(lever_info).get("lever", ""))
     try:
         target = probe_leverage(int(Decimal(original)), leverage)
     except (ValueError, ArithmeticError) as exc:
@@ -363,7 +363,7 @@ async def run_probe(  # noqa: PLR0911, PLR0913, PLR0915 -- a linear script, one 
                 "/api/v5/trade/order-algo", {**stop, **size, "algoClOrdId": own}
             )
             show(f"place stop, {kind}", placed)
-            if not _accepted(placed):
+            if not accepted(placed):
                 continue
             show(
                 f"pending conditional orders, {kind}",
@@ -379,7 +379,7 @@ async def run_probe(  # noqa: PLR0911, PLR0913, PLR0915 -- a linear script, one 
                 "/api/v5/trade/cancel-algos", [{"instId": inst, "algoClOrdId": own}]
             )
             show(f"cancel stop, {kind}", cancelled)
-            if not _accepted(cancelled):
+            if not accepted(cancelled):
                 failures.append(f"the {kind} stop was not cancelled")
             show(
                 f"GET order-algo after the cancel, {kind}",
@@ -399,14 +399,14 @@ async def run_probe(  # noqa: PLR0911, PLR0913, PLR0915 -- a linear script, one 
                 "/api/v5/account/leverage-info", {"instId": inst, "mgnMode": "isolated"}
             )
             show("leverage-info, isolated, restored", restored)
-            lever = _first(restored).get("lever") if _accepted(restored) else None
+            lever = first(restored).get("lever") if accepted(restored) else None
             if lever is None:
                 failures.append("the restored leverage could not be read")
             elif str(lever) != original:
                 failures.append(f"the leverage reads {lever}x, not the {original}x it held")
 
         async def nothing_held() -> None:
-            failures.extend(await _held(okx, inst, after_writes=True))
+            failures.extend(await what_is_held(okx, inst, after_writes=True))
 
         # Each step runs even when the one before it raised: a failed restore must not hide
         # a stop left resting.
