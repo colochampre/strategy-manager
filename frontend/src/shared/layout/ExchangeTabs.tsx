@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 
 import { useMe } from "@/shared/api/me";
-import { ExchangeWordmark } from "@/shared/exchanges/ExchangeWordmark";
+import { ExchangeMark, hasMark } from "@/shared/exchanges/ExchangeMark";
 import { cn } from "@/shared/lib/cn";
 import { useExchangeScope } from "@/shared/scope/exchange-store";
 
@@ -64,11 +64,13 @@ function ExchangeTabsBar({ className }: ExchangeTabsProps) {
               aria-pressed={selected}
               onClick={() => scope.select(exchange)}
               className={cn(
-                "inline-flex h-9 min-w-fit flex-1 items-center justify-center whitespace-nowrap rounded-lg border border-rule px-4.5 text-sm transition-colors motion-reduce:transition-none lg:flex-none",
+                // A tab with a mark is a 36 px square (exchange-marks S2); one with only a name is as wide as it.
+                "inline-flex h-9 shrink-0 items-center justify-center rounded-lg border border-rule text-sm transition-colors motion-reduce:transition-none",
+                hasMark(exchange) ? "size-9" : "whitespace-nowrap px-4.5",
                 selected ? "bg-panel-2 text-ink" : "bg-panel text-ink-3 hover:bg-panel-2 hover:text-ink",
               )}
             >
-              <ExchangeWordmark exchange={exchange} className={cn("h-3.5", !selected && "opacity-55")} />
+              <ExchangeMark exchange={exchange} size="tab" className={cn(!selected && "opacity-55")} />
             </button>
           );
         })}

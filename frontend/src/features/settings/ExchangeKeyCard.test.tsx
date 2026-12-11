@@ -78,20 +78,23 @@ describe("the row's shell", () => {
   it.each([
     ["bybit", "Bybit"],
     ["binance", "Binance"],
-    ["pionex", "Pionex"],
-  ])("draws %s's logotype as its heading, named %s (owner decision 77)", (exchange, name) => {
+  ])("heads %s's row with its mark in a tile and its name written beside it, named %s (exchange-marks S3)", (exchange, name) => {
     renderCard({ exchange, entry: stored(exchange) });
 
     const heading = screen.getByRole("heading", { level: 3 });
-    expect([within(heading).queryByRole("img")?.getAttribute("aria-label"), heading.textContent]).toEqual([name, ""]);
+    // The name is the text; the mark beside it is hidden from assistive technology, so it is not said twice.
+    expect([heading.querySelector('[data-mark-tile="true"]') !== null, within(heading).queryByRole("img"), heading.textContent]).toEqual([true, null, name]);
     expect(heading).toHaveAccessibleName(name);
   });
 
-  it("writes the capitalised name as the heading of an exchange with no logotype", () => {
-    renderCard({ exchange: "kraken", entry: stored("kraken") });
+  it.each([
+    ["pionex", "Pionex"],
+    ["kraken", "Kraken"],
+  ])("writes %s's name alone as the heading, with no tile, where it has no mark", (exchange, name) => {
+    renderCard({ exchange, entry: stored(exchange) });
 
     const heading = screen.getByRole("heading", { level: 3 });
-    expect([within(heading).queryByRole("img"), heading.textContent]).toEqual([null, "Kraken"]);
+    expect([heading.querySelector('[data-mark-tile="true"]'), heading.textContent]).toEqual([null, name]);
   });
 
   it("is one row of six cells, then a row that spans them all for what needs a sentence (ex6)", () => {

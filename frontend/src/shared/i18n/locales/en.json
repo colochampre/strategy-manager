@@ -1460,7 +1460,11 @@
   "exchanges": {
     "bybit": "Bybit",
     "binance": "Binance",
-    "pionex": "Pionex"
+    "pionex": "Pionex",
+    "okx": "OKX",
+    "bingx": "BingX",
+    "kucoin": "KuCoin",
+    "hyperliquid": "Hyperliquid"
   },
   "guide": {
     "cards": {

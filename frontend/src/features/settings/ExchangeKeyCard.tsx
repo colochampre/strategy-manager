@@ -4,7 +4,7 @@ import { KeyRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { exchangeName } from "@/shared/exchanges/exchange-name";
-import { ExchangeWordmark } from "@/shared/exchanges/ExchangeWordmark";
+import { ExchangeLabel } from "@/shared/exchanges/ExchangeMark";
 import type { CredentialEntry, StoredCredential } from "@/shared/api/credentials";
 import { KeyMark } from "@/shared/credentials/KeyMark";
 import { type KeyState, keyMark, keyState } from "@/shared/credentials/key-state";
@@ -293,9 +293,9 @@ export function ExchangeKeyRow({
     <tbody aria-labelledby={headingId} hidden={hidden} className="border-b border-rule-soft last:border-b-0">
       <tr>
         <td className={CELL}>
-          {/* The exchange's own logotype, named by its display name; its capitalised name where it has none (decision 77). */}
+          {/* The exchange's mark in its tile and its name beside it; its name alone where it has no mark (exchange-marks S3). */}
           <h3 id={headingId} className="flex h-6 items-center font-display text-[15px] font-semibold text-ink">
-            <ExchangeWordmark exchange={exchange} className="h-3" />
+            <ExchangeLabel exchange={exchange} />
           </h3>
         </td>
         <td className={CELL}>

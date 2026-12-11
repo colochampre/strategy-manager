@@ -22,7 +22,11 @@
   /* Each exchange's own colour, as its logotype draws it (owner decision 77). Used by those logotypes only. */
   --color-brand-binance: #F3BA2F;
   --color-brand-bybit: #F7A600;
-  --color-brand-pionex: #FF7028;
+  --color-brand-bingx: #2A54FF;
+  --color-brand-bingx-deep: #2143CB;      /* the middle of BingX's gradient */
+  --color-brand-kucoin: #23AF91;
+  --color-brand-hyperliquid: #97FCE4;     /* Hyperliquid's figure and ring */
+  --color-brand-hyperliquid-disc: #072622; /* the disc inside the ring */
 
   /* The language switch's round flags (shared/layout/Flag.tsx), in each flag's own colours. */
   --color-flag-us-red: #B22234;
@@ -203,4 +207,14 @@ body {
 /* Monetary and percentage figures are read in columns; keep them aligned. */
 .tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/* A gradient's stops take their colour from the palette too: Tailwind has no stop-colour utility, and a hex value
+   on the node would put the colour outside `@theme`. */
+@utility stop-brand-bingx {
+  stop-color: var(--color-brand-bingx);
+}
+
+@utility stop-brand-bingx-deep {
+  stop-color: var(--color-brand-bingx-deep);
 }

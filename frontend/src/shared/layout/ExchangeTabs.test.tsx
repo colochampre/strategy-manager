@@ -269,12 +269,11 @@ describe("layout contract", () => {
     // The row scrolls sideways instead of wrapping or stretching the page.
     expect(bar).toHaveClass("overflow-x-auto", "min-w-0");
     expect(bar).not.toHaveClass("flex-wrap");
-    // Below `lg` the tabs share the row's whole width, each the same, and never shrink under their
-    // own name (design § E, decision 59). Every tab is 36 px tall, as tall as the mode badge and the
-    // icon buttons beside it (owner, 2026-11-24).
+    // Each tab is a 36 px square holding the exchange's mark (exchange-marks S2), as tall as the mode badge and the
+    // icon buttons beside it (owner, 2026-11-24). A square never stretches across the row nor shrinks under its mark.
     for (const tab of within(bar).getAllByRole("button")) {
-      expect(tab).toHaveClass("flex-1", "min-w-fit", "lg:flex-none", "whitespace-nowrap", "border", "h-9");
-      expect(tab).not.toHaveClass("shrink-0");
+      expect(tab).toHaveClass("size-9", "shrink-0", "border", "rounded-lg");
+      expect(tab).not.toHaveClass("flex-1");
     }
   });
 
@@ -348,8 +347,8 @@ describe("a tab says nothing about the key (owner, 2026-11-24)", () => {
     for (const bar of await bothBars()) {
       // Give the credentials time to answer: a mark, if any were drawn, would be there by now.
       await new Promise((resolve) => setTimeout(resolve, 20));
-      // Each accessible name is the exchange alone; a mark would have made it "Binance read-only" or "Okx no key".
-      for (const name of ["Bybit", "Binance", "Okx"]) await tabNamed(bar, name);
+      // Each accessible name is the exchange alone; a mark would have made it "Binance read-only" or "OKX no key".
+      for (const name of ["Bybit", "Binance", "OKX"]) await tabNamed(bar, name);
       expect(within(bar).queryByText(/read-only|no key/)).not.toBeInTheDocument();
     }
   });
@@ -363,15 +362,18 @@ describe("the tabs' sizing (jsdom has no layout)", () => {
     emptyKey("okx"),
   );
 
-  it("gives every tab flex-1, min-w-fit and lg:flex-none, never shrink-0", async () => {
+  it("makes a tab with a mark a 36 px square, and one with only a name a 36 px tall tab as wide as its name", async () => {
     renderTabs(MIXED, CREDENTIALS);
 
     for (const bar of await bothBars()) {
       await tabNamed(bar, "Kraken");
-      for (const tab of within(bar).getAllByRole("button")) {
-        expect(tab).toHaveClass("flex-1", "min-w-fit", "lg:flex-none", "whitespace-nowrap");
-        expect(tab).not.toHaveClass("shrink-0");
+      const [bybit, binance, okx, kraken] = within(bar).getAllByRole("button");
+      for (const tab of [bybit, binance, okx]) {
+        expect(tab).toHaveClass("size-9", "shrink-0");
+        expect(tab).not.toHaveClass("px-4.5");
       }
+      expect(kraken).toHaveClass("h-9", "shrink-0", "px-4.5", "whitespace-nowrap");
+      expect(kraken).not.toHaveClass("size-9");
       // The row still scrolls sideways and never wraps.
       expect(bar).toHaveClass("overflow-x-auto");
       expect(bar).not.toHaveClass("flex-wrap");
@@ -379,7 +381,7 @@ describe("the tabs' sizing (jsdom has no layout)", () => {
   });
 });
 
-describe("the exchange's logotype on its tab (owner decision 77)", () => {
+describe("the exchange's mark on its tab (exchange-marks S2)", () => {
   // Pionex never gets a tab (decision 37, amended), so its logotype is not drawn here.
   const THREE = [pool("bybit"), pool("binance"), pool("kraken")];
   const ALL_KEYED = credentialsOk(storedKey("bybit"), storedKey("binance"), storedKey("kraken"));
@@ -398,7 +400,7 @@ describe("the exchange's logotype on its tab (owner decision 77)", () => {
     }
   });
 
-  it("dims the logotype of every tab but the selected one", async () => {
+  it("dims the mark of every tab but the selected one, and draws each at the tab's size", async () => {
     renderTabs(THREE, ALL_KEYED);
 
     for (const bar of await bothBars()) {
@@ -410,6 +412,9 @@ describe("the exchange's logotype on its tab (owner decision 77)", () => {
         ["Bybit", false],
         ["Binance", true],
       ]);
+      // Bybit's letters take the tab's width; Binance's diamond is a 20 px square.
+      expect(within(bar).getByRole("img", { name: "Bybit" })).toHaveClass("w-7.5", "h-2.5");
+      expect(within(bar).getByRole("img", { name: "Binance" })).toHaveClass("size-5");
     }
   });
 });
