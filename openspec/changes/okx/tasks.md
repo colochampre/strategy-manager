@@ -107,10 +107,40 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
   exchange's name are built with OKX.3a (`served-exchanges.json` marks `"passphrase": true`,
   tied to the vault by the drift test). Its mark, the X of its logotype, came with
   `openspec/changes/exchange-marks/` (PR #228).
-- [ ] OKX.6 One real round trip at the smallest size, recorded with its cost. Built as
-  `backend/scripts/check_okx_round_trip.py`, before the adapter (OKX.3b) exists, so the probe
-  sends the orders itself the way the adapter is expected to; the run and its findings are
-  pending.
+- [x] OKX.6 One real round trip at the smallest size, recorded with its cost. Built as
+  `backend/scripts/check_okx_round_trip.py` (PR #232), before the adapter (OKX.3b) exists, so
+  the probe sends the orders itself the way the adapter is expected to. Run once on 2026-12-11
+  from the VPS: 0.01 contracts (0.01 SOL) of `SOL-USDT-SWAP` at 3x isolated, the stop at 50.57
+  on the mark. It cost **0.0005621 USDT**, the two fees exactly: both legs filled at 56.21,
+  and the trading account's `availBal` went from 5.664039395130593 to 5.663477295130593, the
+  same 0.0005621.
+  - **The opening** answered `sCode 0` "Order placed" and read back by its `clOrdId` as
+    `state: filled` (`avgPx`, `accFillSz`, `fee`, `feeCcy`, `lever`), with the stop in its
+    `attachAlgoOrds` under our `attachAlgoClOrdId` and an `attachAlgoId` of its own. Its fill
+    was there on the first read of `/api/v5/trade/fills?ordId=`.
+  - **The fee is in USDT on both legs**, `-0.00028105` each: 0.0005 taker on 0.5621 USDT of
+    notional, negative as a charge. The size in contracts is untouched by fees, so a close
+    sized from the opening equals it, as on Bybit.
+  - **A fill says whether it opened or closed**: `subType` `1` on the opening, `2` on the close
+    (`fillPnl` 0 on both here). `fillMarkPx` and `fillIdxPx` come with every fill.
+  - **The attached stop rests as an ordinary conditional order** once the opening fills: found
+    in `orders-algo-pending?ordType=conditional` and by `GET order-algo?algoClOrdId=` with the
+    `attachAlgoClOrdId` we sent, `side: sell`, `reduceOnly: "true"`, `sz` the position's
+    0.01 although none was sent for it, `slTriggerPxType: mark`, `state: live`, `lever: 3`.
+    Nothing rested under `oco`.
+  - **The position** read `pos: "0.01"` in contracts, `avgPx` 56.21, `margin`
+    0.1873666666666667 (the notional over 3), `liqPx` 37.65, `mgnMode: isolated`, and a
+    `realizedPnl` that already holds the opening fee.
+  - **Availability with margin held**: `availBal`, `availEq` and `cashBal` all fell by the
+    margin plus the fee (5.664039395 to 5.476391678), while `frozenBal` and `isoEq` rose by
+    the margin and `eq` stayed put. So `availBal` already excludes an isolated position's
+    margin, and it is the pool's availability as `free - debts` is on Pionex.
+  - **The close**, a reduce-only market sell of `pos`, filled at once. **The attached stop was
+    gone** from the pending list as soon as the position was flat, so on OKX too a normal close
+    leaves nothing to cancel.
+  - **A flat position is still listed**: after the close `account/positions?instId=` answered a
+    row with `pos: "0"`, the same `posId` and most fields empty. A reader must take `pos`, never
+    the presence of a row, as "a position is open".
   - It previews by default (GETs only); `--confirm` trades. It refuses before any order an
     account in another mode or holding anything on the instrument (an unreadable list counts),
     a size that is not whole lots from `minSz` or above 2 USDT of notional, and a stop past
@@ -196,11 +226,12 @@ rate is a charge.
 
 ## Not verified yet
 
-- Setting leverage and isolated margin, and reading them back; the stop attached to an opening
-  (`attachAlgoOrds`) and how a fired stop reads; fills; the answer for an unknown client order
-  id: OKX.4 and OKX.6.
-- The fee currency on fills, and whether a fee ever comes out of the base quantity.
-- The availability field with an open isolated position.
+Leverage, the attached stop, fills, fees, availability and the unknown client order id were
+seen in OKX.4 and OKX.6. Still open:
+
+- How a fired stop reads: its fill, and what the conditional order says once triggered.
+- The stop triggering on the mark price (`slTriggerPxType: mark`), as production would send.
+- Whether a key's "Crypto" list can be read over the API (OKX.4).
 
 ## Delivery log
 
