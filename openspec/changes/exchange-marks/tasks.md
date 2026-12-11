@@ -42,3 +42,10 @@ owner decision 77's lettering). Branch `feat/exchange-marks`, cut from `main` at
 - L3 2026-12-11: reviewed on the fixture server; the owner asked for a tip naming the exchange on each tab. The new
   key button is not drawn there because every exchange served on `main` (Bybit, Binance) already has a key; OKX is
   served from `feat/okx-read`.
+
+## Delivery log
+
+- **2026-12-11, EM.1** (PR #228, merge `62ea96df92fd`): `main` merged into the branch first, its one conflict being
+  OKX's display name, added by both sides. Gate after the merge: frontend 202 files / 4,834 tests and `tsc` clean.
+  Deployed together with PR #227 (OKX read side) at 14:46 UTC: panel bundle `62ea96df92fd` served and readable, both
+  services restarted for #227, no error line since.

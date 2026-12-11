@@ -147,3 +147,19 @@ rate is a charge.
     exchange CHECKs naming `okx`, no key with a passphrase), both services restarted and active,
     no error line since. Active keys unchanged (binance 2, bybit 1). No panel change; the panel
     still serves `16552a0cf152`.
+- **2026-12-11, OKX.3a and OKX.7** (PR #227, merge `6b9590a4`): the read side and the legal texts,
+  deployed together with PR #228 (exchange marks) as merge `62ea96df92fd`.
+  - Gate: backend `pytest` exit 0, `ruff` and `mypy src` clean; frontend 202 files / 4,816 tests
+    and `tsc` clean. An independent verifier found no blockers. The key form was reviewed on the
+    fixture server; no real key was saved.
+  - Deployed 14:46 UTC, 166 minutes into the 4h candle: no migration (production and the code
+    head at `0063`), legal versions terms `2026-12-10-draft-4` and privacy
+    `2026-12-10-draft-18`, both services restarted and active. Panel bundle `62ea96df92fd`
+    (SHA-256 `66c97dce…967da67`, built from a clean worktree of `origin/main`) served and
+    readable; `/`, `/exchanges`, `/privacy` and `/terms` answer 200, `PUT /api/credentials/okx`
+    without identity 401, and no ERROR, CRITICAL or Traceback line since the restart.
+  - After the deploy the owner saved an OKX key from the panel, with its passphrase. The save is
+    the first live run of the production path: signed reads from the VPS over IPv4 with the
+    explicit User-Agent, the balance read, then `account/config` read for `perm` and `uid`, and
+    the key accepted by the server-verified policy. That key is in the vault for the probes of
+    OKX.4.
