@@ -107,7 +107,23 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
   exchange's name are built with OKX.3a (`served-exchanges.json` marks `"passphrase": true`,
   tied to the vault by the drift test). Its mark, the X of its logotype, came with
   `openspec/changes/exchange-marks/` (PR #228).
-- [ ] OKX.6 One real round trip at the smallest size, recorded with its cost.
+- [ ] OKX.6 One real round trip at the smallest size, recorded with its cost. Built as
+  `backend/scripts/check_okx_round_trip.py`, before the adapter (OKX.3b) exists, so the probe
+  sends the orders itself the way the adapter is expected to; the run and its findings are
+  pending.
+  - It previews by default (GETs only); `--confirm` trades. It refuses before any order an
+    account in another mode or holding anything on the instrument (an unreadable list counts),
+    a size that is not whole lots from `minSz` or above 2 USDT of notional, and a stop past
+    liquidation at the leverage the instrument holds, which it never changes.
+  - It opens `minSz` contracts long at market, isolated, with a market stop on the mark price
+    attached (`attachAlgoOrds`, 10% below the mark by default), and reads the opening and its
+    fills by client order id, the position, the availability with margin held, and where the
+    attached stop rests.
+  - It closes the whole position reduce-only at market, reads the close's fills, records
+    whether the attached stop is gone once flat, and reports both fees plus the price move
+    beside what the balance moved.
+  - Whatever fails after the opening, what is open is closed and then, only once flat, every
+    stop left is cancelled; a position still open fails the run with CLOSE BY HAND.
 - [ ] OKX.8 Guide: OKX among the guide's exchanges, with it the key's note that its "Crypto"
   list must hold the coin of every pair the user's subscribed strategies trade, or OKX
   refuses those orders (OKX.4). Delivered with OKX.3b: until OKX executes, the guide's
