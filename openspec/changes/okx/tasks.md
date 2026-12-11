@@ -62,8 +62,9 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
     at 200); with SOL added, the next run placed the stop. `account/config` still read
     `perm: read_only,trade` both times, so `trade` there does not prove a key can trade a
     given pair, and the key inspection (OKX.3a) cannot see that list. The same key set the
-    leverage and answered the cancels without SOL on it. Open for OKX.3b: whether the list
-    can be read over the API, and whether an empty list means every coin.
+    leverage and answered the cancels without SOL on it. OKX's key form does not accept an
+    empty list (seen by the owner, creating and editing the key), so no key trades every
+    coin. Open for OKX.3b: whether the list can be read over the API.
   - **A resting stop is accepted with no position open.** The conditional sell, `sz` 0.01
     contracts, `reduceOnly`, `slTriggerPx` 39.99 on the `mark`, `slOrdPx` -1, answered
     `code 0` and `sCode 0` with an `algoId` of 19 characters. It rested `state: live`, read
@@ -107,6 +108,10 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
   tied to the vault by the drift test). Its mark, the X of its logotype, came with
   `openspec/changes/exchange-marks/` (PR #228).
 - [ ] OKX.6 One real round trip at the smallest size, recorded with its cost.
+- [ ] OKX.8 Guide: OKX among the guide's exchanges, with it the key's note that its "Crypto"
+  list must hold the coin of every pair the user's subscribed strategies trade, or OKX
+  refuses those orders (OKX.4). Delivered with OKX.3b: until OKX executes, the guide's
+  recommendations do not apply to it.
 - [x] OKX.7 Privacy policy and terms name OKX; versions bumped (privacy `2026-12-10-draft-18`:
   the passphrase stored with the key and OKX's account id beside Bybit's; terms
   `2026-12-10-draft-4`: OKX among the exchanges). Built with OKX.3a, because that is when a
