@@ -51,10 +51,43 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
 - [ ] OKX.3b Execution through `VenueExchangeRegistry`: account and position modes read before
   each opening, sizing in contracts, leverage set and read back, isolated margin, order
   placement with the stop attached, fills, stop watcher, reconciliation, pair catalogue.
-- [ ] OKX.4 Write probe from the VPS: set leverage, place and cancel a resting stop, the
+- [x] OKX.4 Write probe from the VPS: set leverage, place and cancel a resting stop, the
   answers for an unknown client order id; recorded before the round trip. Built as
-  `backend/scripts/check_okx_write.py` (branch `feat/okx-write-probe`); the run and its
-  findings are pending.
+  `backend/scripts/check_okx_write.py` (PR #230). Run twice on 2026-12-11 from the VPS, on
+  `SOL-USDT-SWAP` (mark about 57, isolated 3x).
+  - **An OKX key trades only the coins on its own list.** Its trading permission is granted
+    per market (Spot & Margin, Perpetuals, Expiry, Options, Events) and then per coin: the
+    key's "Crypto" list. With SOL off that list, both stops were refused with `50123` "This
+    API Key does not have trading permission for the Crypto", at HTTP 401 (the docs list it
+    at 200); with SOL added, the next run placed the stop. `account/config` still read
+    `perm: read_only,trade` both times, so `trade` there does not prove a key can trade a
+    given pair, and the key inspection (OKX.3a) cannot see that list. The same key set the
+    leverage and answered the cancels without SOL on it. OKX's key form does not accept an
+    empty list (seen by the owner, creating and editing the key), so no key trades every
+    coin. Open for OKX.3b: whether the list can be read over the API.
+  - **A resting stop is accepted with no position open.** The conditional sell, `sz` 0.01
+    contracts, `reduceOnly`, `slTriggerPx` 39.99 on the `mark`, `slOrdPx` -1, answered
+    `code 0` and `sCode 0` with an `algoId` of 19 characters. It rested `state: live`, read
+    back `reduceOnly: "true"` (a string), `sz: "0.01"` and `lever: "2"` (the leverage at
+    placement), and was found both in `orders-algo-pending` and by its own `algoClOrdId`.
+  - It cancelled by `algoClOrdId` with `code 0`. Read by that id right after, it answered
+    `51603` "Order does not exist": a cancelled algo order reads exactly like one that never
+    existed.
+  - `closeFraction: "1"` without `reduceOnly` is refused with `sCode 51328` "closeFraction is
+    only available for reduceOnly orders" (`code 1`, empty `msg`). The whole-position stop
+    is left to the round trip (OKX.6), where the stop is expected to travel on the opening
+    order as `attachAlgoOrds`.
+  - The isolated leverage is writable: `set-leverage` to 2x answered `code 0` with
+    `posSide: ""`, `leverage-info` read 2x back with `posSide: "net"`, and the restore to 3x
+    read back 3x.
+  - A client order id that does not exist answers `51603` "Order does not exist" at HTTP 200,
+    on the order lookup and on the algo lookup alike, with no rows.
+  - A dashed UUID (36 characters) as `clOrdId` is refused with `51000` "Parameter clOrdId
+    error" at HTTP 400. The adapter sends the UUID's 32 hex digits.
+  - Cancelling an unknown id answers `code 1` and, per row, `sCode 51400` "Order cancellation
+    failed as the order has been filled, canceled or does not exist.", on `cancel-order`
+    (with `msg` "All operations failed") and on `cancel-algos` (with an empty `msg`). The
+    venue does not tell "never existed" from "already done" there.
   - It loads the user's key with its passphrase from the vault (`vault_okx_credentials`) and
     previews by default: GETs only. `--confirm` writes, and never opens a position.
   - It refuses, before any write, an account not in futures mode or not one-way, and one
@@ -75,6 +108,10 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
   tied to the vault by the drift test). Its mark, the X of its logotype, came with
   `openspec/changes/exchange-marks/` (PR #228).
 - [ ] OKX.6 One real round trip at the smallest size, recorded with its cost.
+- [ ] OKX.8 Guide: OKX among the guide's exchanges, with it the key's note that its "Crypto"
+  list must hold the coin of every pair the user's subscribed strategies trade, or OKX
+  refuses those orders (OKX.4). Delivered with OKX.3b: until OKX executes, the guide's
+  recommendations do not apply to it.
 - [x] OKX.7 Privacy policy and terms name OKX; versions bumped (privacy `2026-12-10-draft-18`:
   the passphrase stored with the key and OKX's account id beside Bybit's; terms
   `2026-12-10-draft-4`: OKX among the exchanges). Built with OKX.3a, because that is when a
