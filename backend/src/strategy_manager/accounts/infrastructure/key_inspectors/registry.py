@@ -12,6 +12,7 @@ from strategy_manager.accounts.application.ports import KeyInspectorPort
 from strategy_manager.accounts.domain.key_policy import UnservedExchange
 from strategy_manager.accounts.infrastructure.key_inspectors.binance import BinanceKeyInspector
 from strategy_manager.accounts.infrastructure.key_inspectors.bybit import BybitKeyInspector
+from strategy_manager.accounts.infrastructure.key_inspectors.okx import OkxKeyInspector
 from strategy_manager.shared.application.ports import ClockPort
 from strategy_manager.shared.config import Settings
 
@@ -22,12 +23,13 @@ class KeyInspectorRegistry:
 
     @classmethod
     def for_settings(cls, settings: Settings, clock: ClockPort) -> "KeyInspectorRegistry":
-        """The two venues that can execute, inspected against their live APIs.
+        """The venues a key can be saved for, inspected against their live APIs.
         Pionex is not here on purpose: it has no inspector (design § J, Q3)."""
         return cls(
             {
                 "bybit": BybitKeyInspector.from_settings(settings, clock),
                 "binance": BinanceKeyInspector.from_settings(settings, clock),
+                "okx": OkxKeyInspector.from_settings(settings, clock),
             }
         )
 

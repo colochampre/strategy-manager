@@ -51,6 +51,10 @@ class RefusalOutcome(StrEnum):
 KEY_POLICIES: Mapping[str, PolicyBasis] = {
     "bybit": PolicyBasis.SERVER_VERIFIED,
     "binance": PolicyBasis.OWNER_CONFIRMED,
+    # OKX names the key's permissions in ``account/config`` (probe OKX.1); its
+    # inspector maps every token beyond ``read_only`` and ``trade`` into
+    # ``wallet_permissions``, so ``withdraw`` is refused like Bybit's ``Withdraw``.
+    "okx": PolicyBasis.SERVER_VERIFIED,
 }
 
 

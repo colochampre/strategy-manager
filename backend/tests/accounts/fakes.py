@@ -84,9 +84,11 @@ class RecordingInspector:
         self._snapshot = snapshot if snapshot is not None else PermissionSnapshot()
         self._error = error
         self.calls: list[str] = []
+        self.credentials: list[ExchangeCredential] = []
 
     async def inspect(self, credential: ExchangeCredential) -> PermissionSnapshot:
         self.calls.append(credential.exchange)
+        self.credentials.append(credential)
         if self._error is not None:
             raise self._error
         return self._snapshot
@@ -210,5 +212,6 @@ def as_pools(pools: RecordingPoolWriter) -> CapitalPoolWriterPort:
 
 
 def registry_for(inspector: RecordingInspector) -> KeyInspectorRegistry:
-    """One recording inspector standing behind both served exchanges."""
-    return KeyInspectorRegistry({"bybit": as_port(inspector), "binance": as_port(inspector)})
+    """One recording inspector standing behind every served exchange."""
+    port = as_port(inspector)
+    return KeyInspectorRegistry({"bybit": port, "binance": port, "okx": port})

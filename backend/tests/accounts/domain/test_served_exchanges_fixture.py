@@ -11,7 +11,9 @@ what keeps it equal to the two server tables it mirrors:
   ``KEY_POLICIES``;
 * an exchange lists confirmations exactly when its policy is
   ``OWNER_CONFIRMED``, and then exactly ``WITHDRAWALS_CONFIRMATION`` and
-  ``FUTURES_CONFIRMATION``.
+  ``FUTURES_CONFIRMATION``;
+* an exchange says ``"passphrase": true`` exactly when it is in the vault's
+  ``PASSPHRASE_EXCHANGES``.
 
 The comparison is a small function of this module, and two tests feed it
 tables that have drifted, so the gate's failure is itself tested: a guard that
@@ -34,6 +36,7 @@ from strategy_manager.accounts.domain.key_policy import (
     PolicyBasis,
 )
 from strategy_manager.accounts.domain.known_pools import KNOWN_FUTURES_POOLS, KnownPool
+from strategy_manager.accounts.infrastructure.credential_vault import PASSPHRASE_EXCHANGES
 from strategy_manager.shared.domain.money import Currency, Exchange, Venue
 
 _REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -79,6 +82,14 @@ def _drift(
             problems.append(
                 f"{exchange} lists confirmations {listed} but its policy "
                 f"{policies[exchange].value} requires {expected}"
+            )
+
+    for exchange in sorted(file_exchanges):
+        asks = served[exchange].get("passphrase") is True
+        if asks != (exchange in PASSPHRASE_EXCHANGES):
+            problems.append(
+                f"{exchange} {'asks' if asks else 'does not ask'} for a passphrase, but the "
+                f"vault stores one for {sorted(PASSPHRASE_EXCHANGES)}"
             )
     return problems
 
@@ -129,6 +140,18 @@ def test_a_third_exchange_in_a_table_is_a_drift() -> None:
     assert _drift(served, KNOWN_FUTURES_POOLS, policies_with_pionex) != []
 
 
+def test_a_passphrase_flag_that_disagrees_with_the_vault_is_a_drift() -> None:
+    """The file marks an exchange ``"passphrase": true`` exactly when the vault
+    stores a passphrase for its keys, so the form asks for one exactly there."""
+    served = _read_fixture()
+    okx_without = {**served, "okx": {"confirmations": []}}
+    bybit_with = {**served, "bybit": {"confirmations": [], "passphrase": True}}
+
+    assert _drift(served, KNOWN_FUTURES_POOLS, KEY_POLICIES) == []
+    assert _drift(okx_without, KNOWN_FUTURES_POOLS, KEY_POLICIES) != []
+    assert _drift(bybit_with, KNOWN_FUTURES_POOLS, KEY_POLICIES) != []
+
+
 def test_a_changed_policy_is_a_drift() -> None:
     served = _read_fixture()
     bybit_now_owner_confirmed = {**KEY_POLICIES, "bybit": PolicyBasis.OWNER_CONFIRMED}
@@ -140,6 +163,8 @@ def test_a_changed_policy_is_a_drift() -> None:
 
 
 def test_the_file_is_an_object_of_exchanges_each_with_a_list_of_strings() -> None:
+    """An entry is its confirmations, and ``"passphrase": true`` where the key
+    signs with one; the flag is never written false, it is left out."""
     served = _read_fixture()
 
     assert isinstance(served, dict)
@@ -148,6 +173,7 @@ def test_the_file_is_an_object_of_exchanges_each_with_a_list_of_strings() -> Non
         assert isinstance(exchange, str)
         assert exchange
         assert isinstance(entry, dict)
-        assert set(entry) == {"confirmations"}
+        assert set(entry) in ({"confirmations"}, {"confirmations", "passphrase"})
+        assert entry.get("passphrase", True) is True
         assert isinstance(entry["confirmations"], list)
         assert all(isinstance(name, str) for name in entry["confirmations"])

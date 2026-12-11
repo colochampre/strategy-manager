@@ -1460,6 +1460,7 @@
   "exchanges": {
     "bybit": "Bybit",
     "binance": "Binance",
+    "okx": "OKX",
     "pionex": "Pionex"
   },
   "guide": {
@@ -1684,6 +1685,8 @@
       "replaceTitle": "Replace the {{exchange}} key",
       "apiKey": "API key",
       "apiSecret": "API secret",
+      "apiPassphrase": "API passphrase",
+      "passphraseHelp": "The passphrase you chose when you created this key at {{exchange}}. It is not the password of your {{exchange}} account.",
       "helpVerified": "Before saving, the key is tried with a real read at {{exchange}}. A key that can withdraw funds is refused. A key that cannot trade is saved with a warning.",
       "helpConfirmed": "Before saving, the key is tried with a real read at {{exchange}}. {{exchange}} does not let this panel check what the key may do, so you confirm it here.",
       "replaceNote": "Saving replaces the key stored now, also when the new key cannot trade.",
@@ -1871,8 +1874,8 @@
         "email": "Your e-mail address, which Cloudflare Access verifies when you sign in, the date you joined and the last time you used the app.",
         "identity": "Your first name, last name, CUIT and country of residence, which you give when you sign up, and your declarations that you are 18 or older and that this data is true.",
         "name": "The display name you choose, if you choose one.",
-        "keys": "The API keys you add for your exchanges. They are encrypted before they are stored, opened only to sign your orders, and never shown again except for their last four characters. A key that allows withdrawals is refused.",
-        "keyIdentity": "When you save a key, a fingerprint of it (a keyed hash that cannot be turned back into the key) and, on Bybit, the identifier of the Bybit account the key belongs to, which Bybit reports. They serve only to prevent one exchange account from being linked to more than one user.",
+        "keys": "The API keys you add for your exchanges, with the passphrase OKX asks for beside its key. They are encrypted before they are stored, opened only to sign your orders, and never shown again except for their last four characters. A key that allows withdrawals is refused.",
+        "keyIdentity": "When you save a key, a fingerprint of it (a keyed hash that cannot be turned back into the key) and, on Bybit and OKX, the identifier of the exchange account the key belongs to, which the exchange reports. They serve only to prevent one exchange account from being linked to more than one user.",
         "balances": "The balances the app reads from your exchange account, to size your orders.",
         "strategies": "The strategies you create and subscribe to, and your settings: the share of your capital, the leverage, and whether you trade in simulation or live.",
         "alertExpiry": "The day the TradingView alert of a strategy you create expires, if you enter one. It is used only to remind you, only you see it, and it is kept with that strategy's settings, like the rest of its data.",
@@ -1908,7 +1911,7 @@
       "others": {
         "title": "Who else handles it",
         "cloudflare": "Cloudflare (United States) signs you in and carries the app's traffic. It sees your e-mail, your IP address and when you sign in.",
-        "exchanges": "Your exchange (for example Binance or Bybit) receives your orders, in your own account and with your own key. Its own privacy policy applies there.",
+        "exchanges": "Your exchange (for example Binance, Bybit or OKX) receives your orders, in your own account and with your own key. Its own privacy policy applies there.",
         "tradingview": "TradingView sends the alerts of strategy authors. It receives nothing about subscribers.",
         "networks": "TronGrid, NodeReal and BNB Chain's public nodes, through which the app reads and uses the TRON and BNB Chain networks, see the deposit addresses it looks up, not whom they belong to.",
         "server": "The app and its database run on a server rented from netcup GmbH, in a data centre in Nuremberg, Germany.",
@@ -1930,7 +1933,7 @@
         "billing": "Movements of your balance: they are kept and never altered, like the records of trades.",
         "acceptances": "Acceptance records: they are kept and never altered, like trade records.",
         "logs": "Server logs: up to six months, and less when the space set aside for them fills up first. They record when each request was made, what was asked, the result and the IP address it came from, along with internal identifiers and order details; never your e-mail, your keys or your secrets.",
-        "keyIdentity": "The fingerprint of a key and, on Bybit, its account identifier: while your account exists, also for a key you deleted or replaced; they are erased with your keys when you delete your account.",
+        "keyIdentity": "The fingerprint of a key and, on Bybit and OKX, its account identifier: while your account exists, also for a key you deleted or replaced; they are erased with your keys when you delete your account.",
         "backups": "Database backups: up to 30 days. The data of a deleted account leaves them within that time."
       },
       "rights": {
@@ -1960,7 +1963,7 @@
   },
   "terms": {
     "title": "Terms of service",
-    "updated": "Last updated: December 9, 2026",
+    "updated": "Last updated: December 10, 2026",
     "intro": "These terms govern your use of Strategy Manager. You accept them by ticking the acceptance box when you sign up, and again when they change. If you do not agree with them, do not use the app.",
     "link": "Terms of service",
     "sections": {
@@ -1970,7 +1973,7 @@
       },
       "service": {
         "title": "What the service does",
-        "body": "Strategy Manager receives the signals of trading strategies, sent as TradingView alerts, and places and closes the matching orders in your own account on an exchange (for example Binance or Bybit), with the API key you add.",
+        "body": "Strategy Manager receives the signals of trading strategies, sent as TradingView alerts, and places and closes the matching orders in your own account on an exchange (for example Binance, Bybit or OKX), with the API key you add.",
         "custody": "It never holds your funds and cannot move them out of your exchange account: your capital stays there at all times, and a key that allows withdrawals is refused.",
         "modes": "You choose whether you trade in simulation, where no real order is placed, or live, with real money.",
         "how": "You receive the service through this web panel: there you add your exchange key, choose strategies and their settings, and see every order and its result. The orders themselves are placed on your exchange account and stay there."

@@ -45,6 +45,9 @@ KNOWN_FUTURES_POOLS: Mapping[Exchange, KnownPool] = MappingProxyType(
     {
         Exchange.BYBIT: KnownPool(Venue.USDT_M, Currency.USDT, Decimal("5")),
         Exchange.BINANCE: KnownPool(Venue.USDT_M, Currency.USDT, Decimal("5")),
+        # One trading account stands behind every product in OKX's futures mode,
+        # so one USDT pool, as on Bybit (rule 5).
+        Exchange.OKX: KnownPool(Venue.USDT_M, Currency.USDT, Decimal("5")),
     }
 )
 

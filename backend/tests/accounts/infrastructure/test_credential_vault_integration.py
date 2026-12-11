@@ -65,8 +65,13 @@ def _credential(api_key: str = KEY, label: str = "default") -> ExchangeCredentia
 
 
 def _credential_on(exchange: str, api_key: str = "SOME-KEY-abcd") -> ExchangeCredential:
+    """An OKX key comes with its passphrase, since none is stored without one."""
     return ExchangeCredential(
-        exchange=exchange, label="default", api_key=api_key, api_secret=SECRET
+        exchange=exchange,
+        label="default",
+        api_key=api_key,
+        api_secret=SECRET,
+        api_passphrase="OKX-PASSPHRASE-qrst" if exchange == "okx" else None,
     )
 
 
@@ -472,6 +477,20 @@ async def test_the_orm_mirrors_the_venue_constraints_the_domain_cannot_see(
                 CONFIRMED_AT, None,
             ),
         ),
+        (
+            "okx",
+            KeyFacts(
+                True, FactSource.OWNER_CONFIRMED, CONFIRMED_AT, FactSource.VERIFIED, None,
+                CONFIRMED_AT, None,
+            ),
+        ),
+        (
+            "okx",
+            KeyFacts(
+                True, FactSource.VERIFIED, None, FactSource.OWNER_CONFIRMED, CONFIRMED_AT,
+                CONFIRMED_AT, None,
+            ),
+        ),
     ],
 )
 async def test_a_wrong_branch_write_fails_before_the_active_key_is_deactivated(
@@ -480,12 +499,13 @@ async def test_a_wrong_branch_write_fails_before_the_active_key_is_deactivated(
     exchange: str,
     facts: KeyFacts,
 ) -> None:
-    """Constraints 5 and 6 checked in code: the old key must stay active."""
+    """Constraints 5 and 6 checked in code, and OKX's like Bybit's (read from the
+    venue, never confirmed by the owner): the old key must stay active."""
     async with pg_session_factory() as session:
         vault = _vault(session, master_key)
         good = (
             KeyFacts(True, FactSource.VERIFIED, None, FactSource.VERIFIED, None, CONFIRMED_AT, None)
-            if exchange == "bybit"
+            if exchange in ("bybit", "okx")
             else KeyFacts(
                 True, FactSource.OWNER_CONFIRMED, CONFIRMED_AT, FactSource.OWNER_CONFIRMED,
                 CONFIRMED_AT, CONFIRMED_AT, None,

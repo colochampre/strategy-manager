@@ -25,15 +25,43 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
   - The downgrade refuses while an OKX key is stored, since the passphrase cannot be written
     again.
   - Nothing serves OKX yet: a key sent for it is answered 404, as for any unserved exchange.
-- [ ] OKX.3 Adapters through `VenueExchangeRegistry`: balance reader, key inspector, sizing in
-  contracts, leverage set and read back, isolated margin, order placement with the stop attached,
-  fills, stop watcher, reconciliation. IPv4 only, with an explicit User-Agent (see below).
+- [x] OKX.3a The read side: a key is saved, inspected and read for its pool. Branch
+  `feat/okx-read`.
+  - `shared/infrastructure/okx/`: signer (base64 HMAC-SHA256 over timestamp, method, path with
+    query and body; ISO millisecond timestamp; passphrase header), transport (the `code`/`msg`/
+    `data` envelope, also over 401), GET-only read client, factory. Every client binds the local
+    side to `0.0.0.0` (IPv4 only) and sends `strategy-manager/1.0` as its User-Agent. Every venue
+    message is redacted (UUID, IPv4, IPv6) before it is kept; a transport failure keeps only the
+    exception's class.
+  - Key inspector: the balance read (rule 8a), then `account/config`. `perm` maps onto the
+    snapshot: no `trade` is read-only, and every token beyond `read_only` and `trade` lands in
+    the wallet permissions, which the policy refuses. `uid` is the account id. `50110` and the
+    auth codes are `KeyRejected`, the rest `VenueUnreachable`. The account and position modes
+    are not judged at save time; they are read before each opening (OKX.3b).
+  - `KEY_POLICIES` serves OKX as `SERVER_VERIFIED`, and the vault refuses an OKX key recorded
+    as owner-confirmed. `KNOWN_FUTURES_POOLS` gives OKX one `usdt-m/USDT` pool: one trading
+    account backs every product in futures mode, as on Bybit.
+  - The PUT takes `api_passphrase` (masked like the secret) and answers 422, before any venue
+    call, for an OKX key without one or another exchange's key with one.
+  - The worker reads an OKX pool's balance (`cashBal` as total, `availBal` as available) in the
+    balance sync and the per-job refresh. The sync's reader no longer reads every exchange
+    that is not Bybit as Binance; an exchange with no reader raises.
+  - No strategy can be created on OKX yet: the pair catalogue does not serve it, and no
+    execution adapter is registered.
+- [ ] OKX.3b Execution through `VenueExchangeRegistry`: account and position modes read before
+  each opening, sizing in contracts, leverage set and read back, isolated margin, order
+  placement with the stop attached, fills, stop watcher, reconciliation, pair catalogue.
 - [ ] OKX.4 Write probe from the VPS: set leverage, place and cancel a resting stop, the
   answers for an unknown client order id; recorded before the round trip.
-- [ ] OKX.5 Panel: OKX in the key form with the passphrase field, the IP to allow, the
-  exchange's name and marks.
+- [ ] OKX.5 Panel: OKX in the key form with the passphrase field, the IP to allow and the
+  exchange's name are built with OKX.3a (`served-exchanges.json` marks `"passphrase": true`,
+  tied to the vault by the drift test). The logotype is pending: the others were copied from
+  each exchange's own site, and until OKX's is the name is written as text.
 - [ ] OKX.6 One real round trip at the smallest size, recorded with its cost.
-- [ ] OKX.7 Privacy policy and terms name OKX; versions bumped.
+- [x] OKX.7 Privacy policy and terms name OKX; versions bumped (privacy `2026-12-10-draft-18`:
+  the passphrase stored with the key and OKX's account id beside Bybit's; terms
+  `2026-12-10-draft-4`: OKX among the exchanges). Built with OKX.3a, because that is when a
+  user can first save an OKX key.
 
 ## Probe findings (verified live 2026-12-10)
 

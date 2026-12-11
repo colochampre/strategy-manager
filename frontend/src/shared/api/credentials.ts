@@ -193,8 +193,11 @@ export async function saveCredential(
   apiKey: string,
   apiSecret: string,
   confirmations: readonly string[],
+  /** OKX's alone: the passphrase chosen when the key was created. */
+  passphrase?: string,
 ): Promise<SaveResult> {
   const body: Record<string, unknown> = { api_key: apiKey, api_secret: apiSecret };
+  if (passphrase !== undefined) body.api_passphrase = passphrase;
   for (const name of confirmations) {
     body[name] = true;
   }

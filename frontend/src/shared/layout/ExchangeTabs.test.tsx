@@ -348,8 +348,8 @@ describe("a tab says nothing about the key (owner, 2026-11-24)", () => {
     for (const bar of await bothBars()) {
       // Give the credentials time to answer: a mark, if any were drawn, would be there by now.
       await new Promise((resolve) => setTimeout(resolve, 20));
-      // Each accessible name is the exchange alone; a mark would have made it "Binance read-only" or "Okx no key".
-      for (const name of ["Bybit", "Binance", "Okx"]) await tabNamed(bar, name);
+      // Each accessible name is the exchange alone; a mark would have made it "Binance read-only" or "OKX no key".
+      for (const name of ["Bybit", "Binance", "OKX"]) await tabNamed(bar, name);
       expect(within(bar).queryByText(/read-only|no key/)).not.toBeInTheDocument();
     }
   });
