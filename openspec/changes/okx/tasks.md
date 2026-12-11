@@ -52,11 +52,28 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
   each opening, sizing in contracts, leverage set and read back, isolated margin, order
   placement with the stop attached, fills, stop watcher, reconciliation, pair catalogue.
 - [ ] OKX.4 Write probe from the VPS: set leverage, place and cancel a resting stop, the
-  answers for an unknown client order id; recorded before the round trip.
-- [ ] OKX.5 Panel: OKX in the key form with the passphrase field, the IP to allow and the
+  answers for an unknown client order id; recorded before the round trip. Built as
+  `backend/scripts/check_okx_write.py` (branch `feat/okx-write-probe`); the run and its
+  findings are pending.
+  - It loads the user's key with its passphrase from the vault (`vault_okx_credentials`) and
+    previews by default: GETs only. `--confirm` writes, and never opens a position.
+  - It refuses, before any write, an account not in futures mode or not one-way, and one
+    holding a position or a resting conditional order on the instrument. A read OKX refuses
+    is a refusal too: it answers no rows, which is not "nothing is open".
+  - It sets the isolated leverage to another value and reads it back, then puts it back.
+  - It places two reduce-only market stops on the mark price, `--distance` (30%) below the
+    mark: one sized at `minSz` contracts, one with `closeFraction: "1"`. Each that OKX accepts
+    is listed, read by its own client id, cancelled and read again.
+  - It asks for a client order id that does not exist on the order and algo lookups and
+    cancels, as 32 hex digits and as a dashed UUID (36): OKX documents up to 32 alphanumerics.
+  - The leverage is restored and the instrument checked for resting orders and positions
+    whatever happened, each step even when the one before it raised; a stop left resting, or
+    a check that could not be read, ends the run with CANCEL BY HAND.
+  - Every id is printed as its length and every message redacted.
+- [x] OKX.5 Panel: OKX in the key form with the passphrase field, the IP to allow and the
   exchange's name are built with OKX.3a (`served-exchanges.json` marks `"passphrase": true`,
-  tied to the vault by the drift test). The logotype is pending: the others were copied from
-  each exchange's own site, and until OKX's is the name is written as text.
+  tied to the vault by the drift test). Its mark, the X of its logotype, came with
+  `openspec/changes/exchange-marks/` (PR #228).
 - [ ] OKX.6 One real round trip at the smallest size, recorded with its cost.
 - [x] OKX.7 Privacy policy and terms name OKX; versions bumped (privacy `2026-12-10-draft-18`:
   the passphrase stored with the key and OKX's account id beside Bybit's; terms

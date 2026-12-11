@@ -38,6 +38,8 @@ from strategy_manager.shared.config import Settings
 from strategy_manager.shared.db import session_factory
 from strategy_manager.shared.infrastructure.clock import SystemClock
 from strategy_manager.shared.infrastructure.crypto import EnvelopeCipher
+from strategy_manager.shared.infrastructure.okx import EXCHANGE as OKX_EXCHANGE
+from strategy_manager.shared.infrastructure.okx.signer import OkxCredentials
 from strategy_manager.shared.infrastructure.pionex import EXCHANGE as PIONEX_EXCHANGE
 from strategy_manager.shared.infrastructure.pionex.factory import (
     credentials_from_settings,
@@ -99,6 +101,34 @@ async def vault_credentials(
         ).load(user_id, exchange)
         yield PionexCredentials(
             api_key=credential.api_key, api_secret=credential.api_secret
+        )
+
+
+@asynccontextmanager
+async def vault_okx_credentials(
+    settings: Settings,
+    *,
+    user_email: str,
+    sessions: async_sessionmaker[AsyncSession] = session_factory,
+) -> AsyncIterator[OkxCredentials]:
+    """The named user's OKX key with its passphrase, decrypted for the length of this context.
+
+    OKX signs with a third value beside the key and the secret (okx OKX.2), which the pair
+    ``vault_credentials`` yields cannot carry; a key stored without one is refused by
+    ``OkxCredentials`` itself. ``user_email`` and ``sessions`` work as in ``vault_credentials``.
+    """
+    cipher = EnvelopeCipher.from_base64(settings.master_encryption_key)
+    async with sessions() as session:
+        user_id = await user_id_by_email(session, user_email)
+        if user_id is None:
+            raise SystemExit(unknown_user_refusal(user_email))
+        credential = await SqlAlchemyCredentialVault(session, cipher, SystemClock()).load(
+            user_id, OKX_EXCHANGE
+        )
+        yield OkxCredentials(
+            api_key=credential.api_key,
+            api_secret=credential.api_secret,
+            passphrase=credential.api_passphrase or "",
         )
 
 

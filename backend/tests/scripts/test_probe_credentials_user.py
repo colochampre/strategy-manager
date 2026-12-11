@@ -12,13 +12,13 @@ import base64
 import os
 
 import pytest
-from probe_credentials import add_user_email_argument, vault_credentials
+from probe_credentials import add_user_email_argument, vault_credentials, vault_okx_credentials
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from strategy_manager.accounts.domain.exchange_credential import ExchangeCredential, KeyFacts
 from strategy_manager.accounts.infrastructure.credential_vault import SqlAlchemyCredentialVault
-from strategy_manager.shared.config import get_settings
+from strategy_manager.shared.config import Settings, get_settings
 from strategy_manager.shared.infrastructure.clock import SystemClock
 from strategy_manager.shared.infrastructure.crypto import MASTER_KEY_BYTES, EnvelopeCipher
 from tests.ledger.infrastructure.conftest import (  # noqa: F401
@@ -89,6 +89,58 @@ async def test_an_unknown_email_is_refused_before_any_key_is_opened(
 
     assert opened == []
     assert "no user is registered with the e-mail 'nobody@example.com'" in str(refusal.value)
+    assert "Nothing was sent" in str(refusal.value)
+
+
+@pytest.mark.integration
+async def test_an_okx_probe_signs_with_the_named_users_key_and_its_passphrase(
+    pg_session_factory: async_sessionmaker[AsyncSession],  # noqa: F811
+) -> None:
+    """OKX signs with a passphrase beside the key and the secret (okx OKX.2), so its probe
+    opens all three from the vault, for the user it names."""
+    master_key = os.urandom(MASTER_KEY_BYTES)
+    settings = Settings(  # type: ignore[call-arg]
+        _env_file=None, master_encryption_key=base64.b64encode(master_key).decode()
+    )
+    async with pg_session_factory() as session:
+        await seed_owner(session)
+        await SqlAlchemyCredentialVault(session, EnvelopeCipher(master_key), SystemClock()).store(
+            OWNER_ID,
+            ExchangeCredential(
+                exchange="okx",
+                label="default",
+                api_key="OKX-KEY-wxyz",
+                api_secret="OKX-SECRET",
+                api_passphrase="OKX-PASSPHRASE",
+            ),
+            KeyFacts.unrecorded(trade_capable=True),
+        )
+        await session.commit()
+
+    async with vault_okx_credentials(
+        settings, user_email=OWNER_EMAIL, sessions=pg_session_factory
+    ) as credentials:
+        opened = (credentials.api_key, credentials.api_secret, credentials.passphrase)
+
+    assert opened == ("OKX-KEY-wxyz", "OKX-SECRET", "OKX-PASSPHRASE")
+
+
+@pytest.mark.integration
+async def test_an_okx_probe_refuses_an_unknown_email_before_any_key_is_opened(
+    pg_session_factory: async_sessionmaker[AsyncSession],  # noqa: F811
+) -> None:
+    master_key = base64.b64encode(os.urandom(MASTER_KEY_BYTES)).decode()
+    settings = Settings(_env_file=None, master_encryption_key=master_key)  # type: ignore[call-arg]
+    async with pg_session_factory() as session:
+        await seed_owner(session)
+        await session.commit()
+
+    with pytest.raises(SystemExit) as refusal:
+        async with vault_okx_credentials(
+            settings, user_email="nobody@example.com", sessions=pg_session_factory
+        ):
+            pass
+
     assert "Nothing was sent" in str(refusal.value)
 
 
