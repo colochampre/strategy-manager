@@ -154,8 +154,25 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
     beside what the balance moved.
   - Whatever fails after the opening, what is open is closed and then, only once flat, every
     stop left is cancelled; a position still open fails the run with CLOSE BY HAND.
-- [ ] OKX.6b A stop that fires on the mark price, and how it reads once fired: built as
-  `backend/scripts/check_okx_stop.py`; the run and its findings are pending. It opens
+- [x] OKX.6b A stop that fires on the mark price, and how it reads once fired: built as
+  `backend/scripts/check_okx_stop.py` (PR #234). Run once on 2026-12-11 from the VPS: 0.01
+  SOL long at 56.19, the stop at 56.09 on the mark. It fired 236 seconds after the opening
+  and filled at 56.10. The trip cost **0.00146145 USDT**, the two fees (0.00056145) plus the
+  0.09 move on 0.01 SOL, and `availBal` moved by exactly that.
+  - **A fired stop stays readable by its own `algoClOrdId`**, unlike a cancelled one, which
+    reads `51603` (OKX.4). Both `order-algo?algoClOrdId=` and `orders-algo-history` answered
+    `state: effective`, `actualSide: sl`, `actualSz: 0.01`, a `triggerTime`, and the order it
+    placed, as `ordId` and as the one entry of `ordIdList`.
+  - **The order the stop placed** is a reduce-only market sell (`source: 7`), read by that
+    `ordId`, with a 20-character `clOrdId` of OKX's own; it carries the stop's `algoClOrdId`
+    and `algoId`, so it can be traced back to the stop. `state: filled`, `pnl: -0.0009`.
+  - **Its fill** was there on the first read by `ordId`: `subType: 2` (a close), `fee`
+    `-0.0002805` in USDT, `fillPnl` `-0.0009`, `fillMarkPx` 56.10.
+  - So the stop watcher can go from the stop it placed to its fills with two reads, without
+    matching by time or size: the algo order by `algoClOrdId`, then the fills of each
+    `ordIdList` entry.
+
+  What it does: it opens
   `minSz` contracts long with the stop attached 0.15% under the mark, polls the position
   every 10 seconds for up to 15 minutes, and once flat reads the conditional order in
   `orders-algo-history`, the order ids it names (`ordIdList`) and their fills, and the cost.
@@ -235,10 +252,9 @@ rate is a charge.
 ## Not verified yet
 
 Leverage, the attached stop, fills, fees, availability and the unknown client order id were
-seen in OKX.4 and OKX.6. Still open:
+seen in OKX.4 and OKX.6; a stop firing on the mark price, and how it reads once fired, in
+OKX.6b. Still open:
 
-- How a fired stop reads: its fill, and what the conditional order says once triggered.
-- The stop triggering on the mark price (`slTriggerPxType: mark`), as production would send.
 - Whether a key's "Crypto" list can be read over the API (OKX.4).
 
 ## Delivery log
