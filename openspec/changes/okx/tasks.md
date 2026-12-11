@@ -53,8 +53,25 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
   placement with the stop attached, fills, stop watcher, reconciliation, pair catalogue.
 - [ ] OKX.4 Write probe from the VPS: set leverage, place and cancel a resting stop, the
   answers for an unknown client order id; recorded before the round trip. Built as
-  `backend/scripts/check_okx_write.py` (branch `feat/okx-write-probe`); the run and its
-  findings are pending.
+  `backend/scripts/check_okx_write.py` (PR #230). First run on 2026-12-11 from the VPS, on
+  `SOL-USDT-SWAP` (mark 57.05, isolated 3x); the stops are still to be seen (below).
+  - **A key whose `perm` reads `read_only,trade` could not place a stop.** Both stops were
+    refused with `50123` "This API Key does not have trading permission for the Crypto", at
+    HTTP 401 (the docs list it at 200). The same key set the leverage and answered the
+    cancels, so `trade` in `account/config` does not prove a key can place orders, and the
+    key inspection (OKX.3a), which reads it as trade-capable, is not enough on its own. What
+    grants that permission is not yet known.
+  - The isolated leverage is writable: `set-leverage` to 2x answered `code 0` with
+    `posSide: ""`, `leverage-info` read 2x back with `posSide: "net"`, and the restore to 3x
+    read back 3x.
+  - A client order id that does not exist answers `51603` "Order does not exist" at HTTP 200,
+    on the order lookup and on the algo lookup alike, with no rows.
+  - A dashed UUID (36 characters) as `clOrdId` is refused with `51000` "Parameter clOrdId
+    error" at HTTP 400. The adapter sends the UUID's 32 hex digits.
+  - Cancelling an unknown id answers `code 1` and, per row, `sCode 51400` "Order cancellation
+    failed as the order has been filled, canceled or does not exist.", on `cancel-order`
+    (with `msg` "All operations failed") and on `cancel-algos` (with an empty `msg`). The
+    venue does not tell "never existed" from "already done" there.
   - It loads the user's key with its passphrase from the vault (`vault_okx_credentials`) and
     previews by default: GETs only. `--confirm` writes, and never opens a position.
   - It refuses, before any write, an account not in futures mode or not one-way, and one
