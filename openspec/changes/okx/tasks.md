@@ -158,3 +158,8 @@ rate is a charge.
     (SHA-256 `66c97dce…967da67`, built from a clean worktree of `origin/main`) served and
     readable; `/`, `/exchanges`, `/privacy` and `/terms` answer 200, `PUT /api/credentials/okx`
     without identity 401, and no ERROR, CRITICAL or Traceback line since the restart.
+  - After the deploy the owner saved an OKX key from the panel, with its passphrase. The save is
+    the first live run of the production path: signed reads from the VPS over IPv4 with the
+    explicit User-Agent, the balance read, then `account/config` read for `perm` and `uid`, and
+    the key accepted by the server-verified policy. That key is in the vault for the probes of
+    OKX.4.
