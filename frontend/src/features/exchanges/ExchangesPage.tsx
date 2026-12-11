@@ -13,7 +13,7 @@ import { usePools } from "@/shared/api/pools";
 import { exchangeList, knownPools, poolOn } from "@/shared/credentials/key-state";
 import served from "@/shared/credentials/served-exchanges.json";
 import { exchangeName } from "@/shared/exchanges/exchange-name";
-import { ExchangeWordmark } from "@/shared/exchanges/ExchangeWordmark";
+import { ExchangeLabel } from "@/shared/exchanges/ExchangeMark";
 import { Card } from "@/shared/ui/Card";
 import { InfoButton, InfoText, useInfoDisclosure } from "@/shared/ui/InfoDisclosure";
 import { PageHeader } from "@/shared/ui/PageHeader";
@@ -278,7 +278,7 @@ export function ExchangesPage() {
               className="mt-3 flex flex-col gap-3 rounded-[10px] border border-rule bg-panel p-[22px]"
             >
               <h3 id={`${titleId}-new`} className="flex h-6 items-center font-display text-[15px] font-semibold text-ink">
-                <ExchangeWordmark exchange={chosen} className="h-[15px]" />
+                <ExchangeLabel exchange={chosen} />
               </h3>
               {formOf(chosen, credentials.data)}
             </section>

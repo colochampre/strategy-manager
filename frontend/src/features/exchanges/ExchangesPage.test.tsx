@@ -1297,6 +1297,18 @@ describe("the card chosen in the select (p24.4)", () => {
     expect(binance.closest("table")).toBeNull();
   });
 
+  it("heads the chosen exchange's card with its mark in a tile and its name beside it (exchange-marks S3)", async () => {
+    stub(ok(storedKey("bybit")));
+    mountPage();
+    await cardsDrawn();
+    await pressNewKey();
+
+    choose("binance");
+
+    const heading = within(screen.getByRole("region", { name: "Binance" })).getByRole("heading", { level: 3 });
+    expect([heading.querySelector('[data-mark-tile="true"]') !== null, heading.textContent]).toEqual([true, "Binance"]);
+  });
+
   it("swaps the card when another exchange is chosen", async () => {
     stub(ok(), [disabled("bybit")]);
     mountPage();
