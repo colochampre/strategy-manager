@@ -58,11 +58,13 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
     positions, leverage read and set, the opening with its stop attached, the reduce-only
     close, the order, fill and algo-order lookups by id, and per-item refusals (`sCode`)
     kept apart from "no such order" (`51603`).
-  - [ ] OKX.3b.2 Execution adapter (`OkxFuturesExchangeAdapter`, Bybit's shape: the stop rides
+  - [x] OKX.3b.2 Execution adapter (`OkxFuturesExchangeAdapter`, Bybit's shape: the stop rides
     on the opening): symbol spelling, account and position modes checked before each opening,
     sizing in contracts, isolated leverage set and read back, placement, fills by client
     order id, and which refusals are definitive.
-  - [ ] OKX.3b.3 Stop reading for the stop watcher (`read_stop`, `find_resting_stop`).
+  - [x] OKX.3b.3 Stop reading for the stop watcher (`read_stop`, `find_resting_stop`). Delivered
+    with OKX.3b.2: both are methods of the same `ExchangePort` adapter, which is incomplete
+    without them.
   - [ ] OKX.3b.4 Reconciliation readers (positions and fills), contracts back to base.
   - [ ] OKX.3b.5 Pair catalogue, mark prices for reconciled closes, and the simulated fee rate.
   - [ ] OKX.3b.6 Registration and wiring in `main.py`: OKX becomes tradeable.
@@ -87,6 +89,20 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
     (OKX.6).
   - **D6 The simulated fee rate is 0.0005 taker**, read from `trade-fee` (OKX.1) and charged
     on both legs of the real round trip (OKX.6).
+  - **D7 The stop's `attachAlgoClOrdId` is the opening's 32 hex digits XOR a fixed mask**
+    (`0x5709C0DE…`, repeated to 128 bits). It is found again from the opening's client order id
+    alone, never equals it, and nothing extra is stored. The mask must never change: a stop
+    placed under an older mask could no longer be found.
+  - **D8 Account and position modes refuse with `MarginNotIsolated`**: `acctLv` other than `2`,
+    `posMode` other than `net_mode`, and a held position that is not isolated and net. Each has
+    its own message; neither mode is ever switched.
+  - **D9 A stop that already fired still counts as found** at confirmation (`effective`), so a
+    position the stop flattened is not safety-closed. The stop watcher then reports it fired;
+    `canceled`, `order_failed` and `51603` read as no longer resting.
+  - **D10 Not verified live, as Bybit's `110017` and Binance's `-2022` are not:** the codes read
+    as ambiguous (`50001`, `50004`, `50011`, `50013`, `50026`, `50102`, `50112`, `51149`, besides
+    a 5xx, a 408, a 429 and no answer at all), and `51169` on a reduce-only close read as the
+    position already flat.
 - [x] OKX.4 Write probe from the VPS: set leverage, place and cancel a resting stop, the
   answers for an unknown client order id; recorded before the round trip. Built as
   `backend/scripts/check_okx_write.py` (PR #230). Run twice on 2026-12-11 from the VPS, on
