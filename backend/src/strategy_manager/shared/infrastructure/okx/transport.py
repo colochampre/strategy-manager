@@ -53,6 +53,21 @@ class OkxTransport:
         )
 
 
+def _first_item_refusal(data: Any) -> tuple[str | None, str | None]:
+    """The first row's ``sCode`` and ``sMsg`` when it names a failure.
+
+    An order answered ``code 1`` carries its reason only here. ``sCode`` ``0``
+    is a row that went through (a partial failure, ``code 2``), so it is skipped.
+    """
+    if not isinstance(data, list):
+        return None, None
+    for row in data:
+        if isinstance(row, dict) and str(row.get("sCode") or "0") != SUCCESS_CODE:
+            message = row.get("sMsg")
+            return str(row["sCode"]), str(message) if message else None
+    return None, None
+
+
 async def _send(
     method: str, path: str, call: Callable[[], Awaitable[httpx.Response]]
 ) -> list[Any]:
@@ -74,8 +89,18 @@ async def _send(
 
     code = str(envelope.get("code"))
     if code != SUCCESS_CODE or status is not None:
-        message = redact(str(envelope.get("msg") or f"{method} {path} was refused by OKX"))
-        raise OkxApiError(f"{code} {message}", code=code, http_status=status)
+        item_code, item_message = _first_item_refusal(envelope.get("data"))
+        message = redact(
+            str(envelope.get("msg") or item_message or f"{method} {path} was refused by OKX")
+        )
+        detail = f"{code} {message}" if item_code is None else f"{code} {item_code} {message}"
+        raise OkxApiError(
+            detail,
+            code=code,
+            http_status=status,
+            item_code=item_code,
+            item_message=None if item_message is None else redact(item_message),
+        )
 
     data = envelope.get("data")
     if not isinstance(data, list):

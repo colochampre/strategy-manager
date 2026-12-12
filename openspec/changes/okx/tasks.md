@@ -51,6 +51,42 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
 - [ ] OKX.3b Execution through `VenueExchangeRegistry`: account and position modes read before
   each opening, sizing in contracts, leverage set and read back, isolated margin, order
   placement with the stop attached, fills, stop watcher, reconciliation, pair catalogue.
+  Built as six units, one PR each from `main`, in this order. Nothing trades on OKX until the
+  last one registers the adapter, so each earlier PR merges without changing behaviour.
+  - [x] OKX.3b.1 Trade client and instrument rules (`shared/infrastructure/okx/`): the
+    instrument (`ctVal`, `lotSz`, `minSz`, `tickSz`, `maxMktSz`, state), mark price,
+    positions, leverage read and set, the opening with its stop attached, the reduce-only
+    close, the order, fill and algo-order lookups by id, and per-item refusals (`sCode`)
+    kept apart from "no such order" (`51603`).
+  - [ ] OKX.3b.2 Execution adapter (`OkxFuturesExchangeAdapter`, Bybit's shape: the stop rides
+    on the opening): symbol spelling, account and position modes checked before each opening,
+    sizing in contracts, isolated leverage set and read back, placement, fills by client
+    order id, and which refusals are definitive.
+  - [ ] OKX.3b.3 Stop reading for the stop watcher (`read_stop`, `find_resting_stop`).
+  - [ ] OKX.3b.4 Reconciliation readers (positions and fills), contracts back to base.
+  - [ ] OKX.3b.5 Pair catalogue, mark prices for reconciled closes, and the simulated fee rate.
+  - [ ] OKX.3b.6 Registration and wiring in `main.py`: OKX becomes tradeable.
+
+  Decisions for OKX.3b:
+  - **D1 Sizes stay in the base coin everywhere but at the venue.** `FuturesMarketOrder
+    .base_size`, the ledger and every fill keep base units, as on Bybit and Binance. The OKX
+    client speaks contracts, and the adapter converts through the instrument at that boundary:
+    `contracts = base / ctVal` floored to `lotSz` on the way out, `base = contracts * ctVal` on
+    the way back. A close sized from the ledger is then
+    whole contracts, because its opening was. Only `linear` USDT-settled instruments whose
+    `ctValCcy` is the base coin are served.
+  - **D2 Client order ids are the UUID's 32 hex digits** at OKX (`51000` for the dashed 36,
+    OKX.4); the adapter maps between the two spellings.
+  - **D3 `50123` is a definitive refusal**: the key does not trade that coin (OKX.4). It is
+    never retried as ambiguous, and nothing reaches the venue.
+  - **D4 The stop rides on the opening** (`attachAlgoOrds`, market stop on the mark price), so
+    the adapter is Bybit's shape (`NoAfterFillStop`). A normal close leaves nothing to cancel
+    (OKX.6). A fired stop is read by its `algoClOrdId`, then the fills of each `ordIdList`
+    entry (OKX.6b).
+  - **D5 A position is open when its `pos` is not zero**, never because a row is listed
+    (OKX.6).
+  - **D6 The simulated fee rate is 0.0005 taker**, read from `trade-fee` (OKX.1) and charged
+    on both legs of the real round trip (OKX.6).
 - [x] OKX.4 Write probe from the VPS: set leverage, place and cancel a resting stop, the
   answers for an unknown client order id; recorded before the round trip. Built as
   `backend/scripts/check_okx_write.py` (PR #230). Run twice on 2026-12-11 from the VPS, on
