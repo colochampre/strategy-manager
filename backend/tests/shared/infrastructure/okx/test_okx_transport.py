@@ -252,3 +252,61 @@ async def test_the_default_client_connects_over_ipv4_only() -> None:
 
         assert pool._local_address == IPV4_ONLY
     assert IPV4_ONLY == "0.0.0.0"
+
+
+# --- per-item refusals ---------------------------------------------------------
+
+
+async def test_a_refused_order_keeps_the_per_item_code_and_a_redacted_message() -> None:
+    """OKX answers ``code 1`` with an empty ``msg`` and the reason on the row."""
+    transport, _ = _transport(
+        httpx.Response(
+            200,
+            json={
+                "code": "1",
+                "msg": "",
+                "data": [{"sCode": "51008", "sMsg": f"Insufficient margin for {API_KEY}"}],
+            },
+        )
+    )
+
+    with pytest.raises(OkxApiError) as caught:
+        await transport.post("/api/v5/trade/order", {"instId": "SOL-USDT-SWAP"})
+
+    assert caught.value.code == "1"
+    assert caught.value.item_code == "51008"
+    assert caught.value.item_message == "Insufficient margin for ***"
+    assert API_KEY not in str(caught.value)
+    assert "51008" in str(caught.value)
+
+
+async def test_a_key_that_does_not_trade_the_coin_surfaces_50123_at_http_401() -> None:
+    transport, _ = _transport(
+        httpx.Response(
+            401,
+            json={
+                "code": "1",
+                "msg": "",
+                "data": [{"sCode": "50123", "sMsg": "No trading permission for the Crypto"}],
+            },
+        )
+    )
+
+    with pytest.raises(OkxApiError) as caught:
+        await transport.post("/api/v5/trade/order", {"instId": "SOL-USDT-SWAP"})
+
+    assert caught.value.item_code == "50123"
+    assert caught.value.http_status == 401
+
+
+async def test_an_error_without_rows_has_no_item_code() -> None:
+    transport, _ = _transport(
+        httpx.Response(200, json={"code": "51603", "msg": "Order does not exist", "data": []})
+    )
+
+    with pytest.raises(OkxApiError) as caught:
+        await transport.get("/api/v5/trade/order")
+
+    assert caught.value.code == "51603"
+    assert caught.value.item_code is None
+    assert caught.value.item_message is None
