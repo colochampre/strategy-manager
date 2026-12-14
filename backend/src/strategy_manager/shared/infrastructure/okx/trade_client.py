@@ -48,6 +48,9 @@ SET_LEVERAGE_PATH: Final = "/api/v5/account/set-leverage"
 PLACE_ORDER_PATH: Final = "/api/v5/trade/order"
 ORDER_PATH: Final = "/api/v5/trade/order"
 FILLS_PATH: Final = "/api/v5/trade/fills"
+FILLS_HISTORY_PATH: Final = "/api/v5/trade/fills-history"
+# OKX's own page size ceiling for the fill lists.
+FILLS_PAGE_LIMIT: Final = 100
 ALGO_ORDER_PATH: Final = "/api/v5/trade/order-algo"
 ALGO_HISTORY_PATH: Final = "/api/v5/trade/orders-algo-history"
 ALGO_PENDING_PATH: Final = "/api/v5/trade/orders-algo-pending"
@@ -144,6 +147,16 @@ class OkxFill:
     fee_currency: str
     sub_type: str
     timestamp_ms: int
+    bill_id: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class OkxHeldPosition:
+    """One open row of the account-wide position list: the instrument it is on and
+    what is held there."""
+
+    inst_id: str
+    position: OkxPosition
 
 
 @dataclass(frozen=True, slots=True)
@@ -215,6 +228,77 @@ class OkxTradeClient:
             contracts=_decimal(row, "pos", POSITIONS_PATH),
             margin_mode=str(row.get("mgnMode") or ""),
             position_side=str(row.get("posSide") or ""),
+        )
+
+    async def positions(self) -> list[OkxHeldPosition]:
+        """Every open SWAP position of the account, in one call (reconciliation).
+
+        A row with ``pos`` 0 is dropped: OKX keeps listing a closed position (D5).
+        An unreadable ``pos`` raises rather than reading as flat, as in
+        ``position``. Margin mode and side are kept so a position this system
+        never opens (cross, one side of a hedged account) is still visible.
+        """
+        rows = await self._transport.get(POSITIONS_PATH, {"instType": SWAP})
+        held: list[OkxHeldPosition] = []
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            contracts = _decimal(row, "pos", POSITIONS_PATH)
+            if contracts == 0:
+                continue
+            held.append(
+                OkxHeldPosition(
+                    inst_id=str(row.get("instId") or ""),
+                    position=OkxPosition(
+                        contracts=contracts,
+                        margin_mode=str(row.get("mgnMode") or ""),
+                        position_side=str(row.get("posSide") or ""),
+                    ),
+                )
+            )
+        return held
+
+    async def fills_history(
+        self, inst_id: str, begin_ms: int, end_ms: int, *, max_pages: int
+    ) -> list[OkxFill]:
+        """Every fill of one instrument between ``begin_ms`` and ``end_ms``.
+
+        Reads ``fills-history``, which reaches 3 months back; ``fills`` (used for a
+        single order) reaches only 3 days, too short for a reconciliation window.
+        Pages newest first with ``after`` set to the last ``billId`` until a page
+        comes back shorter than the limit. Bounded by ``max_pages``: silently
+        truncating the list would under-book a close, so the bound RAISES, as
+        Bybit's window read does. ``begin``/``end`` are documented as filters on
+        the fill's ``ts``; that was not confirmed live.
+        """
+        fills: list[OkxFill] = []
+        after = ""
+        for _ in range(max_pages):
+            params = {
+                "instType": SWAP,
+                "instId": inst_id,
+                "begin": str(begin_ms),
+                "end": str(end_ms),
+                "limit": str(FILLS_PAGE_LIMIT),
+            }
+            if after:
+                params["after"] = after
+            rows = [
+                row
+                for row in await self._transport.get(FILLS_HISTORY_PATH, params)
+                if isinstance(row, dict)
+            ]
+            fills.extend(_fill(row, FILLS_HISTORY_PATH) for row in rows)
+            if len(rows) < FILLS_PAGE_LIMIT:
+                return fills
+            after = str(rows[-1].get("billId") or "")
+            if not after:
+                raise OkxApiError(
+                    f"GET {FILLS_HISTORY_PATH} returned a full page with no billId to page on"
+                )
+        raise OkxApiError(
+            f"GET {FILLS_HISTORY_PATH} for {inst_id} did not end within {max_pages} pages of "
+            f"{FILLS_PAGE_LIMIT}; truncating here risks under-booking a close"
         )
 
     async def isolated_leverage(self, inst_id: str) -> Decimal:
@@ -428,21 +512,22 @@ def _optional_decimal(row: Mapping[str, Any], field: str, path: str) -> Decimal 
     return _decimal(row, field, path)
 
 
-def _fill(row: Mapping[str, Any]) -> OkxFill:
+def _fill(row: Mapping[str, Any], path: str = FILLS_PATH) -> OkxFill:
     try:
         timestamp = int(str(row.get("ts") or "0"))
     except ValueError:
-        raise OkxApiError(f"GET {FILLS_PATH} returned an unreadable ts") from None
+        raise OkxApiError(f"GET {path} returned an unreadable ts") from None
     return OkxFill(
         trade_id=str(row.get("tradeId") or ""),
         order_id=str(row.get("ordId") or ""),
         side=str(row.get("side") or ""),
-        price=_decimal(row, "fillPx", FILLS_PATH),
-        contracts=_decimal(row, "fillSz", FILLS_PATH),
-        fee=_optional_decimal(row, "fee", FILLS_PATH) or Decimal(0),
+        price=_decimal(row, "fillPx", path),
+        contracts=_decimal(row, "fillSz", path),
+        fee=_optional_decimal(row, "fee", path) or Decimal(0),
         fee_currency=str(row.get("feeCcy") or ""),
         sub_type=str(row.get("subType") or ""),
         timestamp_ms=timestamp,
+        bill_id=str(row.get("billId") or ""),
     )
 
 

@@ -22,6 +22,7 @@ from strategy_manager.shared.infrastructure.okx.trade_client import (
     OkxAccountModes,
     OkxAlgoOrder,
     OkxFill,
+    OkxHeldPosition,
     OkxOrder,
     OkxPlacedOrder,
     OkxPosition,
@@ -630,6 +631,142 @@ async def test_a_fill_with_an_unreadable_price_is_an_error() -> None:
 
     with pytest.raises(OkxApiError, match="fillPx"):
         await client.fills(INST, "9001")
+
+
+# --- the account's whole position list ----------------------------------------------------
+
+
+async def test_positions_lists_every_open_swap_row_with_its_instrument() -> None:
+    other = _position_row("-2", instId="BTC-USDT-SWAP", mgnMode="cross")
+    client, seen = _client(_ok(_position_row("0.01"), other))
+
+    held = await client.positions()
+
+    assert held == [
+        OkxHeldPosition(
+            INST,
+            OkxPosition(contracts=Decimal("0.01"), margin_mode="isolated", position_side="net"),
+        ),
+        OkxHeldPosition(
+            "BTC-USDT-SWAP",
+            OkxPosition(contracts=Decimal("-2"), margin_mode="cross", position_side="net"),
+        ),
+    ]
+    assert seen[0].method == "GET"
+    assert seen[0].url.path == "/api/v5/account/positions"
+    assert dict(seen[0].url.params) == {"instType": "SWAP"}
+
+
+async def test_positions_drops_a_listed_row_with_zero_contracts() -> None:
+    """D5: OKX keeps listing a closed position as a row with ``pos: "0"``."""
+    closed = _position_row("0", mgnMode="")
+    client, _ = _client(_ok(closed, _position_row("1", instId="X-USDT-SWAP")))
+
+    held = await client.positions()
+
+    assert [h.inst_id for h in held] == ["X-USDT-SWAP"]
+
+
+async def test_positions_with_an_unreadable_pos_is_an_error_never_flat() -> None:
+    client, _ = _client(_ok(_position_row("")))
+
+    with pytest.raises(OkxApiError, match="pos"):
+        await client.positions()
+
+
+async def test_positions_with_no_rows_is_empty() -> None:
+    client, _ = _client(_ok())
+
+    assert await client.positions() == []
+
+
+# --- fills history ------------------------------------------------------------------------
+
+
+def _hist_row(bill_id: str, trade_id: str = "t", **overrides: Any) -> dict[str, Any]:
+    row: dict[str, Any] = {
+        "billId": bill_id,
+        "tradeId": trade_id,
+        "ordId": "9001",
+        "side": "sell",
+        "fillPx": "56.21",
+        "fillSz": "0.01",
+        "fee": "-0.0002",
+        "feeCcy": "USDT",
+        "subType": "2",
+        "ts": "1765454400000",
+    }
+    row.update(overrides)
+    return row
+
+
+async def test_fills_history_asks_for_the_window_and_reads_each_fill() -> None:
+    client, seen = _client(_ok(_hist_row("700", "55")))
+
+    fills = await client.fills_history(INST, 1765000000000, 1765500000000, max_pages=5)
+
+    assert fills == [
+        OkxFill(
+            trade_id="55",
+            order_id="9001",
+            side="sell",
+            price=Decimal("56.21"),
+            contracts=Decimal("0.01"),
+            fee=Decimal("-0.0002"),
+            fee_currency="USDT",
+            sub_type="2",
+            timestamp_ms=1765454400000,
+            bill_id="700",
+        )
+    ]
+    assert seen[0].method == "GET"
+    assert seen[0].url.path == "/api/v5/trade/fills-history"
+    assert dict(seen[0].url.params) == {
+        "instType": "SWAP",
+        "instId": INST,
+        "begin": "1765000000000",
+        "end": "1765500000000",
+        "limit": "100",
+    }
+
+
+async def test_fills_history_pages_with_the_last_bill_id_until_a_short_page() -> None:
+    first = [_hist_row(str(1000 - i), f"a{i}") for i in range(100)]
+    second = [_hist_row("500", "b0"), _hist_row("499", "b1")]
+    client, seen = _client(_ok(*first), _ok(*second))
+
+    fills = await client.fills_history(INST, 1, 2, max_pages=5)
+
+    assert len(fills) == 102
+    assert fills[-1].trade_id == "b1"
+    assert len(seen) == 2
+    assert "after" not in dict(seen[0].url.params)
+    assert dict(seen[1].url.params)["after"] == "901"
+
+
+async def test_fills_history_that_outruns_max_pages_raises_rather_than_truncating() -> None:
+    page = [_hist_row(str(1000 - i), f"a{i}") for i in range(100)]
+    client, seen = _client(_ok(*page), _ok(*page))
+
+    with pytest.raises(OkxApiError, match="2 pages"):
+        await client.fills_history(INST, 1, 2, max_pages=2)
+
+    assert len(seen) == 2
+
+
+async def test_a_full_page_without_a_bill_id_cannot_be_paged() -> None:
+    page = [_hist_row("", f"a{i}") for i in range(100)]
+    client, _ = _client(_ok(*page))
+
+    with pytest.raises(OkxApiError, match="billId"):
+        await client.fills_history(INST, 1, 2, max_pages=5)
+
+
+async def test_a_history_fill_with_an_unreadable_size_is_an_error() -> None:
+    client, _ = _client(_ok(_hist_row("1", fillSz="")))
+
+    with pytest.raises(OkxApiError, match="fillSz"):
+        await client.fills_history(INST, 1, 2, max_pages=5)
 
 
 # --- algo orders -----------------------------------------------------------------------

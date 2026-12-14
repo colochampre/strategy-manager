@@ -158,7 +158,7 @@ class OkxFuturesExchangeAdapter(NoAfterFillStop):
         35): an author who posted a tenth of the market would otherwise open every live
         subscriber at ten times the margin granted.
         """
-        inst_id = _venue_symbol(spec.symbol)
+        inst_id = venue_symbol(spec.symbol)
         await self._require_futures_one_way_account()
         instrument = await self._instrument_or_refuse(inst_id)
         price = await self._client.mark_price(inst_id)
@@ -305,7 +305,7 @@ class OkxFuturesExchangeAdapter(NoAfterFillStop):
         what was opened, and rounding would hide that. It is refused loudly instead, so the
         position is looked at by a person rather than part-closed.
         """
-        inst_id = _venue_symbol(spec.symbol)
+        inst_id = venue_symbol(spec.symbol)
         instrument = await self._instrument_or_refuse(inst_id)
         contracts = instrument.contracts_for(spec.base_size)
         if instrument.base_for(contracts) != spec.base_size:
@@ -393,7 +393,7 @@ class OkxFuturesExchangeAdapter(NoAfterFillStop):
         Fees are charged in USDT on both legs (OKX.6). OKX writes a charge as a negative
         number and the ledger, as on Bybit, as a positive one, so the sign is flipped here.
         """
-        inst_id = _venue_symbol(symbol)
+        inst_id = venue_symbol(symbol)
         order = await self._client.order(inst_id, client_order_id=_to_venue_id(client_order_id))
         if order is None:
             raise OrderNotFound(
@@ -404,7 +404,7 @@ class OkxFuturesExchangeAdapter(NoAfterFillStop):
         if not fills:
             return []
         instrument = await self._client.instrument(inst_id)
-        return [_to_domain_fill(fill, instrument) for fill in fills]
+        return [to_domain_fill(fill, instrument) for fill in fills]
 
     async def find_resting_stop(self, client_order_id: str, symbol: str) -> RestingStop | None:
         """The stop that rode on the opening placed under ``client_order_id``: found by
@@ -450,7 +450,7 @@ class OkxFuturesExchangeAdapter(NoAfterFillStop):
         ``ExchangeError`` and a failure whose outcome is unknown propagates, so the stop
         stays ``RESTING`` and the next tick asks again.
         """
-        inst_id = _venue_symbol(stop.symbol)
+        inst_id = venue_symbol(stop.symbol)
         try:
             algo = await self._client.algo_order(_stop_id_for(_to_venue_id(parent_client_order_id)))
             if algo is None or algo.state in _ENDED_UNFIRED:
@@ -473,15 +473,16 @@ class OkxFuturesExchangeAdapter(NoAfterFillStop):
         fills: list[Fill] = []
         for order_id in algo.order_ids:
             fills.extend(
-                _to_domain_fill(fill, instrument)
+                to_domain_fill(fill, instrument)
                 for fill in await self._client.fills(inst_id, order_id)
             )
         placed = algo.order_ids[0] if algo.order_ids else stop.venue_stop_id or algo.algo_id
         return StopFired(exchange_order_id=placed, fills=fills)
 
 
-def _venue_symbol(symbol: str) -> str:
-    """What OKX calls this market.
+def venue_symbol(symbol: str) -> str:
+    """What OKX calls this market. Public because the reconciliation readers ask the
+    venue in the same spelling the adapter orders in.
 
     A TradingView alert charted on OKX sends ``STXUSDT.P``: the ``.P`` is TradingView's
     perpetual suffix and the market is concatenated. OKX lists it as ``STX-USDT-SWAP``, a
@@ -572,8 +573,9 @@ def _is_definitive_rejection(error: OkxApiError) -> bool:
     return status is not None and 400 <= status < 500
 
 
-def _to_domain_fill(fill: OkxFill, instrument: OkxInstrument) -> Fill:
-    """An OKX fill reports its size in contracts and its fee as a negative charge."""
+def to_domain_fill(fill: OkxFill, instrument: OkxInstrument) -> Fill:
+    """An OKX fill reports its size in contracts and its fee as a negative charge.
+    Public so the reconciliation fill reader books with the very same conversion."""
     return Fill(
         exchange_order_id=fill.order_id,
         exchange_fill_id=fill.trade_id,
