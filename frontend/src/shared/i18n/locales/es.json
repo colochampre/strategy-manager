@@ -1517,13 +1517,24 @@
         "p1": "La clave que vincule necesita permiso para operar futuros. Una clave con permiso de retiro se rechaza: la app nunca retira fondos y no guarda una clave que podría hacerlo. Una clave de solo lectura se acepta con un aviso, pero con ella no se abre ninguna operación real.",
         "p2": "Tiene una sola clave por exchange: vincular otra reemplaza la anterior, y no puede hacerlo mientras tenga posiciones reales abiertas en ese exchange.",
         "binance": "La app no puede leer los permisos de la clave desde su servidor: los confirma usted al vincularla.",
-        "bybit": "La app lee los permisos de la clave al vincularla."
+        "bybit": "La app lee los permisos de la clave al vincularla.",
+        "okx": "Vincúlela con la frase de contraseña (passphrase) que eligió al crear la clave. La app lee entonces los permisos de la clave."
       },
       "keyIp": {
         "title": "Restrinja la clave a la IP del servidor",
         "p1": "Al crear la clave, permita solo la IP <num>{{ip}}</num>: es la del servidor de la app, desde donde salen todas sus lecturas y sus órdenes. Con cualquier otra IP, incluida la suya, el exchange las rechaza.",
         "p2": "Además, una clave restringida no le sirve a nadie que la obtenga: solo funciona desde el servidor.",
         "bybit": "Una clave sin restricción de IP vence a los 3 meses."
+      },
+      "okxCrypto": {
+        "title": "Agregue la moneda de cada par a la lista Crypto de la clave",
+        "p1": "En OKX la clave tiene una lista Crypto, y solo puede operar las monedas que estén en ella. Agregue la moneda de cada par que operen sus estrategias: SOL para SOLUSDT, por ejemplo.",
+        "p2": "La lista no puede quedar vacía. OKX rechaza las órdenes de una moneda que no esté en ella, aunque la clave pueda operar. Si se suscribe a una estrategia con un par nuevo, agregue su moneda antes de la próxima señal de la estrategia."
+      },
+      "okxMode": {
+        "title": "Ponga la cuenta en modo Futures",
+        "p1": "La app opera OKX en modo de cuenta Futures y en modo de posición unidireccional (Net). Lee los dos antes de cada apertura y nunca los cambia: si alguno es distinto, la apertura se rechaza.",
+        "p2": "El margen aislado no necesita ningún ajuste en la cuenta: la app lo pide en cada orden."
       },
       "alertsExpire": {
         "title": "Las alertas de TradingView vencen",

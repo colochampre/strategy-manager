@@ -67,6 +67,8 @@ const EXCHANGE_TITLES_EN = [
   "Use a sub-account for the app",
   "A key that trades and does not withdraw",
   "Restrict the key to the server's IP",
+  "Add the coin of every pair to the key's Crypto list",
+  "Put the account in Futures mode",
   "Keep the account in one-way mode",
   "Use isolated margin across the account",
   "Move what you deposit to the Unified Account",
@@ -132,7 +134,7 @@ describe("who sees which card", () => {
 });
 
 describe("the recommendations", () => {
-  it("lists the eight of the exchange account, in order, then the two of the author, then the five of payments", async () => {
+  it("lists the ten of the exchange account, in order, then the two of the author, then the five of payments", async () => {
     serve([strategy()]);
     open();
     await authorReady();
@@ -141,7 +143,7 @@ describe("the recommendations", () => {
     EXCHANGE_TITLES_EN.concat(AUTHOR_TITLES_EN, PAYMENT_TITLES_EN).forEach((title, index) => {
       expect(titles[index], title).toContain(title);
     });
-    expect(titles).toHaveLength(15);
+    expect(titles).toHaveLength(17);
   });
 
   it("gives the IP to restrict the key to, the server's, for every exchange, and says a Bybit key without it expires", async () => {
@@ -188,20 +190,40 @@ describe("the recommendations", () => {
     open();
     await authorReady();
 
-    const tags = (title: RegExp) => within(screen.getByRole("button", { name: title })).queryAllByText(/^(Binance|Bybit|All|TradingView)$/).map((node) => node.textContent);
+    const tags = (title: RegExp) => within(screen.getByRole("button", { name: title })).queryAllByText(/^(Binance|Bybit|OKX|All|TradingView)$/).map((node) => node.textContent);
     expect(within(screen.getByRole("button", { name: /^Use a sub-account/ })).getByText("Recommended")).toBeInTheDocument();
-    expect(tags(/^Use a sub-account/)).toEqual(["Binance", "Bybit"]);
-    expect(tags(/^No sub-account/)).toEqual(["Binance", "Bybit"]);
-    expect(tags(/^Two strategies/)).toEqual(["Binance", "Bybit"]);
-    expect(tags(/^Keep the account/)).toEqual(["Binance", "Bybit"]);
+    expect(tags(/^Use a sub-account/)).toEqual(["Binance", "Bybit", "OKX"]);
+    expect(tags(/^No sub-account/)).toEqual(["Binance", "Bybit", "OKX"]);
+    expect(tags(/^Two strategies/)).toEqual(["Binance", "Bybit", "OKX"]);
+    expect(tags(/^Keep the account/)).toEqual(["Binance", "Bybit", "OKX"]);
     expect(tags(/^Use isolated margin/)).toEqual(["Bybit"]);
     expect(tags(/^Move what you deposit/)).toEqual(["Bybit"]);
+    expect(tags(/^Add the coin of every pair/)).toEqual(["OKX"]);
+    expect(tags(/^Put the account in Futures mode/)).toEqual(["OKX"]);
     expect(tags(/^A key that trades/)).toEqual(["All"]);
     expect(tags(/^TradingView alerts expire/)).toEqual(["TradingView"]);
     expect(tags(/^Widening the stop/)).toEqual(["All"]);
     expect(within(screen.getByRole("button", { name: /^No sub-account/ })).queryByText("Recommended")).not.toBeInTheDocument();
     expect(within(screen.getByRole("button", { name: /^Restrict the key/ })).queryByText("Recommended")).toBeInTheDocument();
     expect(within(screen.getByRole("button", { name: /^A key that trades/ })).queryByText("Recommended")).not.toBeInTheDocument();
+  });
+
+  it("says what an OKX account needs: the Crypto list that cannot be empty, and Futures mode in one-way", async () => {
+    serve([]);
+    open();
+
+    await screen.findByRole("heading", { level: 2, name: "Your exchange account" });
+    const crypto = bodyOf(/^Add the coin of every pair/);
+    expect(crypto).toHaveTextContent(
+      "On OKX the key has a Crypto list, and it can only trade the coins on it. Add the coin of every pair your strategies trade: SOL for SOLUSDT, for example.",
+    );
+    expect(crypto).toHaveTextContent("The list cannot be left empty. OKX refuses the orders of a coin that is not on it, even if the key can trade.");
+    const mode = bodyOf(/^Put the account in Futures mode/);
+    expect(mode).toHaveTextContent("The app trades OKX in Futures account mode and in one-way position mode (Net).");
+    expect(mode).toHaveTextContent("It reads both before every opening and never changes them: if either is different, the opening is rejected.");
+    expect(bodyOf(/^A key that trades/)).toHaveTextContent(
+      "Link it with the passphrase you chose when you created the key. The app reads the key's permissions then.",
+    );
   });
 
   it("gives the sub-account its per-exchange notes", async () => {
@@ -245,6 +267,8 @@ describe("the recommendations", () => {
       "Pase a la Cuenta Unificada lo que deposite",
       "Una clave que opere y que no retire",
       "Restrinja la clave a la IP del servidor",
+      "Agregue la moneda de cada par a la lista Crypto de la clave",
+      "Ponga la cuenta en modo Futures",
       "Las alertas de TradingView vencen",
       "Ampliar el stop baja el apalancamiento de sus suscriptores",
     ]) {
@@ -281,7 +305,7 @@ describe("the payment guide (PP.6, S9)", () => {
     EXCHANGE_TITLES_EN.concat(PAYMENT_TITLES_EN).forEach((title, index) => {
       expect(titles[index], title).toContain(title);
     });
-    expect(titles).toHaveLength(13);
+    expect(titles).toHaveLength(15);
   });
 
   it("tags the network entry with both networks, and the rest with every network", async () => {

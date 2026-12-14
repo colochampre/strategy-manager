@@ -1517,13 +1517,24 @@
         "p1": "The key you link needs permission to trade futures. A key with withdrawal permission is rejected: the app never withdraws funds and does not store a key that could. A read-only key is accepted with a warning, but no real trade is opened with it.",
         "p2": "You have one key per exchange: linking another replaces the previous one, and you cannot do it while you have real open positions on that exchange.",
         "binance": "The app cannot read the key's permissions from its server: you confirm them when you link it.",
-        "bybit": "The app reads the key's permissions when you link it."
+        "bybit": "The app reads the key's permissions when you link it.",
+        "okx": "Link it with the passphrase you chose when you created the key. The app reads the key's permissions then."
       },
       "keyIp": {
         "title": "Restrict the key to the server's IP",
         "p1": "When you create the key, allow only the IP <num>{{ip}}</num>: it is the app's server, which sends every read and every order of yours. With any other IP, your own included, the exchange refuses them.",
         "p2": "A restricted key is also useless to anyone who gets hold of it: it works only from the server.",
         "bybit": "A key without an IP restriction expires after 3 months."
+      },
+      "okxCrypto": {
+        "title": "Add the coin of every pair to the key's Crypto list",
+        "p1": "On OKX the key has a Crypto list, and it can only trade the coins on it. Add the coin of every pair your strategies trade: SOL for SOLUSDT, for example.",
+        "p2": "The list cannot be left empty. OKX refuses the orders of a coin that is not on it, even if the key can trade. If you subscribe to a strategy with a new pair, add its coin before the strategy's next signal."
+      },
+      "okxMode": {
+        "title": "Put the account in Futures mode",
+        "p1": "The app trades OKX in Futures account mode and in one-way position mode (Net). It reads both before every opening and never changes them: if either is different, the opening is rejected.",
+        "p2": "Isolated margin needs no setting on the account: the app asks for it on each order."
       },
       "alertsExpire": {
         "title": "TradingView alerts expire",

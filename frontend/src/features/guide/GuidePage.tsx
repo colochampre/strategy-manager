@@ -24,6 +24,7 @@ const TAG = "inline-flex h-[22px] items-center rounded-md border border-rule bg-
 const TAG_TONE: Record<GuideTag, string> = {
   binance: "text-brand-binance",
   bybit: "text-brand-bybit",
+  okx: "text-ink-2",
   all: "text-ink-2",
   tradingview: "text-ink-2",
   tron: "text-ink-2",
@@ -36,7 +37,7 @@ const NETWORK_OF_TAG = { tron: "TRON", bsc: "BSC" } as const;
 function Tag({ tag, className }: { tag: GuideTag; className?: string }) {
   const { t, i18n } = useTranslation();
   const label =
-    tag === "binance" || tag === "bybit"
+    tag === "binance" || tag === "bybit" || tag === "okx"
       ? exchangeName(t, i18n, tag)
       : tag === "tron" || tag === "bsc"
         ? t(`plan.network.${NETWORK_OF_TAG[tag]}`)

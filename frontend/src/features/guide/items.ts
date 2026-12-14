@@ -7,8 +7,10 @@ import {
   Gauge,
   Globe,
   KeyRound,
+  ListChecks,
   Network,
   Scale,
+  Settings2,
   Shield,
   SlidersHorizontal,
   TrendingUp,
@@ -18,7 +20,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 
 /** Who a recommendation applies to: an exchange, every exchange or network, TradingView, or a payment network. */
-export type GuideTag = "binance" | "bybit" | "all" | "tradingview" | "tron" | "bsc";
+export type GuideTag = "binance" | "bybit" | "okx" | "all" | "tradingview" | "tron" | "bsc";
 
 /** One piece of a recommendation's body: a paragraph, or a bulleted list. Each is a key under `guide.items.<id>`. */
 export type GuideBlock = { kind: "p"; key: string } | { kind: "ul"; keys: readonly string[] };
@@ -32,7 +34,7 @@ export interface GuideEntry {
   tags: readonly GuideTag[];
   blocks: readonly GuideBlock[];
   /** The exchanges that have a note of their own under the body (`.gi-v`). */
-  notes?: readonly ("binance" | "bybit")[];
+  notes?: readonly ("binance" | "bybit" | "okx")[];
 }
 
 /**
@@ -45,7 +47,7 @@ export const EXCHANGE_ENTRIES: readonly GuideEntry[] = [
     id: "subaccount",
     icon: Wallet,
     recommended: true,
-    tags: ["binance", "bybit"],
+    tags: ["binance", "bybit", "okx"],
     blocks: [{ kind: "p", key: "p1" }, { kind: "ul", keys: ["l1", "l2"] }, { kind: "p", key: "p2" }],
     notes: ["binance", "bybit"],
   },
@@ -57,7 +59,7 @@ export const EXCHANGE_ENTRIES: readonly GuideEntry[] = [
       { kind: "p", key: "p1" },
       { kind: "p", key: "p2" },
     ],
-    notes: ["binance", "bybit"],
+    notes: ["binance", "bybit", "okx"],
   },
   {
     id: "keyIp",
@@ -71,9 +73,27 @@ export const EXCHANGE_ENTRIES: readonly GuideEntry[] = [
     notes: ["bybit"],
   },
   {
+    id: "okxCrypto",
+    icon: ListChecks,
+    tags: ["okx"],
+    blocks: [
+      { kind: "p", key: "p1" },
+      { kind: "p", key: "p2" },
+    ],
+  },
+  {
+    id: "okxMode",
+    icon: Settings2,
+    tags: ["okx"],
+    blocks: [
+      { kind: "p", key: "p1" },
+      { kind: "p", key: "p2" },
+    ],
+  },
+  {
     id: "oneWay",
     icon: SlidersHorizontal,
-    tags: ["binance", "bybit"],
+    tags: ["binance", "bybit", "okx"],
     blocks: [
       { kind: "p", key: "p1" },
       { kind: "p", key: "p2" },
@@ -84,13 +104,13 @@ export const EXCHANGE_ENTRIES: readonly GuideEntry[] = [
   {
     id: "samePair",
     icon: TrendingUp,
-    tags: ["binance", "bybit"],
+    tags: ["binance", "bybit", "okx"],
     blocks: [{ kind: "p", key: "p1" }, { kind: "ul", keys: ["l1", "l2"] }, { kind: "p", key: "p2" }],
   },
   {
     id: "noSubaccount",
     icon: TriangleAlert,
-    tags: ["binance", "bybit"],
+    tags: ["binance", "bybit", "okx"],
     blocks: [
       { kind: "p", key: "p1" },
       { kind: "p", key: "p2" },
