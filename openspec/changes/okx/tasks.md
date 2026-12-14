@@ -65,7 +65,7 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
   - [x] OKX.3b.3 Stop reading for the stop watcher (`read_stop`, `find_resting_stop`). Delivered
     with OKX.3b.2: both are methods of the same `ExchangePort` adapter, which is incomplete
     without them.
-  - [ ] OKX.3b.4 Reconciliation readers (positions and fills), contracts back to base.
+  - [x] OKX.3b.4 Reconciliation readers (positions and fills), contracts back to base.
   - [ ] OKX.3b.5 Pair catalogue, mark prices for reconciled closes, and the simulated fee rate.
   - [ ] OKX.3b.6 Registration and wiring in `main.py`: OKX becomes tradeable.
 
@@ -103,6 +103,15 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
     as ambiguous (`50001`, `50004`, `50011`, `50013`, `50026`, `50102`, `50112`, `51149`, besides
     a 5xx, a 408, a 429 and no answer at all), and `51169` on a reduce-only close read as the
     position already flat.
+  - **D11 The reconciliation readers report `STXUSDT`, never `STX-USDT-SWAP`.** The ledger
+    keeps the alert's spelling, and reconciliation matches both sides by `market_key`, which
+    strips only `.P` and `_PERP`; OKX's own name would never meet a ledger row. The fill reader
+    asks OKX in its spelling and answers in the bare one.
+  - **D12 Venue fills are read from `fills-history`** (three months back, where `fills` keeps
+    three days), paged newest first with `after` set to the last `billId`, 100 per page, and
+    bounded by `max_pages` as on Bybit. Not verified live: that `begin`/`end` filter on the
+    fill's time, the paging, and whether the window's edges are inclusive. A read-only probe
+    over the OKX.6 fills settles all three.
 - [x] OKX.4 Write probe from the VPS: set leverage, place and cancel a resting stop, the
   answers for an unknown client order id; recorded before the round trip. Built as
   `backend/scripts/check_okx_write.py` (PR #230). Run twice on 2026-12-11 from the VPS, on
