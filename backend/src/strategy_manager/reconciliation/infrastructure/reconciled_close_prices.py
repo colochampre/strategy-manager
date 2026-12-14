@@ -22,10 +22,12 @@ from decimal import Decimal
 
 import httpx
 
+from strategy_manager.execution.infrastructure.okx_futures_exchange import venue_symbol
 from strategy_manager.execution.infrastructure.venue_mark_prices import (
     BinancePublicMarkPrices,
     BybitPublicMarkPrices,
     MarkPriceSource,
+    OkxPublicMarkPrices,
 )
 from strategy_manager.reconciliation.application.ports import ClosePriceReadError
 from strategy_manager.shared.config import Settings
@@ -37,6 +39,10 @@ from strategy_manager.shared.infrastructure.bybit import mark_price_kline as byb
 from strategy_manager.shared.infrastructure.bybit.catalogue_pages import LINEAR
 from strategy_manager.shared.infrastructure.bybit.errors import BybitError
 from strategy_manager.shared.infrastructure.bybit.transport import BybitPublicTransport
+from strategy_manager.shared.infrastructure.okx import mark_price as okx_prices
+from strategy_manager.shared.infrastructure.okx.errors import OkxError
+from strategy_manager.shared.infrastructure.okx.http import okx_http_client
+from strategy_manager.shared.infrastructure.okx.transport import OkxPublicTransport
 
 _MINUTE_MS = 60_000
 
@@ -57,6 +63,7 @@ class PublicReconciledClosePrices:
         *,
         bybit_base_url: str,
         binance_base_url: str,
+        okx_base_url: str | None = None,
         timeout_seconds: float,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
@@ -72,12 +79,20 @@ class PublicReconciledClosePrices:
                 binance_base_url, timeout_seconds, transport
             ),
         }
+        # OKX is served only when a host is given: an exchange nobody configured is
+        # "not served", never a default host.
+        if okx_base_url is not None:
+            self._base_urls[Exchange.OKX.value] = okx_base_url
+            self._marks[Exchange.OKX.value] = OkxPublicMarkPrices(
+                okx_base_url, timeout_seconds, transport
+            )
 
     @classmethod
     def from_settings(cls, settings: Settings) -> "PublicReconciledClosePrices":
         return cls(
             bybit_base_url=settings.bybit_base_url,
             binance_base_url=settings.binance_futures_base_url,
+            okx_base_url=settings.okx_base_url,
             timeout_seconds=max(settings.bybit_timeout_seconds, settings.binance_timeout_seconds),
         )
 
@@ -85,6 +100,8 @@ class PublicReconciledClosePrices:
         base_url = self._served(exchange)
         start = _minute_start_ms(minute_start)
         end = start + _MINUTE_MS - 1
+        if exchange == Exchange.OKX.value:
+            return await self._okx_candle_close(base_url, market, start)
         try:
             async with httpx.AsyncClient(
                 base_url=base_url, timeout=self._timeout_seconds, transport=self._transport
@@ -118,11 +135,40 @@ class PublicReconciledClosePrices:
                 f"{exchange} mark-price candle of {market} at {start} could not be read: {exc}"
             ) from exc
 
+    async def _okx_candle_close(self, base_url: str, market: str, start: int) -> Decimal:
+        """The close of OKX's 1-minute mark-price candle starting at ``start``.
+
+        ``after`` is the END of the asked minute, because on OKX it returns records
+        OLDER than the timestamp (newest first), the reverse of what the name
+        suggests; ``limit=1`` then yields that very minute, and the parser refuses
+        any other. Not verified live. Unlike Binance and Bybit, which take a
+        window, OKX takes one bound, so no ``end`` is sent.
+        """
+        inst_id = venue_symbol(market)
+        try:
+            async with okx_http_client(
+                base_url=base_url, timeout_seconds=self._timeout_seconds, transport=self._transport
+            ) as http:
+                data = await OkxPublicTransport(http).get(
+                    okx_prices.MARK_PRICE_CANDLES_PATH,
+                    {
+                        "instId": inst_id,
+                        "bar": "1m",
+                        "after": str(start + _MINUTE_MS),
+                        "limit": "1",
+                    },
+                )
+            return okx_prices.parse_candle_close(data, inst_id, start)
+        except (OkxError, httpx.HTTPError) as exc:
+            raise ClosePriceReadError(
+                f"okx mark-price candle of {market} at {start} could not be read: {exc}"
+            ) from exc
+
     async def mark_price(self, exchange: str, market: str) -> Decimal:
         self._served(exchange)
         try:
             return await self._marks[exchange].mark_price(market)
-        except (BinanceError, BybitError, httpx.HTTPError) as exc:
+        except (BinanceError, BybitError, OkxError, httpx.HTTPError) as exc:
             raise ClosePriceReadError(
                 f"{exchange} mark price of {market} could not be read: {exc}"
             ) from exc

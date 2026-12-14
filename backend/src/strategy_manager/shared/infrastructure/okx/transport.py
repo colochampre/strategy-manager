@@ -106,3 +106,21 @@ async def _send(
     if not isinstance(data, list):
         raise OkxApiError(f"{method} {path} returned no data list")
     return data
+
+
+class OkxPublicTransport:
+    """The unsigned half: market data needs no key, so it takes none.
+
+    Its constructor takes an HTTP client and nothing else, the property the
+    pair catalogue's structural test relies on: a process that builds this has
+    no way to sign. The envelope is unwrapped, and every failure becomes
+    ``OkxApiError``, exactly as on the signed side.
+    """
+
+    def __init__(self, http: httpx.AsyncClient) -> None:
+        self._http = http
+
+    async def get(self, path: str, params: Mapping[str, str] | None = None) -> list[Any]:
+        return await _send(
+            "GET", path, lambda: self._http.get(path, params=dict(params or {}))
+        )

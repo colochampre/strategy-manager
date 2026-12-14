@@ -56,6 +56,9 @@ from strategy_manager.shared.infrastructure.binance.transport import BinancePubl
 from strategy_manager.shared.infrastructure.bybit.errors import BybitApiError
 from strategy_manager.shared.infrastructure.bybit.public_catalogue import BybitPublicCatalogue
 from strategy_manager.shared.infrastructure.bybit.transport import BybitPublicTransport
+from strategy_manager.shared.infrastructure.okx.http import okx_http_client
+from strategy_manager.shared.infrastructure.okx.public_catalogue import OkxPublicCatalogue
+from strategy_manager.shared.infrastructure.okx.transport import OkxPublicTransport
 from strategy_manager.strategies.application.ports import PoolKey
 from strategy_manager.strategies.domain.pair_catalog import (
     PairCatalogNotServed,
@@ -64,7 +67,7 @@ from strategy_manager.strategies.domain.pair_catalog import (
 
 logger = logging.getLogger(__name__)
 
-__all__ = ["CatalogueSource", "PerpetualSymbolSource", "VenuePairCatalog"]
+__all__ = ["CatalogueSource", "OkxPairSource", "PerpetualSymbolSource", "VenuePairCatalog"]
 
 
 class PerpetualSymbolSource(Protocol):
@@ -210,6 +213,35 @@ class _BybitSource:
             base_url=self._base_url, timeout=self._timeout_seconds, transport=self._transport
         ) as http:
             catalogue = BybitPublicCatalogue(BybitPublicTransport(http), monotonic=self._monotonic)
+            return await catalogue.tradable_perpetuals(settlement_currency)
+
+
+class OkxPairSource:
+    """One public OKX swap read per call, same lifetime rule. Built on
+    ``okx_http_client`` (IPv4 only, explicit User-Agent) and the unsigned
+    transport. Not yet registered in ``VenuePairCatalog.for_settings``: that
+    registration is what makes OKX pairs visible, and it belongs to the wiring
+    step (``("okx", "usdt-m"): CatalogueSource(OkxPairSource(...), OkxApiError)``)."""
+
+    def __init__(
+        self,
+        base_url: str,
+        timeout_seconds: float,
+        transport: httpx.AsyncBaseTransport | None,
+        monotonic: Callable[[], float],
+    ) -> None:
+        self._base_url = base_url
+        self._timeout_seconds = timeout_seconds
+        self._transport = transport
+        self._monotonic = monotonic
+
+    async def tradable_perpetuals(self, settlement_currency: str) -> tuple[str, ...]:
+        async with okx_http_client(
+            base_url=self._base_url,
+            timeout_seconds=self._timeout_seconds,
+            transport=self._transport,
+        ) as http:
+            catalogue = OkxPublicCatalogue(OkxPublicTransport(http), monotonic=self._monotonic)
             return await catalogue.tradable_perpetuals(settlement_currency)
 
 

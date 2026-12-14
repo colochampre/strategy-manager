@@ -66,8 +66,11 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
     with OKX.3b.2: both are methods of the same `ExchangePort` adapter, which is incomplete
     without them.
   - [x] OKX.3b.4 Reconciliation readers (positions and fills), contracts back to base.
-  - [ ] OKX.3b.5 Pair catalogue, mark prices for reconciled closes, and the simulated fee rate.
-  - [ ] OKX.3b.6 Registration and wiring in `main.py`: OKX becomes tradeable.
+  - [x] OKX.3b.5 Pair catalogue, mark prices for reconciled closes, and the simulated fee rate
+    (the rate moved to OKX.3b.6, D14). The catalogue source is built but not registered.
+  - [ ] OKX.3b.6 Registration and wiring in `main.py`: OKX becomes tradeable. It registers the
+    adapter, the reconciliation readers, the simulated exchange and its fee rate, and the pair
+    catalogue source, which is what shows OKX pairs to users.
 
   Decisions for OKX.3b:
   - **D1 Sizes stay in the base coin everywhere but at the venue.** `FuturesMarketOrder
@@ -112,6 +115,13 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
     bounded by `max_pages` as on Bybit. Not verified live: that `begin`/`end` filter on the
     fill's time, the paging, and whether the window's edges are inclusive. A read-only probe
     over the OKX.6 fills settles all three.
+  - **D13 Mark prices come from public endpoints:** the current mark from `public/mark-price`,
+    a past minute's from `market/mark-price-candles` (`bar=1m`, `after` set to the minute's end,
+    `limit=1`; `after` returns OLDER records). A candle of any other minute is refused. Not
+    verified live, and the same read-only probe can cover it.
+  - **D14 The simulated fee rate waits for the wiring.** The simulated exchanges built at
+    startup must match the fee table exactly, and they are built for Bybit and Binance only, so
+    OKX's `0.0005` enters the table in OKX.3b.6 together with its simulated exchange.
 - [x] OKX.4 Write probe from the VPS: set leverage, place and cancel a resting stop, the
   answers for an unknown client order id; recorded before the round trip. Built as
   `backend/scripts/check_okx_write.py` (PR #230). Run twice on 2026-12-11 from the VPS, on

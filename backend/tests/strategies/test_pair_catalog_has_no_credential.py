@@ -20,12 +20,14 @@ import pytest
 
 import strategy_manager.shared.infrastructure.binance.public_catalogue as binance_catalogue
 import strategy_manager.shared.infrastructure.bybit.public_catalogue as bybit_catalogue
+import strategy_manager.shared.infrastructure.okx.public_catalogue as okx_catalogue
 import strategy_manager.strategies.infrastructure.pair_catalog as pair_catalog
 import strategy_manager.strategies.infrastructure.pair_catalog_router as pair_catalog_router
 
 _GUARDED = {
     "bybit/public_catalogue.py": bybit_catalogue,
     "binance/public_catalogue.py": binance_catalogue,
+    "okx/public_catalogue.py": okx_catalogue,
     "strategies/infrastructure/pair_catalog.py": pair_catalog,
     "strategies/infrastructure/pair_catalog_router.py": pair_catalog_router,
 }
@@ -42,6 +44,9 @@ _FORBIDDEN_NAMES = frozenset(
         "BinanceCredentials",
         "BybitTransport",
         "BinanceTransport",
+        "OkxSigner",
+        "OkxCredentials",
+        "OkxTransport",
         "EnvelopeCipher",
         "SqlAlchemyCredentialVault",
         "ExchangeCredential",
