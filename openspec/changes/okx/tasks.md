@@ -112,13 +112,12 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
     asks OKX in its spelling and answers in the bare one.
   - **D12 Venue fills are read from `fills-history`** (three months back, where `fills` keeps
     three days), paged newest first with `after` set to the last `billId`, 100 per page, and
-    bounded by `max_pages` as on Bybit. Not verified live: that `begin`/`end` filter on the
-    fill's time, the paging, and whether the window's edges are inclusive. A read-only probe
-    over the OKX.6 fills settles all three.
+    bounded by `max_pages` as on Bybit. Verified live in OKX.6c: `begin`/`end` filter on the
+    fill's `ts`, both edges are inclusive, and `after` set to a `billId` pages older.
   - **D13 Mark prices come from public endpoints:** the current mark from `public/mark-price`,
     a past minute's from `market/mark-price-candles` (`bar=1m`, `after` set to the minute's end,
-    `limit=1`; `after` returns OLDER records). A candle of any other minute is refused. Not
-    verified live, and the same read-only probe can cover it.
+    `limit=1`; `after` returns OLDER records). A candle of any other minute is refused. Verified
+    live in OKX.6c: both parse, and the candle returned is the minute asked.
   - **D14 The simulated fee rate waits for the wiring.** The simulated exchanges built at
     startup must match the fee table exactly, and they are built for Bybit and Binance only, so
     OKX's `0.0005` enters the table in OKX.3b.6 together with its simulated exchange.
@@ -250,7 +249,7 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
   It never closes over a fired stop; one that has not fired in time is closed at market and
   the run ends STOP DID NOT FIRE (exit 2). Guards and cleanup are the round trip's, now shared
   through `Trader` in `check_okx_round_trip.py`.
-- [ ] OKX.6c History probe (`backend/scripts/check_okx_history.py`), GET-only, before OKX.3b.6
+- [x] OKX.6c History probe (`backend/scripts/check_okx_history.py`), GET-only, before OKX.3b.6
   wires the readers. It checks D12 and D13 against the venue:
   - that `fills-history` drops fills outside `begin`/`end`, and whether a fill exactly at
     either edge is kept;
@@ -259,6 +258,18 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
 
   It uses the OKX.6 and OKX.6b fills on SOL. Exit 0 means all passed, 1 that a check failed,
   and 2 that there were too few fills to tell.
+
+  Run on the VPS on 2026-12-14 at `main` `a6be1251`: every check passed (exit 0).
+  - **Catalogue.** The public listing served SOLUSDT among 552 USDT perpetuals.
+  - **Mark price.** It read 56.96. The candle five minutes back closed at 56.82, for the minute
+    asked.
+  - **Fills.** `fills-history` returned the four SOL fills of OKX.6 and OKX.6b over a 90-day
+    window, newest first: `subType` 1 for the openings and 2 for the closes, 0.01 contracts
+    each, and a negative fee in USDT on every leg.
+  - **Edges.** Both are inclusive: a fill exactly at `begin` or at `end` is kept, and one 1 ms
+    outside is dropped.
+  - **Paging.** With `limit=1`, `after` set to the newest fill's `billId` returned the next
+    older fill.
 - [ ] OKX.8 Guide: OKX among the guide's exchanges, with it the key's note that its "Crypto"
   list must hold the coin of every pair the user's subscribed strategies trade, or OKX
   refuses those orders (OKX.4). Delivered with OKX.3b: until OKX executes, the guide's
