@@ -20,12 +20,14 @@ import pytest
 
 from strategy_manager.execution.domain.market_symbol import market_key
 from strategy_manager.shared.config import Settings, get_settings
+from strategy_manager.shared.infrastructure.okx.errors import OkxApiError
 from strategy_manager.strategies.domain.pair_catalog import (
     PairCatalogNotServed,
     PairCatalogUnavailable,
 )
 from strategy_manager.strategies.infrastructure.pair_catalog import (
     CatalogueSource,
+    OkxPairSource,
     VenuePairCatalog,
 )
 from tests.shared.infrastructure.binance.test_futures_rules import AAVE
@@ -39,6 +41,78 @@ PIONEX_SPOT = ("pionex", "spot", "USDT")
 
 LOGGER_NAME = "strategy_manager.strategies.infrastructure.pair_catalog"
 SECRET_URL = "https://api.bybit.com/v5/market/instruments-info?category=linear"
+
+
+class TestOkxSource:
+    """OKX's source is built and pinned here, and deliberately NOT registered in
+    ``for_settings`` (OKX.3b.6 does that), so no user sees an OKX pair yet."""
+
+    OKX_USDT = ("okx", "usdt-m", "USDT")
+
+    @staticmethod
+    def _row(inst_id: str, **overrides: Any) -> dict[str, Any]:
+        row: dict[str, Any] = {
+            "instId": inst_id,
+            "ctType": "linear",
+            "settleCcy": "USDT",
+            "ctValCcy": inst_id.split("-")[0],
+            "ctVal": "10",
+            "lotSz": "1",
+            "minSz": "1",
+            "tickSz": "0.0001",
+            "maxMktSz": "5000",
+            "state": "live",
+        }
+        row.update(overrides)
+        return row
+
+    def _catalog(
+        self, handle: Callable[[httpx.Request], httpx.Response]
+    ) -> VenuePairCatalog:
+        source = OkxPairSource(
+            "https://okx.test", 5.0, httpx.MockTransport(handle), lambda: 0.0
+        )
+        return VenuePairCatalog(
+            {("okx", "usdt-m"): CatalogueSource(source, OkxApiError)}, TTL
+        )
+
+    async def test_a_listing_becomes_the_market_keys_a_strategy_saves(self) -> None:
+        asked: list[httpx.Request] = []
+        rows = [
+            self._row("STX-USDT-SWAP"),
+            self._row("BTC-USD-SWAP", ctType="inverse", settleCcy="BTC", ctValCcy="USD"),
+        ]
+
+        def handle(request: httpx.Request) -> httpx.Response:
+            asked.append(request)
+            return httpx.Response(200, json={"code": "0", "msg": "", "data": rows})
+
+        pairs = await self._catalog(handle).available_pairs(self.OKX_USDT)
+
+        # The strategy's own spelling, STXUSDT.P, is stored as this key.
+        assert pairs == frozenset({market_key("STXUSDT.P")})
+        [request] = asked
+        assert (request.url.host, request.url.path) == (
+            "okx.test",
+            "/api/v5/public/instruments",
+        )
+        assert dict(request.url.params) == {"instType": "SWAP"}
+        assert request.headers["User-Agent"] == "strategy-manager/1.0"
+
+    async def test_a_venue_failure_is_unavailable_not_empty(self) -> None:
+        def handle(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                429, json={"code": "50011", "msg": "Too many requests", "data": []}
+            )
+
+        with pytest.raises(PairCatalogUnavailable):
+            await self._catalog(handle).available_pairs(self.OKX_USDT)
+
+    async def test_for_settings_does_not_serve_okx_yet(self) -> None:
+        catalog = VenuePairCatalog.for_settings(get_settings())
+
+        with pytest.raises(PairCatalogNotServed):
+            await catalog.available_pairs(self.OKX_USDT)
 
 
 class _VenueError(Exception):

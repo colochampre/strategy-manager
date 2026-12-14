@@ -43,6 +43,7 @@ class Venue:
         return PublicReconciledClosePrices(
             bybit_base_url=BASE,
             binance_base_url=BASE,
+            okx_base_url=BASE,
             timeout_seconds=5.0,
             transport=httpx.MockTransport(handle),
         )
@@ -168,3 +169,87 @@ async def test_an_exchange_nothing_serves_is_a_read_error_and_asks_nobody() -> N
         await venue.prices().mark_price("pionex", MARKET)
 
     assert venue.requests == []
+
+
+OKX_INST = "STX-USDT-SWAP"
+OKX_CANDLES = "/api/v5/market/mark-price-candles"
+OKX_MARK = "/api/v5/public/mark-price"
+
+
+def _okx_envelope(rows: list[Any]) -> dict[str, Any]:
+    return {"code": "0", "msg": "", "data": rows}
+
+
+def _okx_candle(close: str = "0.4633", start: int = MINUTE_MS) -> list[Any]:
+    return [str(start), "0.46", "0.47", "0.459", close, "1"]
+
+
+async def test_okx_candle_is_asked_in_okxs_spelling_and_its_close_read() -> None:
+    """The reconciliation hands the bare ``STXUSDT``; OKX is asked ``STX-USDT-SWAP``.
+    ``after`` is the minute's END: it returns records OLDER than it, newest first."""
+    answer = _okx_envelope([_okx_candle("0.46330000")])
+    venue = Venue({OKX_CANDLES: (200, answer)})
+
+    price = await venue.prices().candle_close("okx", MARKET, FIRST_SEEN)
+
+    assert price == Decimal("0.46330000")
+    request = venue.only()
+    assert dict(request.url.params) == {
+        "instId": OKX_INST,
+        "bar": "1m",
+        "after": str(MINUTE_MS + 60_000),
+        "limit": "1",
+    }
+    assert request.headers["User-Agent"] == "strategy-manager/1.0"
+    assert not any(name.upper().startswith("OK-ACCESS") for name in request.headers)
+
+
+async def test_an_okx_candle_of_another_minute_is_a_read_error() -> None:
+    previous = _okx_envelope([_okx_candle(start=MINUTE_MS - 60_000)])
+    venue = Venue({OKX_CANDLES: (200, previous)})
+
+    with pytest.raises(ClosePriceReadError):
+        await venue.prices().candle_close("okx", MARKET, FIRST_SEEN)
+
+
+async def test_a_refusing_okx_is_a_read_error() -> None:
+    venue = Venue({OKX_CANDLES: (429, {"code": "50011", "msg": "Too many requests", "data": []})})
+
+    with pytest.raises(ClosePriceReadError):
+        await venue.prices().candle_close("okx", MARKET, FIRST_SEEN)
+
+
+async def test_okx_mark_price_is_the_public_swap_one() -> None:
+    row = {"instType": "SWAP", "instId": OKX_INST, "markPx": "0.4703", "ts": "1"}
+    venue = Venue({OKX_MARK: (200, _okx_envelope([row]))})
+
+    assert await venue.prices().mark_price("okx", MARKET) == Decimal("0.4703")
+    assert dict(venue.only().url.params) == {"instType": "SWAP", "instId": OKX_INST}
+
+
+async def test_a_failed_okx_mark_read_is_a_read_error() -> None:
+    venue = Venue({OKX_MARK: (500, {})})
+
+    with pytest.raises(ClosePriceReadError):
+        await venue.prices().mark_price("okx", MARKET)
+
+
+async def test_okx_is_not_served_when_no_okx_host_is_given_and_asks_nobody() -> None:
+    requests: list[httpx.Request] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(500)
+
+    prices = PublicReconciledClosePrices(
+        bybit_base_url=BASE,
+        binance_base_url=BASE,
+        timeout_seconds=5.0,
+        transport=httpx.MockTransport(handle),
+    )
+
+    with pytest.raises(ClosePriceReadError, match="okx"):
+        await prices.candle_close("okx", MARKET, FIRST_SEEN)
+    with pytest.raises(ClosePriceReadError, match="okx"):
+        await prices.mark_price("okx", MARKET)
+    assert requests == []

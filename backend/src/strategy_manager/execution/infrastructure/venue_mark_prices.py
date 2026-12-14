@@ -20,6 +20,7 @@ from typing import Protocol
 import httpx
 
 from strategy_manager.execution.domain.market_symbol import market_key
+from strategy_manager.execution.infrastructure.okx_futures_exchange import venue_symbol
 from strategy_manager.shared.config import Settings
 from strategy_manager.shared.domain.money import Exchange
 from strategy_manager.shared.infrastructure.binance.read_client import PREMIUM_INDEX_PATH
@@ -33,6 +34,14 @@ from strategy_manager.shared.infrastructure.bybit.read_client import (
     parse_mark_price as parse_bybit_mark_price,
 )
 from strategy_manager.shared.infrastructure.bybit.transport import BybitPublicTransport
+from strategy_manager.shared.infrastructure.okx.http import okx_http_client
+from strategy_manager.shared.infrastructure.okx.mark_price import (
+    MARK_PRICE_PATH as OKX_MARK_PRICE_PATH,
+)
+from strategy_manager.shared.infrastructure.okx.mark_price import (
+    parse_mark_price as parse_okx_mark_price,
+)
+from strategy_manager.shared.infrastructure.okx.transport import OkxPublicTransport
 
 
 class MarkPriceSource(Protocol):
@@ -89,6 +98,38 @@ class BinancePublicMarkPrices:
         return parse_binance_mark_price(payload, market)
 
 
+class OkxPublicMarkPrices:
+    """OKX's ``markPx`` from ``/api/v5/public/mark-price``, instType SWAP.
+
+    The symbol is turned into OKX's own spelling by ``venue_symbol`` (the one the
+    order path uses), so ``STXUSDT.P`` and ``STXUSDT`` both ask for
+    ``STX-USDT-SWAP``. The client comes from ``okx_http_client``: IPv4 only and an
+    explicit User-Agent, which every OKX call needs. Not verified live.
+    """
+
+    def __init__(
+        self,
+        base_url: str,
+        timeout_seconds: float,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        self._base_url = base_url
+        self._timeout_seconds = timeout_seconds
+        self._transport = transport
+
+    async def mark_price(self, symbol: str) -> Decimal:
+        inst_id = venue_symbol(symbol)
+        async with okx_http_client(
+            base_url=self._base_url,
+            timeout_seconds=self._timeout_seconds,
+            transport=self._transport,
+        ) as http:
+            data = await OkxPublicTransport(http).get(
+                OKX_MARK_PRICE_PATH, {"instType": "SWAP", "instId": inst_id}
+            )
+        return parse_okx_mark_price(data, inst_id)
+
+
 def public_mark_prices(
     settings: Settings, transport: httpx.AsyncBaseTransport | None = None
 ) -> Mapping[str, MarkPriceSource]:
@@ -100,5 +141,10 @@ def public_mark_prices(
         ),
         Exchange.BINANCE.value: BinancePublicMarkPrices(
             settings.binance_futures_base_url, settings.binance_timeout_seconds, transport
+        ),
+        # Reached only by an OKX pool's simulated fill or an OKX position's mark
+        # (both looked up by exchange key): nothing places an OKX pool yet.
+        Exchange.OKX.value: OkxPublicMarkPrices(
+            settings.okx_base_url, settings.okx_timeout_seconds, transport
         ),
     }

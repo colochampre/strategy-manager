@@ -17,6 +17,7 @@ import pytest
 from strategy_manager.execution.infrastructure.venue_mark_prices import (
     BinancePublicMarkPrices,
     BybitPublicMarkPrices,
+    OkxPublicMarkPrices,
     public_mark_prices,
 )
 from strategy_manager.shared.config import get_settings
@@ -24,9 +25,15 @@ from strategy_manager.shared.infrastructure.binance.errors import BinanceApiErro
 from strategy_manager.shared.infrastructure.binance.read_client import PREMIUM_INDEX_PATH
 from strategy_manager.shared.infrastructure.bybit.errors import BybitApiError
 from strategy_manager.shared.infrastructure.bybit.read_client import TICKERS_PATH
+from strategy_manager.shared.infrastructure.okx.errors import OkxApiError
+from strategy_manager.shared.infrastructure.okx.http import USER_AGENT
+from strategy_manager.shared.infrastructure.okx.mark_price import (
+    MARK_PRICE_PATH as OKX_MARK_PRICE_PATH,
+)
 
 TRADINGVIEW_SYMBOL = "STXUSDT.P"
 VENUE_SYMBOL = "STXUSDT"
+OKX_INST_ID = "STX-USDT-SWAP"
 
 
 def _bybit_ticker(symbol: str = VENUE_SYMBOL, mark: str = "0.4633") -> dict[str, Any]:
@@ -109,6 +116,39 @@ async def test_binance_refuses_a_zero_mark_price_rather_than_pricing_with_it() -
         await prices.mark_price(TRADINGVIEW_SYMBOL)
 
 
+def _okx_mark(inst_id: str = OKX_INST_ID, mark: str = "0.4633") -> dict[str, Any]:
+    return {
+        "code": "0",
+        "msg": "",
+        "data": [{"instType": "SWAP", "instId": inst_id, "markPx": mark, "ts": "1"}],
+    }
+
+
+@pytest.mark.parametrize("symbol", [TRADINGVIEW_SYMBOL, VENUE_SYMBOL])
+async def test_okx_reads_the_swap_mark_price_in_okxs_own_spelling_with_no_key(
+    symbol: str,
+) -> None:
+    venue = Recorder(_okx_mark())
+    prices = OkxPublicMarkPrices("https://okx.test", 5.0, venue.transport())
+
+    assert await prices.mark_price(symbol) == Decimal("0.4633")
+
+    [request] = venue.requests
+    assert request.url.path == OKX_MARK_PRICE_PATH
+    assert dict(request.url.params) == {"instType": "SWAP", "instId": OKX_INST_ID}
+    assert request.url.host == "okx.test"
+    assert request.headers["User-Agent"] == USER_AGENT
+    assert not any(name.upper().startswith("OK-ACCESS") for name in request.headers)
+
+
+async def test_okx_refuses_another_instruments_mark_rather_than_pricing_with_it() -> None:
+    venue = Recorder(_okx_mark(inst_id="BTC-USDT-SWAP", mark="99000"))
+    prices = OkxPublicMarkPrices("https://okx.test", 5.0, venue.transport())
+
+    with pytest.raises(OkxApiError):
+        await prices.mark_price(TRADINGVIEW_SYMBOL)
+
+
 async def test_production_reads_each_exchange_from_its_own_configured_host() -> None:
     settings = get_settings()
     asked: list[httpx.Request] = []
@@ -117,14 +157,21 @@ async def test_production_reads_each_exchange_from_its_own_configured_host() -> 
         asked.append(request)
         if request.url.path == TICKERS_PATH:
             return httpx.Response(200, content=json.dumps(_bybit_ticker(mark="0.46")))
+        if request.url.path == OKX_MARK_PRICE_PATH:
+            return httpx.Response(200, content=json.dumps(_okx_mark(mark="0.48")))
         return httpx.Response(200, content=json.dumps(_premium_index(mark="0.47")))
 
     prices = public_mark_prices(settings, httpx.MockTransport(handle))
 
-    assert sorted(prices) == ["binance", "bybit"]
+    assert sorted(prices) == ["binance", "bybit", "okx"]
     assert await prices["bybit"].mark_price(TRADINGVIEW_SYMBOL) == Decimal("0.46")
     assert await prices["binance"].mark_price(TRADINGVIEW_SYMBOL) == Decimal("0.47")
-    bybit, binance = asked
+    assert await prices["okx"].mark_price(TRADINGVIEW_SYMBOL) == Decimal("0.48")
+    bybit, binance, okx = asked
+    assert (okx.url.host, okx.url.path) == (
+        httpx.URL(settings.okx_base_url).host,
+        OKX_MARK_PRICE_PATH,
+    )
     assert (bybit.url.host, bybit.url.path) == (
         httpx.URL(settings.bybit_base_url).host,
         TICKERS_PATH,
