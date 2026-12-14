@@ -23,6 +23,9 @@ from strategy_manager.execution.infrastructure.bybit_futures_exchange import (
     BybitFuturesExchangeAdapter,
 )
 from strategy_manager.execution.infrastructure.fake_exchange import FakeExchangeAdapter
+from strategy_manager.execution.infrastructure.okx_futures_exchange import (
+    OkxFuturesExchangeAdapter,
+)
 from strategy_manager.execution.infrastructure.pionex_exchange import PionexExchangeAdapter
 from strategy_manager.execution.infrastructure.pionex_futures_exchange import (
     PionexFuturesExchangeAdapter,
@@ -30,6 +33,7 @@ from strategy_manager.execution.infrastructure.pionex_futures_exchange import (
 
 _NOT_AFTER_FILL = [
     BybitFuturesExchangeAdapter,
+    OkxFuturesExchangeAdapter,
     PionexExchangeAdapter,
     PionexFuturesExchangeAdapter,
     FakeExchangeAdapter,

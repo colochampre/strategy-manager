@@ -24,10 +24,14 @@ from strategy_manager.execution.infrastructure.bybit_futures_exchange import (
 from strategy_manager.execution.infrastructure.exchange_registry import (
     VenueExchangeRegistry,
 )
+from strategy_manager.execution.infrastructure.okx_futures_exchange import (
+    OkxFuturesExchangeAdapter,
+)
 from strategy_manager.shared.infrastructure.binance.trade_client import (
     BinanceTradeClient,
 )
 from strategy_manager.shared.infrastructure.bybit.trade_client import BybitTradeClient
+from strategy_manager.shared.infrastructure.okx.trade_client import OkxTradeClient
 
 
 class StubAdapter:
@@ -116,19 +120,24 @@ def test_it_is_live_only_when_every_adapter_is() -> None:
     assert mixed.is_live is False
 
 
-def test_the_live_adapters_the_composition_root_registers_serve_both_exchanges() -> None:
-    """The real pair, not stubs: what ``exchange_for`` builds when both vault
-    credentials load. Bybit and Binance each declare ``usdt-m``, so this is the
-    collision the (exchange, venue) key exists to survive -- and the clients are
-    never touched during construction, which is why placeholders suffice."""
+def test_the_live_adapters_the_composition_root_registers_serve_all_three_exchanges() -> None:
+    """The real trio, not stubs: what ``live_adapters_for`` builds when every
+    vault credential loads. Bybit, Binance and OKX each declare ``usdt-m``, so
+    this is the collision the (exchange, venue) key exists to survive -- and the
+    clients are never touched during construction, which is why placeholders
+    suffice."""
     bybit = BybitFuturesExchangeAdapter(cast(BybitTradeClient, object()))
     binance = BinanceFuturesExchangeAdapter(cast(BinanceTradeClient, object()))
+    okx = OkxFuturesExchangeAdapter(cast(OkxTradeClient, object()))
 
-    registry = VenueExchangeRegistry([bybit, binance])
+    registry = VenueExchangeRegistry([bybit, binance, okx])
 
-    assert registry.pools == frozenset({("bybit", "usdt-m"), ("binance", "usdt-m")})
+    assert registry.pools == frozenset(
+        {("bybit", "usdt-m"), ("binance", "usdt-m"), ("okx", "usdt-m")}
+    )
     assert registry.for_pool("bybit", "usdt-m") is bybit
     assert registry.for_pool("binance", "usdt-m") is binance
+    assert registry.for_pool("okx", "usdt-m") is okx
     assert registry.is_live is True
 
 

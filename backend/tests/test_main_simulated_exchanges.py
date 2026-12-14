@@ -95,6 +95,7 @@ def test_a_dry_run_worker_logs_one_info_naming_each_exchange_and_its_taker_rate(
     assert "alert" not in text
     assert "bybit=0.00055" in text
     assert "binance=0.0005" in text
+    assert "okx=0.0005" in text
     assert "dry run" not in text.lower()
 
 
@@ -106,7 +107,11 @@ def test_a_dry_run_worker_logs_the_rates_it_actually_built_the_exchanges_with(
     _build_worker(monkeypatch, [BYBIT_POOL])
 
     rates = {fake.exchange: fake.fee_rate for fake in built}
-    assert rates == {"bybit": Decimal("0.00055"), "binance": Decimal("0.0005")}
+    assert rates == {
+        "bybit": Decimal("0.00055"),
+        "binance": Decimal("0.0005"),
+        "okx": Decimal("0.0005"),
+    }
     assert rates == dict(SIMULATED_TAKER_FEE_RATES)
     assert all(fake.fixed_fill_price is None for fake in built)
     assert all(fake.prices_from_venue for fake in built)
@@ -118,7 +123,11 @@ async def test_each_simulated_exchange_fills_at_its_own_venues_mark_never_the_al
     """Decision 35 through the production wiring: each exchange reads the mark
     of ITS venue, by key, and the alert's price is not what the fill prints."""
     marks = install(monkeypatch, VenueMarks(Decimal("0.4633")))
-    marks.by_exchange = {"bybit": Decimal("0.4633"), "binance": Decimal("0.4640")}
+    marks.by_exchange = {
+        "bybit": Decimal("0.4633"),
+        "binance": Decimal("0.4640"),
+        "okx": Decimal("0.4651"),
+    }
     _build_worker(monkeypatch, [BYBIT_POOL])
 
     printed: dict[str, Decimal] = {}
@@ -137,7 +146,11 @@ async def test_each_simulated_exchange_fills_at_its_own_venues_mark_never_the_al
         [fill] = await fake.fetch_fills(f"c-{fake.exchange}", "STXUSDT.P")
         printed[fake.exchange] = fill.price
     assert printed == marks.by_exchange
-    assert sorted(marks.asked) == [("binance", "STXUSDT.P"), ("bybit", "STXUSDT.P")]
+    assert sorted(marks.asked) == [
+        ("binance", "STXUSDT.P"),
+        ("bybit", "STXUSDT.P"),
+        ("okx", "STXUSDT.P"),
+    ]
 
 
 def test_a_simulated_exchange_priced_at_its_alert_is_one_startup_warning_naming_it(
@@ -212,7 +225,7 @@ def test_an_exchange_with_a_pool_and_no_rate_has_no_simulated_exchange_and_two_w
 
     _build_worker(monkeypatch, [BYBIT_POOL, PIONEX_POOL])  # the worker still builds
 
-    assert sorted(fake.exchange for fake in built) == ["binance", "bybit"]
+    assert sorted(fake.exchange for fake in built) == ["binance", "bybit", "okx"]
     warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
     unserved = [w for w in warnings if "enabled capital pools exist on" in w]
     assert len(unserved) == 2
@@ -242,15 +255,15 @@ def test_each_side_warns_about_the_pools_it_does_not_serve_whatever_the_brake(
     assert unserved.startswith("The live side (")
 
 
-def test_bybit_and_binance_have_a_simulated_exchange_even_when_no_pool_names_them(
+def test_bybit_binance_and_okx_have_a_simulated_exchange_even_when_no_pool_names_them(
     monkeypatch: pytest.MonkeyPatch, built: list[FakeExchangeAdapter]
 ) -> None:
-    """Decision 21 auto-enables a futures pool for either exchange at any
-    moment, so a deployment that started with neither still needs a rehearsal
-    adapter ready (binding requirement 6)."""
+    """Decision 21 auto-enables a futures pool for any of them at any moment,
+    so a deployment that started with none still needs a rehearsal adapter
+    ready (binding requirement 6)."""
     _build_worker(monkeypatch, [])
 
-    assert sorted(fake.exchange for fake in built) == ["binance", "bybit"]
+    assert sorted(fake.exchange for fake in built) == ["binance", "bybit", "okx"]
 
 
 def test_the_simulated_exchanges_exist_with_the_brake_off_too(
@@ -264,5 +277,5 @@ def test_the_simulated_exchanges_exist_with_the_brake_off_too(
 
     _build_worker(monkeypatch, [BYBIT_POOL, PIONEX_POOL], dry_run=False)
 
-    assert sorted(fake.exchange for fake in built) == ["binance", "bybit"]
+    assert sorted(fake.exchange for fake in built) == ["binance", "bybit", "okx"]
     assert len(_simulated_lines(caplog, logging.INFO)) == 1
