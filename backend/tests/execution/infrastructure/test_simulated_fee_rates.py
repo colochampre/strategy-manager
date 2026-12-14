@@ -13,21 +13,16 @@ from strategy_manager.execution.infrastructure.simulated_fee_rates import (
 from strategy_manager.shared.domain.money import Exchange
 
 
-def test_the_table_holds_bybit_binance_and_okx_at_their_taker_rates() -> None:
+def test_the_table_holds_exactly_bybit_at_0_00055_and_binance_at_0_0005() -> None:
     assert dict(SIMULATED_TAKER_FEE_RATES) == {
         "bybit": Decimal("0.00055"),
         "binance": Decimal("0.0005"),
-        "okx": Decimal("0.0005"),
     }
 
 
 def test_no_other_exchange_has_a_rate() -> None:
     assert Exchange.PIONEX.value not in SIMULATED_TAKER_FEE_RATES
-    assert set(SIMULATED_TAKER_FEE_RATES) == {
-        Exchange.BYBIT.value,
-        Exchange.BINANCE.value,
-        Exchange.OKX.value,
-    }
+    assert set(SIMULATED_TAKER_FEE_RATES) == {Exchange.BYBIT.value, Exchange.BINANCE.value}
 
 
 def test_the_fee_currency_is_usdt() -> None:
