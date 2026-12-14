@@ -1,6 +1,6 @@
 """The taker fee rates the simulated exchange charges (design § E).
 
-Layer: infrastructure/execution. A fact about two venues, read by the
+Layer: infrastructure/execution. A fact about each venue, read by the
 simulated exchange and wired by the composition root.
 
 Why constants and not configuration: a rate changes only when the account's
@@ -27,6 +27,10 @@ SIMULATED_TAKER_FEE_RATES = MappingProxyType(
         # by a real round trip in this project. The maker rate, 0.02%, is not
         # used: a simulated fill is a market order.
         Exchange.BINANCE.value: Decimal("0.0005"),
+        # Read from OKX's own ``trade-fee`` on the owner's account (OKX.1), and
+        # charged on both legs of the real round trip (OKX.6). It enters the
+        # table together with its simulated exchange (OKX.3b.6, D14).
+        Exchange.OKX.value: Decimal("0.0005"),
     }
 )
 

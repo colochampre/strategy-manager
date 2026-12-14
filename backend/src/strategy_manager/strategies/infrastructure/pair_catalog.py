@@ -12,7 +12,7 @@ is involved.
 **One entry per pool, never shared.** The cache key is the full
 ``(exchange, venue, settlement_currency)`` triple, so one pool's list can never
 answer for another, even on the same venue. The registry is keyed
-``(exchange, venue)``: Bybit and Binance both serve ``usdt-m``. A pool with no
+``(exchange, venue)``: Bybit, Binance and OKX all serve ``usdt-m``. A pool with no
 registry entry (every Pionex pool: no public unsigned transport exists for it)
 raises ``PairCatalogNotServed``. There is no fallback and no empty set, the
 same rule as ``VenueExchangeRegistry``.
@@ -56,6 +56,7 @@ from strategy_manager.shared.infrastructure.binance.transport import BinancePubl
 from strategy_manager.shared.infrastructure.bybit.errors import BybitApiError
 from strategy_manager.shared.infrastructure.bybit.public_catalogue import BybitPublicCatalogue
 from strategy_manager.shared.infrastructure.bybit.transport import BybitPublicTransport
+from strategy_manager.shared.infrastructure.okx.errors import OkxApiError
 from strategy_manager.shared.infrastructure.okx.http import okx_http_client
 from strategy_manager.shared.infrastructure.okx.public_catalogue import OkxPublicCatalogue
 from strategy_manager.shared.infrastructure.okx.transport import OkxPublicTransport
@@ -133,6 +134,15 @@ class VenuePairCatalog:
                         monotonic,
                     ),
                     BinanceApiError,
+                ),
+                ("okx", "usdt-m"): CatalogueSource(
+                    OkxPairSource(
+                        settings.okx_base_url,
+                        settings.okx_timeout_seconds,
+                        transport,
+                        monotonic,
+                    ),
+                    OkxApiError,
                 ),
             },
             settings.pair_catalogue_ttl_seconds,
@@ -219,9 +229,8 @@ class _BybitSource:
 class OkxPairSource:
     """One public OKX swap read per call, same lifetime rule. Built on
     ``okx_http_client`` (IPv4 only, explicit User-Agent) and the unsigned
-    transport. Not yet registered in ``VenuePairCatalog.for_settings``: that
-    registration is what makes OKX pairs visible, and it belongs to the wiring
-    step (``("okx", "usdt-m"): CatalogueSource(OkxPairSource(...), OkxApiError)``)."""
+    transport. Registered in ``VenuePairCatalog.for_settings``: that is what
+    shows OKX pairs to users."""
 
     def __init__(
         self,

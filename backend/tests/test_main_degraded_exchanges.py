@@ -389,7 +389,11 @@ async def test_a_users_fill_readers_are_real_where_keyed_and_degraded_elsewhere(
 
     assert vault.loads == [(OTHER_ID, "bybit")]
     by_exchange = {reader.exchange: type(reader).__name__ for reader in readers}
-    assert by_exchange == {"bybit": "BybitVenueFillReader", "binance": "_DegradedVenueFillReader"}
+    assert by_exchange == {
+        "bybit": "BybitVenueFillReader",
+        "binance": "_DegradedVenueFillReader",
+        "okx": "_DegradedVenueFillReader",
+    }
 
 
 def test_booking_prepare_registers_a_degraded_stand_in_reader() -> None:

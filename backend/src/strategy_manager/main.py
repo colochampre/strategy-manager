@@ -138,6 +138,9 @@ from strategy_manager.execution.infrastructure.manual_close_router import (
 from strategy_manager.execution.infrastructure.mode_origin_reader import (
     SqlAlchemyModeOriginReader,
 )
+from strategy_manager.execution.infrastructure.okx_futures_exchange import (
+    OkxFuturesExchangeAdapter,
+)
 from strategy_manager.execution.infrastructure.repository import (
     SqlAlchemyExecutionAttemptRepository,
     SqlAlchemyProtectiveStopRepository,
@@ -242,6 +245,12 @@ from strategy_manager.reconciliation.infrastructure.in_flight_close_adapter impo
 from strategy_manager.reconciliation.infrastructure.lazy_venue_position_reader import (
     LazyVenuePositionReader,
 )
+from strategy_manager.reconciliation.infrastructure.okx_venue_fill_reader import (
+    OkxVenueFillReader,
+)
+from strategy_manager.reconciliation.infrastructure.okx_venue_position_reader import (
+    OkxVenuePositionReader,
+)
 from strategy_manager.reconciliation.infrastructure.proposal_coverage import (
     SqlAlchemyProposalCoverage,
 )
@@ -320,6 +329,9 @@ from strategy_manager.shared.infrastructure.observed_job_queue import (
 from strategy_manager.shared.infrastructure.okx import EXCHANGE as OKX_EXCHANGE
 from strategy_manager.shared.infrastructure.okx.factory import (
     read_only_client as okx_read_only_client,
+)
+from strategy_manager.shared.infrastructure.okx.factory import (
+    trade_client as okx_trade_client,
 )
 from strategy_manager.shared.infrastructure.okx.signer import OkxCredentials
 from strategy_manager.shared.infrastructure.recurring_jobs import RECURRING_KINDS
@@ -1198,6 +1210,12 @@ def _holds_pool(
     )
 
 
+# Every exchange reconciliation reads: one position reader and one fill reader
+# each (``_user_position_readers``, ``_user_fill_readers``). An exchange missing
+# here is one whose positions nobody compares with the ledger.
+_RECONCILED_EXCHANGES = (BYBIT_EXCHANGE, BINANCE_EXCHANGE, OKX_EXCHANGE)
+
+
 def _reconciliation_markets_per_user(
     by_key: Mapping[tuple[UUID, tuple[str, str, str]], PoolConfig],
     active: frozenset[UserExchange],
@@ -1224,7 +1242,7 @@ def _reconciliation_markets_per_user(
     unkeyed: set[UserExchange] = set()
     for user_id, market in sorted(by_key, key=lambda key: (str(key[0]), key[1])):
         exchange = market[0]
-        if exchange not in (BYBIT_EXCHANGE, BINANCE_EXCHANGE):
+        if exchange not in _RECONCILED_EXCHANGES:
             continue
         if user_id not in reconciled:
             continue
@@ -1273,6 +1291,15 @@ async def _user_position_readers(
             )
         )
         readers.append(BinanceVenuePositionReader(binance))
+    if OKX_EXCHANGE in exchanges:
+        credential = await vault.load(user_id, OKX_EXCHANGE)
+        # The position reader reads the account's held positions and the
+        # instrument rules, which only the trade client carries; the reader
+        # itself never sends an order.
+        okx = await clients.enter_async_context(
+            okx_trade_client(settings, okx_credentials(credential))
+        )
+        readers.append(OkxVenuePositionReader(okx))
     return readers
 
 
@@ -1314,6 +1341,7 @@ def _degraded_fill_readers(exchanges: Sequence[str]) -> list[VenueFillReaderPort
     venues = {
         BYBIT_EXCHANGE: BybitVenueFillReader.venues,
         BINANCE_EXCHANGE: BinanceVenueFillReader.venues,
+        OKX_EXCHANGE: OkxVenueFillReader.venues,
     }
     return [_DegradedVenueFillReader(exchange, venues[exchange]) for exchange in exchanges]
 
@@ -1363,10 +1391,18 @@ async def _user_fill_readers(
                 max_pages=settings.reconciliation_booking_prepare_max_pages,
             )
         )
-    readers.extend(
-        _degraded_fill_readers(
-            [e for e in (BYBIT_EXCHANGE, BINANCE_EXCHANGE) if e not in keyed]
+    if OKX_EXCHANGE in keyed:
+        credential = await vault.load(user_id, OKX_EXCHANGE)
+        okx = await clients.enter_async_context(
+            okx_trade_client(settings, okx_credentials(credential))
         )
+        readers.append(
+            OkxVenueFillReader(
+                okx, max_pages=settings.reconciliation_booking_prepare_max_pages
+            )
+        )
+    readers.extend(
+        _degraded_fill_readers([e for e in _RECONCILED_EXCHANGES if e not in keyed])
     )
     return readers
 
@@ -1449,10 +1485,10 @@ def build_worker_runner(
     # class because the live adapter cannot exist yet — it needs a decrypted
     # credential and an open socket, and neither belongs to startup.
     #
-    # Bybit and Binance, not Pionex. Binance now joins Bybit as a venue that can
-    # actually execute: both place futures orders over their API, each against
-    # its own account, and the registry keyed by (exchange, venue) is what keeps
-    # one exchange's signal from reaching the other's wallet.
+    # Bybit, Binance and OKX, not Pionex. Each is a venue that can actually
+    # execute: all three place futures orders over their API, each against its
+    # own account, and the registry keyed by (exchange, venue) is what keeps
+    # one exchange's signal from reaching another's wallet.
     #
     # The Pionex adapters are complete, tested and correct, and they are
     # deliberately NOT registered: Pionex does not offer futures order placement
@@ -1463,6 +1499,7 @@ def build_worker_runner(
     registered: tuple[type[ExchangePort], ...] = (
         BybitFuturesExchangeAdapter,
         BinanceFuturesExchangeAdapter,
+        OkxFuturesExchangeAdapter,
     )
     for adapter in registered:
         assert_dry_run_safe(dry_run=settings.dry_run, exchange=adapter)
@@ -1492,20 +1529,20 @@ def build_worker_runner(
             mark_prices=mark_prices[exchange],
         )
 
-    # BYBIT_EXCHANGE and BINANCE_EXCHANGE are unconditional, on top of
-    # whatever else the startup pool list names (e.g. Pionex's spot pools):
-    # decision 21 auto-enables a futures pool for either one the moment a
-    # key is saved, at ANY point while the worker is already running, so a
-    # deployment that started with neither configured still needs a DRY_RUN
+    # BYBIT_EXCHANGE, BINANCE_EXCHANGE and OKX_EXCHANGE are unconditional, on
+    # top of whatever else the startup pool list names (e.g. Pionex's spot
+    # pools): decision 21 auto-enables a futures pool for any of them the
+    # moment a key is saved, at ANY point while the worker is already running,
+    # so a deployment that started with none configured still needs a DRY_RUN
     # adapter ready for it (binding requirement 6) -- the live path already
     # has this for free, since ``registered`` above is the fixed
-    # ``(BybitFuturesExchangeAdapter, BinanceFuturesExchangeAdapter)`` tuple
+    # ``(Bybit..., Binance..., Okx...FuturesExchangeAdapter)`` tuple
     # regardless of ``pools``.
     #
     # Decision 45: a simulated exchange exists only for an exchange that has a
     # simulated taker fee rate, and its rate is read BY KEY from the table --
     # never with a default, because a default of zero would charge nothing
-    # without anyone deciding to. Bybit and Binance both have one.
+    # without anyone deciding to. Bybit, Binance and OKX each have one.
     #
     # They exist whatever the brake: a user in simulation trades on them with the
     # brake off (AD7). These instances are never traded on. They say what the
@@ -1514,7 +1551,8 @@ def build_worker_runner(
     fakes_by_exchange = {
         exchange: simulated_exchange(exchange, None)
         for exchange in sorted(
-            {pool.exchange.value for pool in pools} | {BYBIT_EXCHANGE, BINANCE_EXCHANGE}
+            {pool.exchange.value for pool in pools}
+            | {BYBIT_EXCHANGE, BINANCE_EXCHANGE, OKX_EXCHANGE}
         )
         if exchange in SIMULATED_TAKER_FEE_RATES
     }
@@ -1777,6 +1815,13 @@ def build_worker_runner(
                 )
                 adapters.append(BinanceFuturesExchangeAdapter(binance_futures))
 
+            okx = await _vault_credential(vault, user_id, OKX_EXCHANGE)
+            if okx is not None:
+                okx_futures = await clients.enter_async_context(
+                    okx_trade_client(settings, okx_credentials(okx))
+                )
+                adapters.append(OkxFuturesExchangeAdapter(okx_futures))
+
             yield adapters
 
     exchanges_by_mode = ExchangesByMode(live=live_adapters_for, simulated=simulated_venues)
@@ -1968,6 +2013,13 @@ def build_worker_runner(
                 )
                 return BinanceVenuePositionReader(binance)
 
+            async def okx_position_reader() -> VenuePositionReaderPort:
+                credential = await vault.load(owner, OKX_EXCHANGE)
+                okx = await clients.enter_async_context(
+                    okx_trade_client(settings, okx_credentials(credential))
+                )
+                return OkxVenuePositionReader(okx)
+
             readers: list[VenuePositionReaderPort] = []
             if (
                 _holds_pool(pool_set.by_key, owner, BYBIT_EXCHANGE)
@@ -1985,6 +2037,15 @@ def build_worker_runner(
                 readers.append(
                     LazyVenuePositionReader(
                         BINANCE_EXCHANGE, frozenset({"usdt-m"}), binance_position_reader
+                    )
+                )
+            if (
+                _holds_pool(pool_set.by_key, owner, OKX_EXCHANGE)
+                and (owner, OKX_EXCHANGE) in active
+            ):
+                readers.append(
+                    LazyVenuePositionReader(
+                        OKX_EXCHANGE, frozenset({"usdt-m"}), okx_position_reader
                     )
                 )
             yield VenuePositionReaderRegistry(readers)
@@ -2444,7 +2505,7 @@ def build_worker_runner(
                         venue_fills=UserVenueFillReaders(
                             fill_registries,
                             unkeyed=VenueFillReaderRegistry(
-                                _degraded_fill_readers([BYBIT_EXCHANGE, BINANCE_EXCHANGE])
+                                _degraded_fill_readers(_RECONCILED_EXCHANGES)
                             ),
                         ),
                         recorded_fill_ids=ReadRecordedFillIds(
@@ -2776,7 +2837,11 @@ def create_app() -> FastAPI:
     # long as the slowest venue's own timeout, and no longer.
     app.state.open_position_marks = PublicOpenPositionMarks(
         public_mark_prices(settings),
-        max(settings.bybit_timeout_seconds, settings.binance_timeout_seconds),
+        max(
+            settings.bybit_timeout_seconds,
+            settings.binance_timeout_seconds,
+            settings.okx_timeout_seconds,
+        ),
     )
 
     # Every administrative router lives under one prefix (design.md §13, spec:

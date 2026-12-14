@@ -142,8 +142,8 @@ def public_mark_prices(
         Exchange.BINANCE.value: BinancePublicMarkPrices(
             settings.binance_futures_base_url, settings.binance_timeout_seconds, transport
         ),
-        # Reached only by an OKX pool's simulated fill or an OKX position's mark
-        # (both looked up by exchange key): nothing places an OKX pool yet.
+        # An OKX pool's simulated fill and an OKX position's mark, both looked up
+        # by exchange key.
         Exchange.OKX.value: OkxPublicMarkPrices(
             settings.okx_base_url, settings.okx_timeout_seconds, transport
         ),

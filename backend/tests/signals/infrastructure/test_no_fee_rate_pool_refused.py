@@ -239,7 +239,7 @@ async def test_the_same_worker_still_fills_a_bybit_signal_and_a_binance_signal_e
         attempts = list((await session.execute(select(ExecutionAttemptRow))).scalars())
     assert sorted(attempt.exchange for attempt in attempts) == ["binance", "bybit"]
     by_exchange = {fake.exchange: fake for fake in built}
-    assert sorted(by_exchange) == ["binance", "bybit"]  # no simulated exchange for pionex
+    assert sorted(by_exchange) == ["binance", "bybit", "okx"]  # no simulated exchange for pionex
     for attempt in attempts:
         assert attempt.exchange_order_id is not None
         assert attempt.exchange_order_id.startswith("fake-order-")

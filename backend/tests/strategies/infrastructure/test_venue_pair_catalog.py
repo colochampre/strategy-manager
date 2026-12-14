@@ -44,8 +44,8 @@ SECRET_URL = "https://api.bybit.com/v5/market/instruments-info?category=linear"
 
 
 class TestOkxSource:
-    """OKX's source is built and pinned here, and deliberately NOT registered in
-    ``for_settings`` (OKX.3b.6 does that), so no user sees an OKX pair yet."""
+    """OKX's source, alone and as ``for_settings`` registers it (OKX.3b.6): the
+    registration is what shows OKX pairs to users."""
 
     OKX_USDT = ("okx", "usdt-m", "USDT")
 
@@ -108,11 +108,38 @@ class TestOkxSource:
         with pytest.raises(PairCatalogUnavailable):
             await self._catalog(handle).available_pairs(self.OKX_USDT)
 
-    async def test_for_settings_does_not_serve_okx_yet(self) -> None:
-        catalog = VenuePairCatalog.for_settings(get_settings())
+    async def test_for_settings_serves_okx_usdt_m_from_its_public_instruments(self) -> None:
+        asked: list[httpx.Request] = []
 
-        with pytest.raises(PairCatalogNotServed):
-            await catalog.available_pairs(self.OKX_USDT)
+        def handle(request: httpx.Request) -> httpx.Response:
+            asked.append(request)
+            return httpx.Response(
+                200,
+                json={
+                    "code": "0",
+                    "msg": "",
+                    "data": [self._row("STX-USDT-SWAP", state="live")],
+                },
+            )
+
+        catalog = VenuePairCatalog.for_settings(
+            get_settings(), transport=httpx.MockTransport(handle)
+        )
+
+        pairs = await catalog.available_pairs(self.OKX_USDT)
+
+        assert pairs == frozenset({market_key("STXUSDT.P")})
+        [request] = asked
+        assert request.url.path == "/api/v5/public/instruments"
+
+    async def test_for_settings_does_not_serve_okx_spot_or_coin_m(self) -> None:
+        catalog = VenuePairCatalog.for_settings(
+            get_settings(), transport=httpx.MockTransport(lambda request: httpx.Response(500))
+        )
+
+        for pool in (("okx", "spot", "USDT"), ("okx", "coin-m", "BTC")):
+            with pytest.raises(PairCatalogNotServed):
+                await catalog.available_pairs(pool)
 
 
 class _VenueError(Exception):

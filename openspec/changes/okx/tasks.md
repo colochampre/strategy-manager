@@ -48,7 +48,7 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
     that is not Bybit as Binance; an exchange with no reader raises.
   - No strategy can be created on OKX yet: the pair catalogue does not serve it, and no
     execution adapter is registered.
-- [ ] OKX.3b Execution through `VenueExchangeRegistry`: account and position modes read before
+- [x] OKX.3b Execution through `VenueExchangeRegistry`: account and position modes read before
   each opening, sizing in contracts, leverage set and read back, isolated margin, order
   placement with the stop attached, fills, stop watcher, reconciliation, pair catalogue.
   Built as six units, one PR each from `main`, in this order. Nothing trades on OKX until the
@@ -68,9 +68,18 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
   - [x] OKX.3b.4 Reconciliation readers (positions and fills), contracts back to base.
   - [x] OKX.3b.5 Pair catalogue, mark prices for reconciled closes, and the simulated fee rate
     (the rate moved to OKX.3b.6, D14). The catalogue source is built but not registered.
-  - [ ] OKX.3b.6 Registration and wiring in `main.py`: OKX becomes tradeable. It registers the
+  - [x] OKX.3b.6 Registration and wiring in `main.py`: OKX becomes tradeable. It registers the
     adapter, the reconciliation readers, the simulated exchange and its fee rate, and the pair
     catalogue source, which is what shows OKX pairs to users.
+    - The live adapter is built per user from that user's own vault key, on the job's exit
+      stack, as Bybit's is.
+    - The reconciled exchanges are now one constant, shared by the market filter and both
+      degraded fill-reader sites.
+    - The OKX readers take `OkxTradeClient`, because the read-only client has no positions,
+      instrument or fills-history calls. They call only those reads.
+    - An independent review of the wiring found no blocker. Every guard is generic by exchange:
+      the dry-run invariant, the trade-capability refusal, the startup mode guard and stop
+      selection through the registry.
 
   Decisions for OKX.3b:
   - **D1 Sizes stay in the base coin everywhere but at the venue.** `FuturesMarketOrder
@@ -270,10 +279,15 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
     outside is dropped.
   - **Paging.** With `limit=1`, `after` set to the newest fill's `billId` returned the next
     older fill.
-- [ ] OKX.8 Guide: OKX among the guide's exchanges, with it the key's note that its "Crypto"
+- [x] OKX.8 Guide: OKX among the guide's exchanges, with it the key's note that its "Crypto"
   list must hold the coin of every pair the user's subscribed strategies trade, or OKX
   refuses those orders (OKX.4). Delivered with OKX.3b: until OKX executes, the guide's
   recommendations do not apply to it.
+  - **Tagged OKX:** sub-account, no sub-account, two strategies on one pair, one-way mode.
+  - **Not tagged:** isolated margin, which on OKX is per order, and the unified account,
+    which is Bybit's own.
+  - **The key item** gains an OKX note about the passphrase.
+  - **Two new OKX items:** the Crypto list, and Futures account mode with Net positions.
 - [x] OKX.7 Privacy policy and terms name OKX; versions bumped (privacy `2026-12-10-draft-18`:
   the passphrase stored with the key and OKX's account id beside Bybit's; terms
   `2026-12-10-draft-4`: OKX among the exchanges). Built with OKX.3a, because that is when a

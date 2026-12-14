@@ -56,7 +56,8 @@ def _minute_start_ms(at: datetime) -> int:
 
 
 class PublicReconciledClosePrices:
-    """Implements ``ReconciledClosePricesPort`` for Binance and Bybit USDⓈ-M markets."""
+    """Implements ``ReconciledClosePricesPort`` for Binance and Bybit USDⓈ-M markets
+    and, when its host is given, OKX's."""
 
     def __init__(
         self,
@@ -93,7 +94,11 @@ class PublicReconciledClosePrices:
             bybit_base_url=settings.bybit_base_url,
             binance_base_url=settings.binance_futures_base_url,
             okx_base_url=settings.okx_base_url,
-            timeout_seconds=max(settings.bybit_timeout_seconds, settings.binance_timeout_seconds),
+            timeout_seconds=max(
+                settings.bybit_timeout_seconds,
+                settings.binance_timeout_seconds,
+                settings.okx_timeout_seconds,
+            ),
         )
 
     async def candle_close(self, exchange: str, market: str, minute_start: datetime) -> Decimal:

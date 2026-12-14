@@ -189,10 +189,12 @@ UUID4 is exactly 36, and 40 DATED futures (`BTCUSDT-25DEC26`) sit beside 800
 perpetuals under the one `linear` category — so `contractType` is checked
 before every order, because a dated contract settles underneath a position.
 
-## OKX (read side only, 2026-12-10)
+## OKX (executes since OKX.3b, 2026-12)
 
 Base `https://www.okx.com`, V5. A key is saved, inspected and read for its
-pool; nothing executes on OKX yet (`openspec/changes/okx/tasks.md`, OKX.3b).
+pool, and OKX executes through `OkxFuturesExchangeAdapter`, reconciles and
+lists its pairs like Bybit and Binance (`openspec/changes/okx/tasks.md`,
+decisions D1-D14).
 Three things fail silently if forgotten, and `shared/infrastructure/okx/`
 handles each for every client:
 
@@ -211,6 +213,32 @@ server-verified as Bybit is; `uid` is the account id. In futures mode one
 trading account backs every product, so OKX has one USDT pool. Size is in
 CONTRACTS (`ctVal` per instrument), not in the base coin: STX's contract is 10
 STX and BTC's 0.01 BTC.
+
+What execution relies on (verified live in OKX.4, OKX.6, OKX.6b and OKX.6c):
+
+- **Sizes stay in the base coin outside the venue.** The adapter converts to
+  whole contracts on the way out and back with `ctVal` on the way in, so the
+  ledger, fills and closes never see contracts (D1).
+- **Modes are read, never switched.** An opening needs account level 2
+  (futures) and `net_mode`; anything else is refused (`MARGIN_NOT_ISOLATED`).
+  Isolated margin is per order (`tdMode`), not an account setting.
+- **A key trades only the coins on its own "Crypto" list**, which cannot be
+  empty. `perm` reads `read_only,trade` regardless, so a coin off the list is
+  refused with `50123` at HTTP 401, a definitive refusal (D3). The guide tells
+  users to list every coin their strategies trade.
+- **Client order ids are the UUID's 32 hex digits** (a dashed UUID is
+  `51000`). The stop rides on the opening (`attachAlgoOrds`, market stop on
+  the mark), and its `attachAlgoClOrdId` is the opening's id XOR a fixed mask,
+  so it is found from the opening alone. Never change that mask (D7).
+- **A fired stop** reads `effective` by its `algoClOrdId`, with `ordIdList`
+  naming the order it placed; its fills come from that order (OKX.6b).
+- **A flat position is still listed** with `pos "0"`: read `pos`, never the
+  presence of a row.
+- **Reconciliation reports `STXUSDT`**, the bare market key the ledger matches,
+  never OKX's `STX-USDT-SWAP` (D11). Venue fills come from `fills-history`
+  (three months; `begin`/`end` inclusive, paged older by `billId`).
+- **Not verified live:** the codes read as ambiguous (D10) and `51169` read as
+  "the position is already flat".
 
 ## Credentials: one key per user and exchange, in the vault
 
