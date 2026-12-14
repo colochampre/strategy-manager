@@ -250,6 +250,15 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
   It never closes over a fired stop; one that has not fired in time is closed at market and
   the run ends STOP DID NOT FIRE (exit 2). Guards and cleanup are the round trip's, now shared
   through `Trader` in `check_okx_round_trip.py`.
+- [ ] OKX.6c History probe (`backend/scripts/check_okx_history.py`), GET-only, before OKX.3b.6
+  wires the readers. It checks D12 and D13 against the venue:
+  - that `fills-history` drops fills outside `begin`/`end`, and whether a fill exactly at
+    either edge is kept;
+  - that `after` set to a `billId` pages older;
+  - that the public catalogue, mark price and mark-price candle parse.
+
+  It uses the OKX.6 and OKX.6b fills on SOL. Exit 0 means all passed, 1 that a check failed,
+  and 2 that there were too few fills to tell.
 - [ ] OKX.8 Guide: OKX among the guide's exchanges, with it the key's note that its "Crypto"
   list must hold the coin of every pair the user's subscribed strategies trade, or OKX
   refuses those orders (OKX.4). Delivered with OKX.3b: until OKX executes, the guide's
