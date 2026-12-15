@@ -46,6 +46,8 @@ class Exchange(StrEnum):
     BINANCE = "binance"
     # Known to the schema from migration 0063; nothing serves it yet (okx OKX.3).
     OKX = "okx"
+    # Known to the schema from migration 0064; nothing serves it yet (bingx BX.3).
+    BINGX = "bingx"
 
 
 @dataclass(frozen=True, slots=True)

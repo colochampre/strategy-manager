@@ -453,6 +453,21 @@ async def test_put_an_unserved_exchange_is_404_and_nothing_is_sent_to_any_venue(
     _assert_no_secret(response.text)
 
 
+async def test_put_bingx_is_404_until_an_inspector_serves_it() -> None:
+    """BingX is a known exchange from migration 0064, before anything serves it:
+    a key sent for it is refused as unserved, not as a broken credential."""
+    async with _serve() as served:
+        response = await served.api.put(
+            "/api/credentials/bingx", json=_bybit_body(), headers=ADMIN_HEADERS
+        )
+
+    assert response.status_code == 404
+    assert "bingx" in response.json()["detail"]
+    assert served.inspector.calls == []
+    assert served.writer.stored == []
+    _assert_no_secret(response.text)
+
+
 OKX_KEY = "OKX-ROUTER-KEY-mnop"
 OKX_SECRET = "OKX-ROUTER-SECRET-qrst"
 OKX_PASSPHRASE = "OKX-ROUTER-PASSPHRASE-uvwx"
