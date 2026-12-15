@@ -18,8 +18,10 @@ cannot see (bingx BX.1).
 **No retry, ever.** BingX's transfer takes no client-supplied id, so unlike
 Bybit's it cannot be made idempotent: a repeated request is a second transfer.
 The script sends one request. When its outcome is unknown (a timeout, a body
-that is not BingX's answer) it says so and asks for the balances to be read
-before anyone runs it again.
+that is not BingX's answer, a "system busy" or internal-error code, balances
+that cannot be read afterwards) it says so and asks for the balances to be
+read before anyone runs it again. Only an authentication refusal is reported
+as "nothing was moved".
 
 **The account answers, not the acknowledgement.** BingX can answer ``code`` 0
 with a non-empty ``transferErrorMsg``, which is a failed transfer. And after an
@@ -71,6 +73,12 @@ DEFAULT_AMOUNT: Final = Decimal("5")
 # A ceiling this script will not cross whatever the arguments say. Not a business
 # rule: a guard against a typo in a number typed at a terminal that moves money.
 MAX_AMOUNT: Final = Decimal("1000")
+
+# The codes that refuse a request before anything runs: a bad signature, a missing permission,
+# an unknown key, an IP off the key's list. Any other code (BingX's own reference lists
+# "system busy" and internal errors such as 100500 and 109500) may come after the work was
+# done, so it is an unknown outcome, never "nothing was moved".
+REFUSED_BEFORE_EXECUTION: Final = frozenset({"100001", "100004", "100413", "100419"})
 
 
 class TransferVenue(Protocol):
@@ -147,6 +155,17 @@ def _unknown(reason: str) -> None:
     )
 
 
+async def _show_after(venue: TransferVenue) -> dict[str, Decimal] | None:
+    """The balances once the request is sent, or None when they cannot be read. A transfer
+    may have happened by then, so a failed read is never left as a bare traceback."""
+    print()
+    try:
+        return await _show(venue, "after")
+    except BingxApiError as exc:
+        _unknown(f"the balances could not be read after the request ({exc})")
+        return None
+
+
 async def run_transfer(venue: TransferVenue, *, source: str, amount: Decimal, confirm: bool) -> int:
     """Previews, or with ``confirm`` moves ``amount`` USDT from ``source`` into the perpetual
     wallet. Returns the exit code."""
@@ -176,31 +195,29 @@ async def run_transfer(venue: TransferVenue, *, source: str, amount: Decimal, co
     try:
         data = await venue.transfer(params)
     except BingxApiError as exc:
-        if exc.code is not None:
+        if exc.code in REFUSED_BEFORE_EXECUTION:
             print(f"\nREFUSED code={exc.code}: {exc}. Nothing was moved.", file=sys.stderr)
             return 1
         _unknown(str(exc))
-        print()
-        await _show(venue, "after")
+        await _show_after(venue)
         return 1
 
     if not isinstance(data, dict):
         _unknown("BingX acknowledged with something that is not an object")
-        print()
-        await _show(venue, "after")
+        await _show_after(venue)
         return 1
     error = str(data.get("transferErrorMsg") or "").strip()
     if error:
         print(f"\nFAILED: BingX answered {redact(error)!r}.", file=sys.stderr)
-        print()
-        await _show(venue, "after")
+        await _show_after(venue)
         return 1
     tran_id = str(data.get("tranId") or data.get("transferId") or "")
     print(f"  acknowledged, transfer id <{len(tran_id)} chars>")
 
     # The acknowledgement is not the outcome. Ask the account.
-    print()
-    after = await _show(venue, "after")
+    after = await _show_after(venue)
+    if after is None:
+        return 1
     if after["perpetual"] < before["perpetual"] + amount:
         print(
             f"\nThe perpetual wallet does not show it yet: {before['perpetual']} -> "

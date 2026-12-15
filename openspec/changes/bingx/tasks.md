@@ -67,7 +67,10 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
   - `POST /openApi/api/asset/v1/transfer` (`fromAccount`, `toAccount`, `asset`, `amount`), signed
     like a GET with the parameters in the query. BingX takes no client id for it, so a retry
     could move the money twice: the script never retries, and a failure whose outcome is unknown
-    says to read the balances before running it again.
+    says to read the balances before running it again. Only an authentication refusal
+    (`100001`, `100004`, `100413`, `100419`) counts as nothing moved; a timeout, an answer that
+    is not BingX's, any other code (BingX lists "system busy" and internal errors), and balances
+    that cannot be read afterwards are all unknown outcomes.
   - BingX can answer `code` 0 with a non-empty `transferErrorMsg`; that is a failure, not a
     transfer. The balances are read again after a transfer, and the account's answer is the
     outcome, not the acknowledgement.

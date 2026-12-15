@@ -36,6 +36,7 @@ class ScriptedBingx:
         answer: Any = None,
         refusal: BingxApiError | None = None,
         moves: bool = True,
+        reads_fail_after_transfer: bool = False,
     ) -> None:
         self.fund = Decimal(fund)
         self.spot = Decimal(spot)
@@ -47,9 +48,12 @@ class ScriptedBingx:
         )
         self._refusal = refusal
         self._moves = moves
+        self._reads_fail_after_transfer = reads_fail_after_transfer
         self.transfers: list[dict[str, str]] = []
 
     async def fund_balances(self) -> list[BingxAssetBalance]:
+        if self._reads_fail_after_transfer and self.transfers:
+            raise BingxApiError("GET /openApi/fund/v1/account/balance failed: ReadTimeout")
         return [
             BingxAssetBalance(asset="BTC", free=Decimal("0.1"), locked=Decimal(0)),
             BingxAssetBalance(asset="USDT", free=self.fund, locked=Decimal(1)),
@@ -148,15 +152,33 @@ async def test_a_transfer_error_message_under_code_zero_is_a_failure(
     assert "moved" not in captured.out
 
 
-async def test_a_refusal_with_a_code_is_reported_once_and_never_retried(
-    capsys: pytest.CaptureFixture[str],
+@pytest.mark.parametrize("status", [None, 401])
+async def test_an_authentication_refusal_is_reported_once_and_never_retried(
+    status: int | None, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    venue = ScriptedBingx(refusal=BingxApiError("100004 permission denied", code="100004"))
+    refusal = BingxApiError("100004 permission denied", code="100004", http_status=status)
+    venue = ScriptedBingx(refusal=refusal)
 
     assert await _run(venue) == 1
 
+    err = capsys.readouterr().err
     assert len(venue.transfers) == 1
-    assert "REFUSED code=100004" in capsys.readouterr().err
+    assert "REFUSED code=100004" in err
+    assert "Nothing was moved" in err
+
+
+async def test_balances_that_cannot_be_read_after_an_acknowledgement_are_an_unknown_outcome(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    venue = ScriptedBingx(reads_fail_after_transfer=True)
+
+    assert await _run(venue) == 1
+
+    captured = capsys.readouterr()
+    assert len(venue.transfers) == 1
+    assert "OUTCOME UNKNOWN" in captured.err
+    assert "a second run is a second transfer" in captured.err
+    assert "moved" not in captured.out
 
 
 @pytest.mark.parametrize(
@@ -164,6 +186,8 @@ async def test_a_refusal_with_a_code_is_reported_once_and_never_retried(
     [
         BingxApiError("POST /openApi/api/asset/v1/transfer failed: ReadTimeout"),
         BingxApiError("POST returned HTTP 502", http_status=502),
+        BingxApiError("100500 System busy. Please retry later.", code="100500"),
+        BingxApiError("109500 Internal server error", code="109500", http_status=500),
     ],
 )
 async def test_an_unknown_outcome_is_never_retried_and_says_to_read_the_balances(
