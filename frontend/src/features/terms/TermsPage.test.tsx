@@ -105,21 +105,21 @@ describe("terms of service page", () => {
 
   it("is dated", async () => {
     renderAt(<TermsPage />);
-    expect(screen.getByText(/Last updated/)).toHaveTextContent("Last updated: December 10, 2026");
+    expect(screen.getByText(/Last updated/)).toHaveTextContent("Last updated: December 15, 2026");
 
     await i18n.changeLanguage("es");
-    expect(await screen.findByText(/Última actualización/)).toHaveTextContent("Última actualización: 10 de diciembre de 2026");
+    expect(await screen.findByText(/Última actualización/)).toHaveTextContent("Última actualización: 15 de diciembre de 2026");
   });
 
-  it("names OKX among the exchanges the orders go to, in both locales (OKX.7)", async () => {
+  it("names OKX and BingX among the exchanges the orders go to, in both locales (OKX.7, BX.3)", async () => {
     renderAt(<TermsPage />);
     expect(screen.getByText(/^Strategy Manager receives the signals/)).toHaveTextContent(
-      "on an exchange (for example Binance, Bybit or OKX), with the API key you add.",
+      "on an exchange (for example Binance, Bybit, OKX or BingX), with the API key you add.",
     );
 
     await i18n.changeLanguage("es");
     expect(await screen.findByText(/^Strategy Manager recibe las señales/)).toHaveTextContent(
-      "en su propia cuenta de un exchange (por ejemplo Binance, Bybit u OKX), con la API key que usted carga.",
+      "en su propia cuenta de un exchange (por ejemplo Binance, Bybit, OKX o BingX), con la API key que usted carga.",
     );
   });
 
