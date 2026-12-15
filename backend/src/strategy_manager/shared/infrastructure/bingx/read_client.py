@@ -1,5 +1,6 @@
-"""GET-only BingX client: the key's permissions, the account's id and the
-perpetual wallet's balances.
+"""GET-only BingX client: the key's permissions, the account's id, the
+perpetual wallet's balances, and the funding and spot accounts' balances
+(what a transfer into the perpetual wallet moves from).
 
 It has no method that writes, and the key inspector builds only this one.
 """
@@ -14,6 +15,8 @@ from strategy_manager.shared.infrastructure.bingx.errors import BingxApiError
 API_PERMISSIONS_PATH: Final = "/openApi/v1/account/apiPermissions"
 UID_PATH: Final = "/openApi/account/v1/uid"
 BALANCE_PATH: Final = "/openApi/swap/v3/user/balance"
+FUND_BALANCE_PATH: Final = "/openApi/fund/v1/account/balance"
+SPOT_BALANCE_PATH: Final = "/openApi/spot/v1/account/balance"
 
 
 class BingxReadTransport(Protocol):
@@ -37,6 +40,15 @@ class BingxCurrencyBalance:
     asset: str
     balance: Decimal
     available: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class BingxAssetBalance:
+    """One coin of the funding or the spot account, in its own units."""
+
+    asset: str
+    free: Decimal
+    locked: Decimal
 
 
 class BingxReadOnlyClient:
@@ -64,6 +76,31 @@ class BingxReadOnlyClient:
             raise BingxApiError(f"GET {BALANCE_PATH} returned no list")
         return [_balance(row) for row in data]
 
+    async def fund_balances(self) -> list[BingxAssetBalance]:
+        """Every coin of the funding account, listed under ``assets``."""
+        return await self._asset_balances(FUND_BALANCE_PATH, "assets")
+
+    async def spot_balances(self) -> list[BingxAssetBalance]:
+        """Every coin of the spot account, listed under ``balances``."""
+        return await self._asset_balances(SPOT_BALANCE_PATH, "balances")
+
+    async def _asset_balances(self, path: str, key: str) -> list[BingxAssetBalance]:
+        data = await self._transport.get(path)
+        rows = data.get(key) if isinstance(data, dict) else None
+        if not isinstance(rows, list):
+            raise BingxApiError(f"GET {path} returned no {key} list")
+        return [_asset_balance(path, row) for row in rows]
+
+
+def _asset_balance(path: str, row: Any) -> BingxAssetBalance:
+    if not isinstance(row, dict) or not isinstance(row.get("asset"), str) or not row["asset"]:
+        raise BingxApiError(f"GET {path} returned a row with no asset")
+    return BingxAssetBalance(
+        asset=row["asset"],
+        free=_decimal(row, "free", path),
+        locked=_decimal(row, "locked", path),
+    )
+
 
 def _balance(row: Any) -> BingxCurrencyBalance:
     if not isinstance(row, dict) or not isinstance(row.get("asset"), str) or not row["asset"]:
@@ -75,7 +112,7 @@ def _balance(row: Any) -> BingxCurrencyBalance:
     )
 
 
-def _decimal(row: Mapping[str, Any], field: str) -> Decimal:
+def _decimal(row: Mapping[str, Any], field: str, path: str = BALANCE_PATH) -> Decimal:
     """A string, or a number BingX might send unquoted; never a bool."""
     value = row.get(field)
     try:
@@ -89,6 +126,6 @@ def _decimal(row: Mapping[str, Any], field: str) -> Decimal:
             raise InvalidOperation
     except InvalidOperation:
         raise BingxApiError(
-            f"GET {BALANCE_PATH} returned an unreadable {field} for {row.get('asset')}"
+            f"GET {path} returned an unreadable {field} for {row.get('asset')}"
         ) from None
     return number
