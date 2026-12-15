@@ -18,8 +18,21 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
   parts (the signature, the redaction, the permission names) are tested in
   `tests/scripts/test_check_bingx_read.py`. Run from the VPS; findings below.
 
-Later tasks are planned from the probe's findings, in the more-venues order: domain and storage,
-adapters, panel, one real round trip, privacy and terms.
+- [ ] BX.2 Domain and storage. Branch `feat/bingx-domain`. Migration `0064`:
+  - The seven `ck_<table>_exchange` CHECKs accept `bingx` and keep the four exchanges they named.
+    No row changes. BingX signs with a key and a secret only, so `exchange_credentials` gains no
+    column, and its `exchange` column carries no such CHECK.
+  - The downgrade refuses while a BingX key is stored, active or not; with none, a row still
+    naming `bingx` makes the CHECK recreation fail and the transaction rolls back.
+  - `Exchange.BINGX` joins the enum. Nothing serves it yet: no key policy and no inspector, so a
+    key sent for it is answered 404 like any unserved exchange.
+  - Rehearsal on a copy restored from a fresh backup, then the production migration, both
+    owner-run: pending.
+
+Later tasks are planned from the probe's findings, in the more-venues order: the key inspector and
+balance reader (with the policy decision on spot-trade and universal-transfer permissions), the
+transfer into the perpetual wallet from the vault key, a write probe with funds, adapters, panel,
+one real round trip, privacy and terms.
 
 ## What the published documentation says (to be confirmed by BX.1)
 
