@@ -18,7 +18,7 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
   parts (the signature, the redaction, the permission names) are tested in
   `tests/scripts/test_check_bingx_read.py`. Run from the VPS; findings below.
 
-- [ ] BX.2 Domain and storage. Branch `feat/bingx-domain`. Migration `0064`:
+- [x] BX.2 Domain and storage. Branch `feat/bingx-domain`. Migration `0064`:
   - The seven `ck_<table>_exchange` CHECKs accept `bingx` and keep the four exchanges they named.
     No row changes. BingX signs with a key and a secret only, so `exchange_credentials` gains no
     column, and its `exchange` column carries no such CHECK.
@@ -27,7 +27,7 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
   - `Exchange.BINGX` joins the enum. Nothing serves it yet: no key policy and no inspector, so a
     key sent for it is answered 404 like any unserved exchange.
   - Rehearsal on a copy restored from a fresh backup, then the production migration, both
-    owner-run: pending.
+    owner-run: done 2026-12-15 (delivery log).
 
 Later tasks are planned from the probe's findings, in the more-venues order: the key inspector and
 balance reader (with the policy decision on spot-trade and universal-transfer permissions), the
@@ -114,3 +114,23 @@ resting and once fired, the leverage and margin-type writes, and the venue's ans
 duplicate client order id.
 
 ## Delivery log
+
+### 2026-12-15, BX.1 and BX.2 (PRs #245 and #246)
+
+- **BX.1** (#245) added a script and changed nothing production runs. The owner ran it from the
+  VPS; its findings are above.
+- **BX.2** (#246, merge `d96820348414`). Gate: `ruff`, `mypy` and the full backend suite exit 0;
+  an independent verifier found no blockers.
+- **Rehearsal** on a copy restored from a fresh dump of production (7 pools, 12 keys):
+  - at 0063 a `bingx` pool was refused by its CHECK;
+  - the upgrade took 598 ms and changed no stored row;
+  - at 0064 a `bingx` pool was accepted and an unknown exchange's still refused;
+  - the downgrade failed while a row named `bingx`, and refused while a BingX key was stored,
+    both changing nothing;
+  - a downgrade and a second upgrade left every stored row the same.
+  The copy and its dump were removed.
+- **Deploy** at 18:05 UTC, 125 minutes into the 4h candle: backup, then `alembic upgrade head`.
+  Production reached 0064, with 7 exchange CHECKs naming `bingx`, 7 naming `okx` and 7 naming
+  `pionex`, and no row naming `bingx`. Both services restarted active. The panel was unchanged
+  (bundle `d9dd7256550a`) and answered 200. An unauthenticated `PUT /api/credentials/bingx`
+  answered 401. No ERROR, CRITICAL or Traceback line since the restart.
