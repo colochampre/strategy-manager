@@ -164,9 +164,14 @@ async def test_the_route_answers_in_both_modes_with_no_credential_in_the_vault(
     dry_run: bool,
 ) -> None:
     monkeypatch.setattr(get_settings(), "dry_run", dry_run)
+    # The shared test database keeps keys other modules saved; the ledger fixture does not
+    # clear the vault, so this test empties it itself, as the vault's own tests do.
+    async with pg_session_factory() as session:
+        await session.execute(text("TRUNCATE exchange_credentials CASCADE"))
+        await session.commit()
     await seed_guard_cases(pg_session_factory)
     async with pg_session_factory() as session:
-        vault = (await session.execute(text("SELECT count(*) FROM exchange_credentials"))).scalar()
+        vault =(await session.execute(text("SELECT count(*) FROM exchange_credentials"))).scalar()
     assert vault == 0, "this test is about a vault with no credential in it"
 
     response = await _get(_app(pg_session_factory))

@@ -344,10 +344,17 @@ describe("the webhook panel opens softly (MT.1, ex19, L18)", () => {
   });
 
   it("shows the expiry section to the author, whose own page this is", () => {
-    setup({ ...STRATEGY, tv_alert_expires_on: "2026-12-20" });
-    fireEvent.click(toggle());
+    // The button keeps its plain name only while the expiry is more than SOON_DAYS away, so the
+    // clock is pinned: on the real one this test began to fail a week before the date it reads.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 10, 30, 15, 30) });
+    try {
+      setup({ ...STRATEGY, tv_alert_expires_on: "2026-12-20" });
+      fireEvent.click(toggle());
 
-    expect(screen.getByRole("heading", { level: 2, name: "Alert expiry" })).toBeInTheDocument();
-    expect((screen.getByLabelText("Alert expiry") as HTMLInputElement).value).toBe("2026-12-20");
+      expect(screen.getByRole("heading", { level: 2, name: "Alert expiry" })).toBeInTheDocument();
+      expect((screen.getByLabelText("Alert expiry") as HTMLInputElement).value).toBe("2026-12-20");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
