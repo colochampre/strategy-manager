@@ -1,0 +1,103 @@
+# Tasks: BingX
+
+BingX USDT-margined perpetuals as a fourth venue beside Binance, Bybit and OKX. Task MV.1 of
+`openspec/changes/more-venues/`, whose specs S1-S3 apply here unchanged. Branch per PR from an
+up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict TDD.
+
+## Specs
+
+- **S1** A user trades a strategy on BingX as on Binance, Bybit and OKX today (more-venues S1).
+- **S2** Every rule that holds on the other venues holds on BingX (more-venues S2).
+- **S3** The privacy policy and the terms name BingX, with the versions bumped (more-venues S3).
+
+## Tasks
+
+- [x] BX.1 Read-only probe (`backend/scripts/check_bingx_read.py`), 2026-12-15. The vault cannot
+  hold a BingX key yet, so the probe asks for the key at the terminal, stores nothing, sends only
+  GETs over IPv4, and prints no secret, account id, IP address, or order or trade id. Its pure
+  parts (the signature, the redaction, the permission names) are tested in
+  `tests/scripts/test_check_bingx_read.py`. Run from the VPS; findings below.
+
+Later tasks are planned from the probe's findings, in the more-venues order: domain and storage,
+adapters, panel, one real round trip, privacy and terms.
+
+## What the published documentation says (to be confirmed by BX.1)
+
+From BingX's docs (`https://bingx-api.github.io/docs-v3/`), with ccxt's `bingx.py` as a secondary
+source. None of it has been seen from a private call yet.
+
+- **Host and signing.** `https://open-api.bingx.com` serves perpetuals, spot and the account. A
+  signed request sends every param plus `timestamp` (ms), sorted by key and joined as `k=v&...`,
+  with the lowercase hex HMAC-SHA256 of that string as `signature`, and the key in `X-BX-APIKEY`.
+  The documented skew is 5 seconds. The docs' prose says lowercase hex and their demo code
+  upper-cases it; the probe signs lowercase.
+- **Envelope.** `{code, msg, data}`, `code` 0 on success. Business errors usually arrive with HTTP
+  200, so `code` is read, never the status. `100419` is an IP outside the key's list, `100413` a
+  wrong key, `100001` a bad signature, `100004` a missing permission.
+- **Catalogue** (`/openApi/swap/v2/quote/contracts`, public): symbols spelled `SOL-USDT`, USDT and
+  USDC settled side by side (`currency`), the base coin in `asset`, `quantityPrecision` and
+  `tradeMinQuantity` in the base coin. Quantity is in the base coin, with no contract multiplier,
+  unlike OKX. No dated contract is documented.
+- **Balance** (`/openApi/swap/v3/user/balance`): one row per coin with `balance`, `equity`,
+  `availableMargin`, `usedMargin` and `freezedMargin`, in the coin's own units.
+- **Key permissions** (`/openApi/v1/account/apiPermissions`): a list of codes (1 spot trade, 2
+  read, 3 perpetual trade, 4 universal transfer, 5 withdraw, 7 sub-account transfer) and the
+  key's IP list, documented without the envelope. The account id comes from
+  `/openApi/account/v1/uid`.
+- **Modes.** Leverage is per symbol and side (`/openApi/swap/v2/trade/leverage`; `side` BOTH in
+  one-way mode). Margin type is per symbol (`ISOLATED`, `CROSSED`). Position mode is account-wide
+  (`/openApi/swap/v1/positionSide/dual`, `dualSidePosition` as a string).
+- **Orders.** `POST /openApi/swap/v2/trade/order`, `MARKET`, quantity in the base coin,
+  `positionSide` BOTH and `reduceOnly` in one-way mode, `clientOrderId` of 1 to 40 characters
+  (lower-cased by the venue). A stop can ride on the opening as a JSON `stopLoss`
+  (`STOP_MARKET`, `workingType` `MARK_PRICE` by default), as on Bybit.
+- **Fills** (`/openApi/swap/v2/trade/fillHistory`): `startTs` and `endTs` both required, the last
+  7 days only, paged by `pageIndex`, `commission` negative.
+
+## Probe findings (verified live 2026-12-15)
+
+One run of BX.1 from the VPS, with a key carrying read, spot trade, perpetual trade and universal
+transfer, bound to two IPv4 addresses. The account held nothing in its perpetual wallet, had no
+position, no open order and no SOL-USDT fill in the last 7 days.
+
+- **Signing works as documented**, lowercase hex, over IPv4. The venue's clock was 89 ms behind
+  the VPS's.
+- **Key permissions are readable**, so BingX can be server-verified like Bybit and OKX.
+  `apiPermissions` answers WITHOUT the `{code, msg, data}` envelope, as documented: `permissions`
+  as integer codes (`[1, 2, 3, 4]` for this key), `ipAddresses` (2), `apiKey` and `note`. A key
+  with code 5 (withdraw) must be refused. Whether codes 1 (spot trade) and 4 (universal transfer)
+  are accepted is a policy decision for the key inspector: Bybit's accepted key already carries
+  `AccountTransfer`.
+- **The account id is `uid`** from `/openApi/account/v1/uid` (7 digits, `accountStatus` 0). The
+  balance rows carry the same 7-digit `shortUid` beside a 19-digit `userId`; account uniqueness
+  uses `uid`.
+- **The v3 balance's field names differ from the docs**: `frozenMargin` and `realizedProfit`,
+  where the docs (and the v2 balance) say `freezedMargin` and `realisedProfit`. v3 answers a list
+  with one row per settlement coin (USDT and USDC); v2 answers one USDT object. Every amount was
+  `0.0000`, so whether `equity` is a USD valuation is still open. Money for perpetuals must sit in
+  the perpetual wallet; a deposit elsewhere is invisible to the pool, as on Bybit.
+- **Catalogue**: 1,369 perpetuals (1,320 USDT, 49 USDC), every one spelled `COIN-USDT` or
+  `COIN-USDC`, so no dated contract. 12 are in status 25 (no new positions) and 146 report
+  `apiStateOpen: "false"` (no opening over the API); both must refuse an opening. The quantity
+  step is `10^-quantityPrecision` in the base coin: SOL 2 decimals with a 0.04 minimum, BTC 4 with
+  0.0001, STX 0 with 11. `size` is not the step (SOL and STX report `1`, BTC `0.0001`) and nothing
+  should read it. Every symbol has a 2 USDT minimum (`tradeMinUSDT`).
+- **Leverage** is per symbol and side: `longLeverage` and `shortLeverage` (5 and 5 here),
+  `maxLongLeverage` 300.
+- **Margin type is per symbol** and was `CROSSED` on SOL-USDT: it has to be made `ISOLATED` before
+  an opening, as on Binance.
+- **The account was in hedge mode** (`dualSidePosition: "true"`). Execution requires one-way mode,
+  and the system reads modes without switching them, so the user switches the account to one-way
+  in BingX's interface (allowed only with no position and no open order) and the guide says so.
+- **The fee** is 0.0005 taker and 0.0002 maker, the same as the catalogue's `takerFeeRate`.
+- **An unknown client order id** answers `109421` "order not exist" with no data: a lookup miss,
+  to be read with the same care as Binance's lag (CLAUDE.md, "a lookup lags the write").
+- **The mark price** (`premiumIndex`, public) answered for SOL-USDT.
+
+Still open, for a write probe with funds in the perpetual wallet: whether the VPS reaches BingX
+over IPv6 (the run's first line was not captured), how a one-way short and a flat position read,
+whether `equity` is a USD valuation, how a stop attached to the opening reads over REST once
+resting and once fired, the leverage and margin-type writes, and the venue's answer to a
+duplicate client order id.
+
+## Delivery log

@@ -19,7 +19,7 @@ per change of its own when it starts, each cut from an up-to-date `main`. Runner
 
 Per venue, in this order; nothing is built for a venue before its probe is recorded, as with Bybit and Binance.
 
-- [ ] MV.1 BingX
+- [ ] MV.1 BingX: started 2026-12-15 in `openspec/changes/bingx/`.
 - [x] MV.2 OKX: built in `openspec/changes/okx/` (2026-12-10 to 2026-12-15) and deployed with merge
   `d9dd7256550a`; the probe, decisions D1-D14 and the delivery log are recorded there. The first real
   OKX opening waits for a strategy on OKX.
