@@ -29,7 +29,7 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
   - Rehearsal on a copy restored from a fresh backup, then the production migration, both
     owner-run: done 2026-12-15 (delivery log).
 
-- [ ] BX.3 The read side: a key is saved, inspected and read for its pool. Branch
+- [x] BX.3 The read side: a key is saved, inspected and read for its pool. Branch
   `feat/bingx-read`.
   - `shared/infrastructure/bingx/`: signer (every param plus an ms `timestamp`, sorted, joined
     raw, lowercase hex HMAC-SHA256 appended as `signature`; the key in `X-BX-APIKEY`), transport
@@ -55,6 +55,7 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
   - The panel's served list names BingX, and the privacy policy and the terms name it.
   - No strategy can be created on BingX yet: the pair catalogue does not serve it, and no
     execution adapter is registered.
+  - Deployed 2026-12-15 (delivery log).
 
 Later tasks are planned from the probe's findings, in the more-venues order: the transfer into the
 perpetual wallet from the vault key, a write probe with funds, adapters, panel, one real round
@@ -160,3 +161,19 @@ duplicate client order id.
   `pionex`, and no row naming `bingx`. Both services restarted active. The panel was unchanged
   (bundle `d9dd7256550a`) and answered 200. An unauthenticated `PUT /api/credentials/bingx`
   answered 401. No ERROR, CRITICAL or Traceback line since the restart.
+
+### 2026-12-15, BX.3 (PR #248)
+
+- **BX.3** (#248, merge `c934c8ed47b1`). Gate: frontend tests and lint, `ruff`, `mypy` and the
+  full backend suite exit 0.
+- **Independent verification** of the read side found no blockers. One advisory was fixed in the
+  same PR: a uid is read only from ASCII digits, since `str.isdigit` also accepts superscripts,
+  which made `int` raise, and other scripts' digits, which were kept as the account id.
+- **Deploy** at 19:41 UTC, 221 minutes into the 4h candle. No migration: production and the code
+  both at 0064, with no BingX key and no BingX pool. Both services restarted active. The panel
+  bundle `c934c8ed47b1` was built from a clean worktree of `main` and published (pps.6); it
+  answered 200 and served that `build.txt`. An unauthenticated `PUT /api/credentials/bingx`
+  answered 401. No line naming BingX at WARNING or above, and no ERROR, CRITICAL or Traceback
+  line since the restart.
+- The privacy policy (`2026-12-15-draft-19`) and the terms (`2026-12-15-draft-5`) went live with
+  the deploy, so every user accepts them again before going on.
