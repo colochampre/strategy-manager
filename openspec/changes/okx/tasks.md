@@ -393,3 +393,20 @@ OKX.6b. Still open:
     explicit User-Agent, the balance read, then `account/config` read for `perm` and `uid`, and
     the key accepted by the server-verified policy. That key is in the vault for the probes of
     OKX.4.
+- **2026-12-15, OKX.3b, OKX.6c and OKX.8** (PRs #236 to #242, last merge `d9dd7256550a`): the trade
+  client, the execution adapter, the reconciliation readers, the catalogue and mark prices, the
+  history probe and its run, then the wiring and the guide. None of them was deployed on its
+  own: before #242 nothing in production could open or hold an OKX position, so the earlier
+  code went live with it.
+  - Gate for #242: backend `pytest` exit 0 by folder, `ruff` and `mypy src` clean; frontend 201
+    of 202 files and 4,834 of 4,835 tests, `tsc` clean. The one failure,
+    `StrategyHeader.test.tsx` "shows the expiry section to the author", fails on `main` without
+    this change too. An independent verifier found no blockers.
+  - Deployed 14:18 UTC, 138 minutes into the 4h candle: no migration (production and the code
+    head at `0063`), one active OKX key, both services restarted and active. Panel bundle
+    `d9dd7256550a` (SHA-256 `d1cda12b…e8a5442`, built from a clean worktree of `origin/main`)
+    served and readable; `/` and `/guide` answer 200. The worker's startup line lists
+    `okx=0.0005` among the simulated exchanges; no OKX warning or error, and no ERROR,
+    CRITICAL or Traceback line since the restart.
+  - From this deploy OKX executes for a LIVE user whose key can trade. No real OKX opening has
+    run through the production path yet.
