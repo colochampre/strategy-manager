@@ -29,10 +29,36 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
   - Rehearsal on a copy restored from a fresh backup, then the production migration, both
     owner-run: done 2026-12-15 (delivery log).
 
-Later tasks are planned from the probe's findings, in the more-venues order: the key inspector and
-balance reader (with the policy decision on spot-trade and universal-transfer permissions), the
-transfer into the perpetual wallet from the vault key, a write probe with funds, adapters, panel,
-one real round trip, privacy and terms.
+- [ ] BX.3 The read side: a key is saved, inspected and read for its pool. Branch
+  `feat/bingx-read`.
+  - `shared/infrastructure/bingx/`: signer (every param plus an ms `timestamp`, sorted, joined
+    raw, lowercase hex HMAC-SHA256 appended as `signature`; the key in `X-BX-APIKEY`), transport
+    (the `{code, msg, data}` envelope read by its code whatever the status; `get_bare` for the one
+    read documented without it), GET-only read client, factory. Every client binds the local side
+    to `0.0.0.0` (IPv4 only) and sends `strategy-manager/1.0` as its User-Agent. Every venue
+    message is redacted (long tokens, IPv4, IPv6, runs of 7 or more digits); a transport failure
+    keeps only the exception's class.
+  - Key inspector: the perpetual balance read (rule 8a), then `apiPermissions`, then `uid`, which
+    is the account id. `100001`, `100004`, `100413` and `100419` (the source IP outside the key's
+    list) are `KeyRejected`, the rest `VenueUnreachable`.
+  - Permission policy, the same as Bybit's: codes 1 (spot trade) and 2 (read) are dropped; 3
+    (perpetual trade) makes the key trade-capable, and without it the key is read-only; 4
+    (universal transfer) and 7 (sub-account transfer) move money only between the owner's own
+    accounts and are accepted as `AccountTransfer` and `SubMemberTransfer`; 5 (withdraw) is
+    refused, and so is any code not known here. A missing or unusable list is
+    `PERMISSIONS_UNAVAILABLE`.
+  - `KEY_POLICIES` serves BingX as `SERVER_VERIFIED`, and the vault refuses a BingX key recorded
+    as owner-confirmed. `KNOWN_FUTURES_POOLS` gives BingX one `usdt-m/USDT` pool: the perpetual
+    wallet, which BingX keeps apart from spot. The balance reader refuses a pool on any other
+    venue, and reads `balance` as total and `availableMargin` as available; `equity` is not read.
+  - The worker reads a BingX pool's balance in the balance sync and the per-job refresh.
+  - The panel's served list names BingX, and the privacy policy and the terms name it.
+  - No strategy can be created on BingX yet: the pair catalogue does not serve it, and no
+    execution adapter is registered.
+
+Later tasks are planned from the probe's findings, in the more-venues order: the transfer into the
+perpetual wallet from the vault key, a write probe with funds, adapters, panel, one real round
+trip, and the guide.
 
 ## What the published documentation says (to be confirmed by BX.1)
 

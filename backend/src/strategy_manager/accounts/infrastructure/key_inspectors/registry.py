@@ -11,6 +11,7 @@ from collections.abc import Mapping
 from strategy_manager.accounts.application.ports import KeyInspectorPort
 from strategy_manager.accounts.domain.key_policy import UnservedExchange
 from strategy_manager.accounts.infrastructure.key_inspectors.binance import BinanceKeyInspector
+from strategy_manager.accounts.infrastructure.key_inspectors.bingx import BingxKeyInspector
 from strategy_manager.accounts.infrastructure.key_inspectors.bybit import BybitKeyInspector
 from strategy_manager.accounts.infrastructure.key_inspectors.okx import OkxKeyInspector
 from strategy_manager.shared.application.ports import ClockPort
@@ -30,6 +31,7 @@ class KeyInspectorRegistry:
                 "bybit": BybitKeyInspector.from_settings(settings, clock),
                 "binance": BinanceKeyInspector.from_settings(settings, clock),
                 "okx": OkxKeyInspector.from_settings(settings, clock),
+                "bingx": BingxKeyInspector.from_settings(settings, clock),
             }
         )
 

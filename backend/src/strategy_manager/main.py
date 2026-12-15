@@ -33,6 +33,7 @@ from strategy_manager.accounts.infrastructure.balance_snapshot_repository import
 from strategy_manager.accounts.infrastructure.binance_balance_reader import (
     BinanceBalanceReader,
 )
+from strategy_manager.accounts.infrastructure.bingx_balance_reader import BingxBalanceReader
 from strategy_manager.accounts.infrastructure.bybit_balance_reader import (
     BybitBalanceReader,
 )
@@ -309,6 +310,11 @@ from strategy_manager.shared.infrastructure.binance.factory import (
     trade_client as binance_trade_client,
 )
 from strategy_manager.shared.infrastructure.binance.signer import BinanceCredentials
+from strategy_manager.shared.infrastructure.bingx import EXCHANGE as BINGX_EXCHANGE
+from strategy_manager.shared.infrastructure.bingx.factory import (
+    read_only_client as bingx_read_only_client,
+)
+from strategy_manager.shared.infrastructure.bingx.signer import BingxCredentials
 from strategy_manager.shared.infrastructure.bybit import EXCHANGE as BYBIT_EXCHANGE
 from strategy_manager.shared.infrastructure.bybit.factory import (
     read_only_client,
@@ -1733,6 +1739,14 @@ def build_worker_runner(
                 okx_read_only_client(settings, okx_credentials(credential))
             )
             return OkxBalanceReader(okx, SystemClock())
+        if exchange == BINGX_EXCHANGE:
+            bingx = await clients.enter_async_context(
+                bingx_read_only_client(
+                    settings,
+                    BingxCredentials(api_key=credential.api_key, api_secret=credential.api_secret),
+                )
+            )
+            return BingxBalanceReader(bingx, SystemClock())
         # Never another venue's reader: an OKX key once would have signed
         # Binance requests here.
         raise InvariantViolation(f"no balance reader is wired for exchange {exchange!r}")
@@ -1910,6 +1924,18 @@ def build_worker_runner(
                 )
                 return OkxBalanceReader(okx, SystemClock())
 
+            async def bingx_reader() -> ExchangeBalanceReaderPort:
+                credential = await vault.load(owner, BINGX_EXCHANGE)
+                bingx = await clients.enter_async_context(
+                    bingx_read_only_client(
+                        settings,
+                        BingxCredentials(
+                            api_key=credential.api_key, api_secret=credential.api_secret
+                        ),
+                    )
+                )
+                return BingxBalanceReader(bingx, SystemClock())
+
             factories: dict[str, ReaderFactory] = {}
 
             if (
@@ -1929,6 +1955,12 @@ def build_worker_runner(
                 and (owner, OKX_EXCHANGE) in active
             ):
                 factories[OKX_EXCHANGE] = okx_reader
+
+            if (
+                _holds_pool(pool_set.by_key, owner, BINGX_EXCHANGE)
+                and (owner, BINGX_EXCHANGE) in active
+            ):
+                factories[BINGX_EXCHANGE] = bingx_reader
 
             yield ReaderByExchange(factories)
 
@@ -2265,7 +2297,7 @@ def build_worker_runner(
             async with AsyncExitStack() as clients:
                 syncs: list[SyncBalances] = []
 
-                for exchange in (BYBIT_EXCHANGE, BINANCE_EXCHANGE, OKX_EXCHANGE):
+                for exchange in (BYBIT_EXCHANGE, BINANCE_EXCHANGE, OKX_EXCHANGE, BINGX_EXCHANGE):
                     for user_id, markets in _markets_per_user(pool_set.by_key, exchange).items():
                         if (user_id, exchange) not in active:
                             continue

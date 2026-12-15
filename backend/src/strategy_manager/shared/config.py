@@ -161,6 +161,11 @@ class Settings(BaseSettings):
     okx_base_url: str = Field(default="https://www.okx.com")
     okx_timeout_seconds: float = Field(default=10.0)
 
+    # BingX REST API (probe BX.1): one host serves perpetuals and the account.
+    # No BingX key lives here: the vault holds it.
+    bingx_base_url: str = Field(default="https://open-api.bingx.com")
+    bingx_timeout_seconds: float = Field(default=10.0)
+
     # How long the API process keeps a venue's list of available pairs in memory
     # (decision 41). Long enough that opening the dialog and saving share one
     # read of a catalogue that takes seconds; short enough that a new listing

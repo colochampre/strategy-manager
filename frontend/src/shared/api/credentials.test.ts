@@ -962,19 +962,21 @@ describe("useDeleteCredential", () => {
 });
 
 describe("served-exchanges.json", () => {
-  it("lists bybit, binance then okx, in display order", () => {
-    expect(Object.keys(served)).toEqual(["bybit", "binance", "okx"]);
+  it("lists bybit, binance, okx then bingx, in display order", () => {
+    expect(Object.keys(served)).toEqual(["bybit", "binance", "okx", "bingx"]);
   });
 
-  it("asks nothing of Bybit and OKX and both confirmations of Binance, in the form's order", () => {
+  it("asks nothing of Bybit, OKX and BingX and both confirmations of Binance, in the form's order", () => {
     expect(served.bybit.confirmations).toEqual([]);
     expect(served.binance.confirmations).toEqual(["withdrawals_disabled_confirmed", "futures_enabled_confirmed"]);
     expect(served.okx.confirmations).toEqual([]);
+    expect(served.bingx.confirmations).toEqual([]);
   });
 
   it("asks a passphrase of OKX alone", () => {
     expect(served.okx.passphrase).toBe(true);
     expect("passphrase" in served.bybit).toBe(false);
     expect("passphrase" in served.binance).toBe(false);
+    expect("passphrase" in served.bingx).toBe(false);
   });
 });

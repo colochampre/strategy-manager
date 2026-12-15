@@ -38,18 +38,19 @@ def test_the_versions_in_force_are_named() -> None:
     assert CURRENT_VERSIONS.privacy
 
 
-def test_the_privacy_version_names_okx_its_passphrase_and_its_account_id() -> None:
-    """OKX OKX.7: the policy now says OKX's passphrase is stored with its key and OKX's
-    account id beside Bybit's, and names OKX among the exchanges, so every user accepts
-    it again. (draft-17 named the log and backup retention; draft-16 the key fingerprint
-    and the Bybit account id; draft-15 the payments on public networks, who reads those
-    networks, and the balance's movements; draft-14 each automatic renewal not done;
-    draft-11 the access seat survey; draft-10 the plan and its record.)"""
-    assert CURRENT_VERSIONS.privacy == "2026-12-10-draft-18"
+def test_the_privacy_version_names_bingx_and_its_account_id() -> None:
+    """BingX BX.3: the policy now names BingX among the exchanges and says BingX's
+    account id is kept beside Bybit's and OKX's, so every user accepts it again.
+    (draft-18 named OKX, its passphrase and its account id; draft-17 the log and backup
+    retention; draft-16 the key fingerprint and the Bybit account id; draft-15 the
+    payments on public networks, who reads those networks, and the balance's movements;
+    draft-14 each automatic renewal not done; draft-11 the access seat survey; draft-10
+    the plan and its record.)"""
+    assert CURRENT_VERSIONS.privacy == "2026-12-15-draft-19"
 
 
-def test_the_terms_version_names_okx_among_the_exchanges() -> None:
-    """OKX OKX.7: the terms now name OKX among the exchanges the orders go to, so every
-    user accepts them again. (draft-3 said one account per person and one user per
-    exchange account; draft-2 set out the plans and payments.)"""
-    assert CURRENT_VERSIONS.terms == "2026-12-10-draft-4"
+def test_the_terms_version_names_bingx_among_the_exchanges() -> None:
+    """BingX BX.3: the terms now name BingX among the exchanges the orders go to, so
+    every user accepts them again. (draft-4 named OKX; draft-3 said one account per
+    person and one user per exchange account; draft-2 set out the plans and payments.)"""
+    assert CURRENT_VERSIONS.terms == "2026-12-15-draft-5"

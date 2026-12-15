@@ -24,9 +24,11 @@ from strategy_manager.accounts.domain.errors import KeyRejected, VenueUnreachabl
 from strategy_manager.accounts.domain.exchange_credential import ExchangeCredential
 from strategy_manager.accounts.domain.key_policy import PermissionSnapshot, UnservedExchange
 from strategy_manager.accounts.infrastructure.key_inspectors import binance as binance_module
+from strategy_manager.accounts.infrastructure.key_inspectors import bingx as bingx_module
 from strategy_manager.accounts.infrastructure.key_inspectors import bybit as bybit_module
 from strategy_manager.accounts.infrastructure.key_inspectors import okx as okx_module
 from strategy_manager.accounts.infrastructure.key_inspectors.binance import BinanceKeyInspector
+from strategy_manager.accounts.infrastructure.key_inspectors.bingx import BingxKeyInspector
 from strategy_manager.accounts.infrastructure.key_inspectors.bybit import BybitKeyInspector
 from strategy_manager.accounts.infrastructure.key_inspectors.okx import OkxKeyInspector
 from strategy_manager.accounts.infrastructure.key_inspectors.registry import KeyInspectorRegistry
@@ -595,10 +597,220 @@ async def test_okx_inspector_maps_a_transport_failure_to_venue_unreachable() -> 
         await _okx(Recorder(refuse)).inspect(_okx_credential())
 
 
+# --- BingX -----------------------------------------------------------------
+
+BINGX_UID = 1234567
+"""A made-up 7-digit BingX ``uid``, the length probe BX.1 saw."""
+
+BINGX_BALANCE_PATH = "/openApi/swap/v3/user/balance"
+BINGX_PERMISSIONS_PATH = "/openApi/v1/account/apiPermissions"
+BINGX_UID_PATH = "/openApi/account/v1/uid"
+
+
+def _bingx_permissions(permissions: object = (1, 2, 3, 4)) -> dict[str, Any]:
+    """BX.1's ``apiPermissions`` shape: bare, no envelope, codes as integers."""
+    body: dict[str, Any] = {"ipAddresses": [WHITELISTED_IP], "apiKey": API_KEY, "note": ""}
+    if permissions is not None:
+        body["permissions"] = list(permissions) if isinstance(permissions, tuple) else permissions
+    return body
+
+
+def _bingx_uid(uid: object = BINGX_UID) -> dict[str, Any]:
+    data: dict[str, Any] = {"accountStatus": 0}
+    if uid is not None:
+        data["uid"] = uid
+    return {"code": 0, "msg": "", "data": data}
+
+
+BINGX_BALANCE: dict[str, Any] = {
+    "code": 0,
+    "msg": "",
+    "data": [{"asset": "USDT", "balance": "0.0000", "availableMargin": "0.0000"}],
+}
+
+
+def _bingx_answer(
+    permissions: dict[str, Any] | None = None, uid: dict[str, Any] | None = None
+) -> Callable[[httpx.Request], httpx.Response]:
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path == BINGX_BALANCE_PATH:
+            return httpx.Response(200, json=BINGX_BALANCE)
+        if request.url.path == BINGX_PERMISSIONS_PATH:
+            return httpx.Response(200, json=permissions or _bingx_permissions())
+        if request.url.path == BINGX_UID_PATH:
+            return httpx.Response(200, json=uid or _bingx_uid())
+        return httpx.Response(200, json={"code": 100400, "msg": "unexpected path"})
+
+    return answer
+
+
+def _bingx(recorder: Recorder) -> BingxKeyInspector:
+    return BingxKeyInspector(
+        base_url="https://bingx.test",
+        timeout_seconds=5,
+        clock=FrozenClock(),
+        transport=httpx.MockTransport(recorder),
+    )
+
+
+async def test_bingx_inspector_reads_the_balance_then_the_permissions_then_the_uid() -> None:
+    recorder = Recorder(_bingx_answer())
+
+    snapshot = await _bingx(recorder).inspect(_credential("bingx"))
+
+    assert recorder.methods == ["GET", "GET", "GET"]
+    assert recorder.paths == [BINGX_BALANCE_PATH, BINGX_PERMISSIONS_PATH, BINGX_UID_PATH]
+    assert recorder.requests[0].headers["X-BX-APIKEY"] == API_KEY
+    assert snapshot == PermissionSnapshot(
+        wallet_permissions=frozenset({"AccountTransfer"}),
+        read_only=False,
+        account_id=str(BINGX_UID),
+    )
+
+
+@pytest.mark.parametrize(
+    ("codes", "wallet", "read_only"),
+    [
+        ([2], set(), True),
+        ([1, 2], set(), True),
+        ([2, 3], set(), False),
+        ([1, 2, 3, 4, 7], {"AccountTransfer", "SubMemberTransfer"}, False),
+        ([2, 3, 5], {"Withdraw"}, False),
+        ([2, 3, 6], {"bingx permission code 6"}, False),
+    ],
+)
+async def test_bingx_inspector_maps_the_permission_codes(
+    codes: list[int], wallet: set[str], read_only: bool
+) -> None:
+    """1 (spot trade) and 2 (read) are dropped; 3 (perpetual trade) is what
+    makes a key trade-capable; 4 and 7 are the transfers the allowlist accepts;
+    5 (withdraw) and any code not known here land in ``wallet_permissions`` under
+    a name the policy refuses."""
+    recorder = Recorder(_bingx_answer(permissions=_bingx_permissions(codes)))
+
+    snapshot = await _bingx(recorder).inspect(_credential("bingx"))
+
+    assert snapshot.wallet_permissions == frozenset(wallet)
+    assert snapshot.read_only is read_only
+
+
+@pytest.mark.parametrize("permissions", [None, [], "1,2,3", [2, "3"], [2, True], {"3": 1}])
+async def test_bingx_inspector_unusable_permissions_are_none_and_warn_once(
+    permissions: object, caplog: pytest.LogCaptureFixture
+) -> None:
+    recorder = Recorder(_bingx_answer(permissions=_bingx_permissions(permissions)))
+
+    with caplog.at_level(logging.WARNING):
+        snapshot = await _bingx(recorder).inspect(_credential("bingx"))
+
+    assert snapshot.wallet_permissions is None
+    assert snapshot.read_only is None
+    warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(warnings) == 1
+    assert "bingx" in warnings[0].getMessage()
+    assert "permissions" in warnings[0].getMessage()
+    assert WHITELISTED_IP not in caplog.text
+    assert API_KEY not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "uid", [None, "", " ", 0, -5, True, 1.5, "12ab", "²", "١٢٣"]
+)
+async def test_bingx_inspector_a_payload_without_a_usable_uid_gives_none_and_warns_once(
+    uid: object, caplog: pytest.LogCaptureFixture
+) -> None:
+    recorder = Recorder(_bingx_answer(uid=_bingx_uid(uid)))
+
+    with caplog.at_level(logging.WARNING):
+        snapshot = await _bingx(recorder).inspect(_credential("bingx"))
+
+    assert snapshot.account_id is None
+    assert snapshot.read_only is False
+    warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(warnings) == 1
+    assert "uid" in warnings[0].getMessage()
+
+
+async def test_bingx_inspector_reads_a_uid_sent_as_digits_in_a_string() -> None:
+    recorder = Recorder(_bingx_answer(uid=_bingx_uid(" 7654321 ")))
+
+    snapshot = await _bingx(recorder).inspect(_credential("bingx"))
+
+    assert snapshot.account_id == "7654321"
+
+
+async def test_bingx_inspector_a_complete_answer_logs_nothing_and_never_the_uid(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.DEBUG):
+        await _bingx(Recorder(_bingx_answer())).inspect(_credential("bingx"))
+
+    assert [r for r in caplog.records if r.levelno >= logging.WARNING] == []
+    assert str(BINGX_UID) not in caplog.text
+
+
+@pytest.mark.parametrize("code", [100001, 100004, 100413])
+@pytest.mark.parametrize(
+    "failing_path", [BINGX_BALANCE_PATH, BINGX_PERMISSIONS_PATH, BINGX_UID_PATH]
+)
+async def test_bingx_inspector_maps_auth_codes_to_key_rejected_on_any_call(
+    code: int, failing_path: str
+) -> None:
+    refusal = {"code": code, "msg": f"refused for key {API_KEY}"}
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path == failing_path:
+            return httpx.Response(200, json=refusal)
+        return _bingx_answer()(request)
+
+    with pytest.raises(KeyRejected) as raised:
+        await _bingx(Recorder(answer)).inspect(_credential("bingx"))
+
+    assert str(raised.value) == f"bingx rejected the key (code {code})"
+
+
+async def test_bingx_inspector_maps_100419_to_key_rejected_naming_the_ip_list() -> None:
+    body = {"code": 100419, "msg": f"your ip {WHITELISTED_IP} is not in the whitelist"}
+    recorder = Recorder(lambda _r: httpx.Response(200, json=body))
+
+    with pytest.raises(KeyRejected) as raised:
+        await _bingx(recorder).inspect(_credential("bingx"))
+
+    assert str(raised.value) == (
+        "bingx rejected the key (code 100419): the source IP is not in this key's IP list"
+    )
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        httpx.Response(503, text="upstream down"),
+        httpx.Response(403, text="<html>blocked</html>"),
+        httpx.Response(200, json={"code": 100410, "msg": f"rate limited {WHITELISTED_IP}"}),
+        httpx.Response(200, json={"code": 0, "data": {"not": "a list"}}),
+    ],
+)
+async def test_bingx_inspector_maps_everything_else_to_venue_unreachable(
+    answer: httpx.Response,
+) -> None:
+    with pytest.raises(VenueUnreachable) as raised:
+        await _bingx(Recorder(lambda _r: answer)).inspect(_credential("bingx"))
+
+    assert WHITELISTED_IP not in str(raised.value)
+
+
+async def test_bingx_inspector_maps_a_transport_failure_to_venue_unreachable() -> None:
+    def refuse(_request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("no route")
+
+    with pytest.raises(VenueUnreachable):
+        await _bingx(Recorder(refuse)).inspect(_credential("bingx"))
+
+
 # --- structure and registry -------------------------------------------------
 
 
-@pytest.mark.parametrize("module", [bybit_module, binance_module, okx_module])
+@pytest.mark.parametrize("module", [bybit_module, binance_module, okx_module, bingx_module])
 def test_inspector_modules_cannot_reach_a_writing_client(module: Any) -> None:
     """Structural: no trade client import, no POST in the source."""
     tree = ast.parse(Path(module.__file__).read_text(encoding="utf-8"))
@@ -637,3 +849,12 @@ def test_the_settings_registry_serves_okx_against_its_configured_host() -> None:
 
     assert isinstance(inspector, OkxKeyInspector)
     assert inspector.base_url == "https://okx.test"
+
+
+def test_the_settings_registry_serves_bingx_against_its_configured_host() -> None:
+    settings = Settings(_env_file=None, bingx_base_url="https://bingx.test")  # type: ignore[call-arg]
+
+    inspector = KeyInspectorRegistry.for_settings(settings, FrozenClock()).for_exchange("bingx")
+
+    assert isinstance(inspector, BingxKeyInspector)
+    assert inspector.base_url == "https://bingx.test"
