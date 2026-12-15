@@ -30,7 +30,9 @@ READ_ONLY_WARNING = "READ_ONLY_KEY"
 
 INTERNAL_TRANSFER_TOKEN = "AccountTransfer"
 # Bybit ``permissions.Wallet`` tokens that move money between the owner's own
-# accounts and cannot take it off the platform. Anything else is refused.
+# accounts and cannot take it off the platform. Anything else is refused. The
+# BingX inspector maps its universal (4) and sub-account (7) transfer codes onto
+# these two names.
 TRANSFER_ALLOWLIST = frozenset({INTERNAL_TRANSFER_TOKEN, "SubMemberTransfer"})
 
 
@@ -55,6 +57,10 @@ KEY_POLICIES: Mapping[str, PolicyBasis] = {
     # inspector maps every token beyond ``read_only`` and ``trade`` into
     # ``wallet_permissions``, so ``withdraw`` is refused like Bybit's ``Withdraw``.
     "okx": PolicyBasis.SERVER_VERIFIED,
+    # BingX names the key's permissions as codes in ``apiPermissions`` (probe
+    # BX.1). Its inspector names universal and sub-account transfer after the
+    # allowlist's tokens, and withdraw or an unknown code outside it.
+    "bingx": PolicyBasis.SERVER_VERIFIED,
 }
 
 

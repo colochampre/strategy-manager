@@ -214,4 +214,4 @@ def as_pools(pools: RecordingPoolWriter) -> CapitalPoolWriterPort:
 def registry_for(inspector: RecordingInspector) -> KeyInspectorRegistry:
     """One recording inspector standing behind every served exchange."""
     port = as_port(inspector)
-    return KeyInspectorRegistry({"bybit": port, "binance": port, "okx": port})
+    return KeyInspectorRegistry({"bybit": port, "binance": port, "okx": port, "bingx": port})

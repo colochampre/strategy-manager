@@ -48,6 +48,9 @@ KNOWN_FUTURES_POOLS: Mapping[Exchange, KnownPool] = MappingProxyType(
         # One trading account stands behind every product in OKX's futures mode,
         # so one USDT pool, as on Bybit (rule 5).
         Exchange.OKX: KnownPool(Venue.USDT_M, Currency.USDT, Decimal("5")),
+        # BingX keeps perpetual money in its own wallet, apart from spot (probe
+        # BX.1); the pool is that wallet's USDT.
+        Exchange.BINGX: KnownPool(Venue.USDT_M, Currency.USDT, Decimal("5")),
     }
 )
 

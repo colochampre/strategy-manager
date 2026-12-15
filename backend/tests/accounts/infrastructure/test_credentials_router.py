@@ -453,19 +453,34 @@ async def test_put_an_unserved_exchange_is_404_and_nothing_is_sent_to_any_venue(
     _assert_no_secret(response.text)
 
 
-async def test_put_bingx_is_404_until_an_inspector_serves_it() -> None:
-    """BingX is a known exchange from migration 0064, before anything serves it:
-    a key sent for it is refused as unserved, not as a broken credential."""
+async def test_put_bingx_is_inspected_stored_and_enables_its_pool() -> None:
+    """BingX is served from bingx BX.3: a key and a secret, no passphrase."""
     async with _serve() as served:
         response = await served.api.put(
             "/api/credentials/bingx", json=_bybit_body(), headers=ADMIN_HEADERS
         )
 
-    assert response.status_code == 404
-    assert "bingx" in response.json()["detail"]
+    assert response.status_code == 200
+    assert [c.exchange for c in served.inspector.credentials] == ["bingx"]
+    assert [(c.exchange, c.api_passphrase) for c, _ in served.writer.stored] == [
+        ("bingx", None)
+    ]
+    assert (served.pools.users, served.pools.enabled) == ([SIGNED_IN_ID], ["bingx"])
+    _assert_no_secret(response.text)
+
+
+async def test_put_bingx_with_a_passphrase_is_422_and_nothing_is_sent() -> None:
+    async with _serve() as served:
+        response = await served.api.put(
+            "/api/credentials/bingx",
+            json=_bybit_body(api_passphrase="BINGX-HAS-NONE"),
+            headers=ADMIN_HEADERS,
+        )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "a bingx key takes no passphrase"
     assert served.inspector.calls == []
     assert served.writer.stored == []
-    _assert_no_secret(response.text)
 
 
 OKX_KEY = "OKX-ROUTER-KEY-mnop"

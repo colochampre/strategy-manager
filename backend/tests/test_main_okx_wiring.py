@@ -61,7 +61,10 @@ def test_an_okx_vault_key_without_its_passphrase_is_refused() -> None:
 def test_the_balance_sync_reads_okx_beside_bybit_and_binance() -> None:
     body = _sliced("async def handle_balance_sync", "async def handle_reservation_sweep")
 
-    assert "for exchange in (BYBIT_EXCHANGE, BINANCE_EXCHANGE, OKX_EXCHANGE):" in body
+    assert (
+        "for exchange in (BYBIT_EXCHANGE, BINANCE_EXCHANGE, OKX_EXCHANGE, BINGX_EXCHANGE):"
+        in body
+    )
     assert "if (user_id, exchange) not in active:" in body
 
 

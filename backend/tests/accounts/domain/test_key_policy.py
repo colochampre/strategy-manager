@@ -184,8 +184,44 @@ def test_evaluate_key_unserved_exchange_raises_no_fallback() -> None:
         check_confirmations("kraken", BOTH)
 
 
-def test_key_policies_serve_exactly_bybit_binance_and_okx() -> None:
-    assert set(KEY_POLICIES) == {"bybit", "binance", "okx"}
+def test_key_policies_serve_exactly_bybit_binance_okx_and_bingx() -> None:
+    assert set(KEY_POLICIES) == {"bybit", "binance", "okx", "bingx"}
+
+
+def test_bingx_is_verified_by_the_venue_and_takes_no_owner_confirmation() -> None:
+    """BingX reports the key's permissions in ``apiPermissions`` (probe BX.1)."""
+    assert KEY_POLICIES["bingx"] is PolicyBasis.SERVER_VERIFIED
+    refusal = check_confirmations("bingx", OwnerConfirmations(withdrawals_disabled=True))
+
+    assert refusal is not None
+    assert refusal.outcome is RefusalOutcome.CONFIRMATION_NOT_APPLICABLE
+
+
+def test_a_bingx_key_with_both_transfers_is_accepted_as_one_that_moves_money_internally() -> None:
+    """The inspector names BingX's universal transfer ``AccountTransfer`` and its
+    sub-account transfer ``SubMemberTransfer``, the allowlist Bybit's keys use."""
+    snapshot = PermissionSnapshot(
+        wallet_permissions=frozenset({"AccountTransfer", "SubMemberTransfer"}), read_only=False
+    )
+
+    verdict = _accepted(evaluate_key("bingx", snapshot, NONE))
+
+    assert verdict.trade_capable is True
+    assert verdict.trade_capability_source is FactSource.VERIFIED
+    assert verdict.withdraw_check is FactSource.VERIFIED
+    assert verdict.internal_transfer is True
+
+
+@pytest.mark.parametrize("token", ["Withdraw", "bingx permission code 6"])
+def test_a_bingx_key_that_can_withdraw_or_holds_an_unknown_code_is_refused(token: str) -> None:
+    snapshot = PermissionSnapshot(
+        wallet_permissions=frozenset({"AccountTransfer", token}), read_only=False
+    )
+
+    refusal = _refused(evaluate_key("bingx", snapshot, NONE))
+
+    assert refusal.outcome is RefusalOutcome.WITHDRAW_PERMISSION
+    assert token in refusal.detail
 
 
 def test_okx_is_verified_by_the_venue_and_takes_no_owner_confirmation() -> None:
