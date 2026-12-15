@@ -713,7 +713,9 @@ async def test_bingx_inspector_unusable_permissions_are_none_and_warn_once(
     assert API_KEY not in caplog.text
 
 
-@pytest.mark.parametrize("uid", [None, "", " ", 0, -5, True, 1.5, "12ab"])
+@pytest.mark.parametrize(
+    "uid", [None, "", " ", 0, -5, True, 1.5, "12ab", "²", "١٢٣"]
+)
 async def test_bingx_inspector_a_payload_without_a_usable_uid_gives_none_and_warns_once(
     uid: object, caplog: pytest.LogCaptureFixture
 ) -> None:

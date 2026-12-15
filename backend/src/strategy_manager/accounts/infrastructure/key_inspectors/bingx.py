@@ -162,9 +162,16 @@ def _permission_codes(value: object) -> frozenset[int] | None:
 
 
 def _account_id(value: object) -> str | None:
-    """BingX's ``uid`` is a positive integer; digits in a string are read too."""
+    """BingX's ``uid`` is a positive integer; ASCII digits in a string are read too.
+
+    ``str.isdigit`` alone also accepts other scripts' digits and superscripts,
+    which ``int`` either parses into a different spelling or refuses with an
+    error, so only ASCII digits count.
+    """
     if isinstance(value, int) and not isinstance(value, bool):
         return str(value) if value > 0 else None
-    if isinstance(value, str) and value.strip().isdigit() and int(value.strip()) > 0:
-        return value.strip()
+    if isinstance(value, str):
+        digits = value.strip()
+        if digits.isascii() and digits.isdigit() and int(digits) > 0:
+            return digits
     return None
