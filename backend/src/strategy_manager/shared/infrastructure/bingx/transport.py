@@ -13,6 +13,9 @@ not the envelope (an HTML page, a non-JSON body) has no code.
 ``get_bare`` accepts that shape and only that call uses it; ``get`` refuses a
 body without a ``code``. Both still read a failure envelope as a failure.
 
+A write (``post``) is signed the same way, with the signed query in the URL and
+no body.
+
 Every message is redacted before it is kept.
 """
 
@@ -48,11 +51,18 @@ class BingxTransport:
             raise BingxApiError(f"GET {path} returned no object")
         return body
 
+    async def post(self, path: str, params: Mapping[str, str] | None = None) -> Any:
+        """A signed write: the signed query in the URL and no body, as BingX's own examples
+        and ccxt send it. Returns the envelope's ``data``; the caller checks it."""
+        return await _send("POST", path, self._call(path, params, method="POST"), bare=False)
+
     def _call(
-        self, path: str, params: Mapping[str, str] | None
+        self, path: str, params: Mapping[str, str] | None, *, method: str = "GET"
     ) -> Callable[[], Awaitable[httpx.Response]]:
         signed = self._signer.sign(params)
-        return lambda: self._http.get(f"{path}?{signed.query}", headers=dict(signed.headers))
+        return lambda: self._http.request(
+            method, f"{path}?{signed.query}", headers=dict(signed.headers)
+        )
 
 
 async def _send(

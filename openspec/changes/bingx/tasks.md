@@ -57,9 +57,31 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
     execution adapter is registered.
   - Deployed 2026-12-15 (delivery log).
 
-Later tasks are planned from the probe's findings, in the more-venues order: the transfer into the
-perpetual wallet from the vault key, a write probe with funds, adapters, panel, one real round
-trip, and the guide.
+- [ ] BX.4 Move USDT into the perpetual wallet with the user's vault key. Branch
+  `feat/bingx-transfer`. `backend/scripts/transfer_bingx_funds.py`, after Bybit's
+  `transfer_bybit_funds.py`:
+  - It signs with the vault key of the user `--user-email` names, prints which key, and previews
+    by default: the USDT free in the funding and spot accounts and the perpetual wallet's balance.
+    Only `--confirm` moves money, from `--from` (`fund` by default, or `spot`) to `USDTMPerp`, at
+    most 1,000 USDT, and never more than the source holds.
+  - `POST /openApi/api/asset/v1/transfer` (`fromAccount`, `toAccount`, `asset`, `amount`), signed
+    like a GET with the parameters in the query. BingX takes no client id for it, so a retry
+    could move the money twice: the script never retries, and a failure whose outcome is unknown
+    says to read the balances before running it again. Only an authentication refusal
+    (`100001`, `100004`, `100413`, `100419`) counts as nothing moved; a timeout, an answer that
+    is not BingX's, any other code (BingX lists "system busy" and internal errors), and balances
+    that cannot be read afterwards are all unknown outcomes.
+  - BingX can answer `code` 0 with a non-empty `transferErrorMsg`; that is a failure, not a
+    transfer. The balances are read again after a transfer, and the account's answer is the
+    outcome, not the acknowledgement.
+  - Nothing printed carries a key, an IP, an account id or the transfer's id.
+  - Owner-run on the VPS once the user's BingX key is in the vault with the universal-transfer
+    permission (code 4).
+  - Sources: BingX's own API reference (`BingX-API/api-ai-skills` on GitHub, fund and spot
+    account) and ccxt's `bingx.py`; BingX's docs site renders only in a browser.
+
+Later tasks are planned from the probe's findings, in the more-venues order: a write probe with
+funds, adapters, panel, one real round trip, and the guide.
 
 ## What the published documentation says (to be confirmed by BX.1)
 

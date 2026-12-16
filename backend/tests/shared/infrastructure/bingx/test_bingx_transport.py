@@ -60,6 +60,37 @@ async def test_a_success_returns_the_data_and_sends_the_signed_query_and_key() -
     assert seen[0].headers["X-BX-APIKEY"] == API_KEY
 
 
+async def test_a_post_sends_the_signed_query_with_no_body_and_returns_the_data() -> None:
+    seen: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={"code": 0, "msg": "", "data": {"tranId": "1"}})
+
+    data = await _transport(answer).post(
+        "/openApi/api/asset/v1/transfer", {"asset": "USDT", "amount": "5"}
+    )
+
+    assert data == {"tranId": "1"}
+    assert seen[0].method == "POST"
+    assert seen[0].url.path == "/openApi/api/asset/v1/transfer"
+    query = seen[0].url.query.decode()
+    assert query.startswith("amount=5&asset=USDT&timestamp=1765800000000&signature=")
+    assert seen[0].content == b""
+    assert seen[0].headers["X-BX-APIKEY"] == API_KEY
+
+
+async def test_a_post_refusal_keeps_its_code_and_a_redacted_message() -> None:
+    body = {"code": 100004, "msg": f"permission denied for key {API_KEY} from {CALLER_IP}"}
+
+    with pytest.raises(BingxApiError) as raised:
+        await _transport(_answer(200, body)).post("/openApi/api/asset/v1/transfer", {})
+
+    assert raised.value.code == "100004"
+    for kept in (CALLER_IP, API_KEY):
+        assert kept not in str(raised.value)
+
+
 @pytest.mark.parametrize("status", [200, 401])
 async def test_a_refusal_keeps_its_code_and_a_redacted_message(status: int) -> None:
     body = {

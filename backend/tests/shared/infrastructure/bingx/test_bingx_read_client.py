@@ -11,7 +11,10 @@ from strategy_manager.shared.infrastructure.bingx.errors import BingxApiError
 from strategy_manager.shared.infrastructure.bingx.read_client import (
     API_PERMISSIONS_PATH,
     BALANCE_PATH,
+    FUND_BALANCE_PATH,
+    SPOT_BALANCE_PATH,
     UID_PATH,
+    BingxAssetBalance,
     BingxCurrencyBalance,
     BingxReadOnlyClient,
 )
@@ -111,3 +114,57 @@ async def test_a_uid_answer_that_is_not_an_object_is_an_error() -> None:
 
     with pytest.raises(BingxApiError, match="object"):
         await BingxReadOnlyClient(transport).account_uid()
+
+
+def _asset(**over: Any) -> dict[str, Any]:
+    """One coin of the funding or spot account, as BingX's reference documents it."""
+    row: dict[str, Any] = {"asset": "USDT", "free": "40.5", "locked": "1.25"}
+    row.update(over)
+    return row
+
+
+ACCOUNT_READS = [
+    ("fund_balances", FUND_BALANCE_PATH, "assets"),
+    ("spot_balances", SPOT_BALANCE_PATH, "balances"),
+]
+"""Each read, its path, and the key its list sits under (``assets`` for the funding account)."""
+
+
+@pytest.mark.parametrize(("method", "path", "key"), ACCOUNT_READS)
+async def test_the_funding_and_spot_accounts_read_free_and_locked_per_coin(
+    method: str, path: str, key: str
+) -> None:
+    transport = FakeTransport({path: {key: [_asset(), _asset(asset="BTC", free=0, locked="0")]}})
+
+    balances = await getattr(BingxReadOnlyClient(transport), method)()
+
+    assert balances == [
+        BingxAssetBalance(asset="USDT", free=Decimal("40.5"), locked=Decimal("1.25")),
+        BingxAssetBalance(asset="BTC", free=Decimal(0), locked=Decimal(0)),
+    ]
+    assert transport.calls == [("get", path)]
+
+
+@pytest.mark.parametrize(("method", "path", "key"), ACCOUNT_READS)
+@pytest.mark.parametrize(
+    "answer",
+    [
+        None,
+        [],
+        {},
+        {"other": []},
+        "list",
+        [_asset(free="abc")],
+        [_asset(locked=None)],
+        [_asset(free=True)],
+        [_asset(asset="")],
+    ],
+)
+async def test_an_unreadable_funding_or_spot_answer_is_an_error_never_zero(
+    method: str, path: str, key: str, answer: Any
+) -> None:
+    data = {key: answer} if isinstance(answer, list) and answer else answer
+    transport = FakeTransport({path: data})
+
+    with pytest.raises(BingxApiError, match=path):
+        await getattr(BingxReadOnlyClient(transport), method)()
