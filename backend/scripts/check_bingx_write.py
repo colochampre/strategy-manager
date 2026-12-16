@@ -43,7 +43,13 @@ Usage, on the VPS, as the service user:
     cd backend
     uv run python scripts/check_bingx_write.py --user-email <e-mail>              # preview
     uv run python scripts/check_bingx_write.py --user-email <e-mail> --confirm
-    (--symbol, --leverage 1..5 and --distance 0.10..0.50 are optional)
+    uv run python scripts/check_bingx_write.py --user-email <e-mail> --fills    # read only
+    (--symbol, --leverage 1..5, --distance 0.10..0.50 and --minutes 1..10080, the window --fills
+    reads, 120 by default, are optional)
+
+``--fills`` sends one GET, the symbol's fills over the last ``--minutes``, and prints each fill
+field by field as BingX names it, ids as their length. It writes nothing and cannot be combined
+with ``--confirm``.
 """
 
 import argparse
@@ -98,6 +104,9 @@ OPEN_ORDERS: Final = "/openApi/swap/v2/trade/openOrders"
 ORDER: Final = "/openApi/swap/v2/trade/order"
 BALANCE: Final = "/openApi/swap/v3/user/balance"
 FILLS: Final = "/openApi/swap/v2/trade/allFillOrders"
+# allFillOrders serves the last 7 days.
+MAX_FILL_MINUTES: Final = 7 * 24 * 60
+DEFAULT_FILL_MINUTES: Final = 120
 
 
 class WriteVenue(Protocol):
@@ -179,6 +188,17 @@ def args_refusal(symbol: str, leverage: int, distance: Decimal) -> str | None:
 
 def _id_len(value: Any) -> str:
     return f"<{len(str(value))} chars>"
+
+
+def _fill_line(fill: dict[str, Any]) -> str:
+    """Every field of a fill as BingX names it, in name order, and nothing parsed: the first
+    live run stopped on a ``fee`` that was not a number. A field named like an id is printed
+    as its length."""
+    parts = (
+        f"{name}={_id_len(fill[name]) if name.lower().endswith('id') else fill[name]}"
+        for name in sorted(fill)
+    )
+    return "  fill: " + " ".join(parts)
 
 
 def _field(row: dict[str, Any], name: str) -> Any:
@@ -685,7 +705,6 @@ class _Round:
     async def _print_fills(self) -> None:
         start = self.opening_ts - FILL_WINDOW_MS
         end = self.now_ms() + FILL_WINDOW_MS
-        names: list[str] | None = None
         for order_id in self.order_ids:
             params = {
                 **self._symbol(),
@@ -698,15 +717,7 @@ class _Round:
             if not fills:
                 print(f"  no fill read for order {_id_len(order_id)}")
             for fill in fills:
-                names = names or sorted(fill)
-                fee = _dec(fill.get("fee"), "fee")
-                print(
-                    f"  fill: side={fill.get('side')} qty={fill.get('qty')} "
-                    f"price={fill.get('price')} fee={fill.get('fee')} ({_sign(fee)}) "
-                    f"realizedPnl={fill.get('realizedPnl')}"
-                )
-        if names is not None:
-            print(f"  fill fields: {', '.join(names)}")
+                print(_fill_line(fill))
 
     # -- the safety net ---------------------------------------------------------------------
 
@@ -790,6 +801,35 @@ class _Round:
             self.problem(f"CANCEL BY HAND: resting orders could not be checked ({_why(exc)})")
 
 
+async def _fills_only(
+    venue: WriteVenue, symbol: str, minutes: int, *, confirm: bool, now_ms: Callable[[], int]
+) -> int:
+    """``--fills``: one GET of the symbol's fills over the last ``minutes``, printed as BingX
+    names them. Nothing else is read and nothing is written."""
+    if confirm:
+        _err("REFUSING: --fills reads only; it cannot be combined with --confirm.")
+        return 1
+    if not 1 <= minutes <= MAX_FILL_MINUTES:
+        _err(f"REFUSING: the fills window must be between 1 and {MAX_FILL_MINUTES} minutes.")
+        return 1
+    end = now_ms()
+    params = {
+        "symbol": symbol,
+        "tradingUnit": "COIN",
+        "startTs": str(end - minutes * 60_000),
+        "endTs": str(end),
+    }
+    try:
+        fills = _rows(await venue.signed("GET", FILLS, params))
+    except BingxApiError as exc:
+        _err(f"READ FAILED: {_why(exc)}. Nothing was written.")
+        return 1
+    print(f"{len(fills)} fill(s) on {symbol} in the last {minutes} minutes")
+    for fill in fills:
+        print(_fill_line(fill))
+    return 0
+
+
 async def run_write_probe(
     venue: WriteVenue,
     *,
@@ -801,12 +841,15 @@ async def run_write_probe(
     sleep: Callable[[float], Awaitable[None]],
     now_ms: Callable[[], int],
     new_id: Callable[[], str],
+    fills_minutes: int | None = None,
 ) -> int:
     """Previews, or with ``confirm`` runs the round trip. Returns the exit code."""
     refusal = args_refusal(symbol, leverage, distance)
     if refusal is not None:
         _err(f"REFUSING: {refusal}. Nothing was read or sent.")
         return 1
+    if fills_minutes is not None:
+        return await _fills_only(venue, symbol, fills_minutes, confirm=confirm, now_ms=now_ms)
     try:
         route = await ipv6_check()
     except Exception as exc:
@@ -860,6 +903,12 @@ async def main() -> int:
         action="store_true",
         help="actually open and close a position. Without it this only previews.",
     )
+    parser.add_argument(
+        "--fills",
+        action="store_true",
+        help="only read the symbol's fills over the last --minutes, as BingX names their fields",
+    )
+    parser.add_argument("--minutes", type=int, default=DEFAULT_FILL_MINUTES)
     add_user_email_argument(parser)
     args = parser.parse_args()
 
@@ -894,6 +943,7 @@ async def main() -> int:
                 sleep=asyncio.sleep,
                 now_ms=lambda: int(time.time() * 1000),
                 new_id=lambda: str(uuid4()),
+                fills_minutes=args.minutes if args.fills else None,
             )
 
 
