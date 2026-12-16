@@ -126,6 +126,10 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
   - Nothing printed carries a key, an IP, an account id, an order or position id or a client
     order id: ids are printed as their length, and venue messages are redacted.
   - A fired stop is not exercised here (it needs the price to move); the round trip covers it.
+  - Fills are printed field by field as BingX names them, never parsed (the first live run
+    stopped on a `fee` that was not a number). `--fills` sends one GET, the symbol's fills over
+    the last `--minutes` (120 by default, at most 7 days), writes nothing, and refuses
+    `--confirm`.
   - Owner-run on the VPS, after switching the account to one-way mode.
 
 Later tasks are planned from the probes' findings, in the more-venues order: adapters, panel, one

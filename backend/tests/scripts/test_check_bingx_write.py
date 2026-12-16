@@ -21,6 +21,8 @@ from strategy_manager.shared.infrastructure.bingx.errors import BingxApiError
 SYMBOL = "SOL-USDT"
 CALLER_IP = "203.0.113.7"
 NOW = 1_800_000_000_000
+FILL_ORDER_IDS = ("1800000000000000101", "1800000000000000102")
+FILL_TRADE_ID = 1_234_567_890_123
 BASE = "/openApi/swap"
 ORDER = f"{BASE}/v2/trade/order"
 MARGIN = f"{BASE}/v2/trade/marginType"
@@ -62,7 +64,11 @@ class FakeBingx:
         position_lag: int = 0,
         lookup_fails: bool = False,
         bare_position_row: bool = False,
+        fee_field: str = "fee",
     ) -> None:
+        # ``fee_field``: the name a fill gives its fee. The first live run (2026-12-16) could not
+        # read ``fee`` as a number, so the probe must not depend on that name.
+        self.fee_field = fee_field
         self.bare_position_row = bare_position_row
         # ``position_lag``: how many position reads after the opening still answer nothing, the
         # lag CLAUDE.md records for Binance ("a lookup lags the write"). ``lookup_fails``: the
@@ -191,23 +197,29 @@ class FakeBingx:
                 },
             ]
         if path == FILLS:
-            return {
-                "fill_orders": [
-                    {
-                        "orderId": params["orderId"],
-                        "symbol": SYMBOL,
-                        "side": "SELL"
-                        if params["orderId"] == str(self.book[0]["orderId"])
-                        else "BUY",
-                        "price": "100.5",
-                        "qty": "0.04",
-                        "realizedPnl": "0",
-                        "fee": "-0.002",
-                        "time": NOW,
-                    }
-                ]
-            }
+            if "orderId" not in params:
+                return {
+                    "fill_orders": [
+                        self._fill(FILL_ORDER_IDS[0], "SELL"),
+                        self._fill(FILL_ORDER_IDS[1], "BUY"),
+                    ]
+                }
+            opening = params["orderId"] == str(self.book[0]["orderId"])
+            return {"fill_orders": [self._fill(params["orderId"], "SELL" if opening else "BUY")]}
         raise AssertionError(f"unexpected read {path}")
+
+    def _fill(self, order_id: str, side: str) -> dict[str, Any]:
+        return {
+            "orderId": order_id,
+            "tradeId": FILL_TRADE_ID,
+            "symbol": SYMBOL,
+            "side": side,
+            "price": "100.5",
+            "qty": "0.04",
+            "realizedPnl": "0",
+            self.fee_field: "-0.002",
+            "time": NOW,
+        }
 
     def _lookup(self, params: dict[str, str]) -> dict[str, Any]:
         for row in self.book:
@@ -474,9 +486,75 @@ async def test_the_fills_of_both_orders_are_read_in_a_window_around_the_run(
         assert params["startTs"] == str(NOW - 60_000)
         assert params["endTs"] == str(NOW + 60_000)
     out = capsys.readouterr().out
-    assert "side=SELL qty=0.04 price=100.5 fee=-0.002 (negative) realizedPnl=0" in out
-    assert "side=BUY qty=0.04 price=100.5 fee=-0.002 (negative) realizedPnl=0" in out
-    assert "fields: fee, orderId, price, qty, realizedPnl, side, symbol, time" in out
+    for side in ("SELL", "BUY"):
+        assert (
+            "  fill: fee=-0.002 orderId=<19 chars> price=100.5 qty=0.04 realizedPnl=0 "
+            f"side={side} symbol=SOL-USDT time={NOW} tradeId=<13 chars>"
+        ) in out
+
+
+async def test_a_fill_is_printed_as_the_venue_names_it_and_never_parsed(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The first live run stopped on a fill whose ``fee`` was not a number: a fill is now
+    printed field by field as BingX names it, so an unexpected name cannot end the run."""
+    venue = FakeBingx(fee_field="commission")
+
+    assert await _run(venue) == 0
+
+    out = capsys.readouterr().out
+    assert "  fill: commission=-0.002 orderId=<19 chars> price=100.5" in out
+
+
+# -- reading fills only -------------------------------------------------------------------------
+
+
+async def test_fills_mode_reads_the_symbols_recent_fills_and_nothing_else(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    venue = FakeBingx()
+
+    assert await _run(venue, confirm=False, fills_minutes=90) == 0
+
+    assert venue.calls == [
+        (
+            "GET",
+            FILLS,
+            {
+                "symbol": SYMBOL,
+                "tradingUnit": "COIN",
+                "startTs": str(NOW - 90 * 60_000),
+                "endTs": str(NOW),
+            },
+        )
+    ]
+    out = capsys.readouterr().out
+    assert "2 fill(s) on SOL-USDT in the last 90 minutes" in out
+    assert (
+        "  fill: fee=-0.002 orderId=<19 chars> price=100.5 qty=0.04 realizedPnl=0 side=BUY" in out
+    )
+    for order_id in FILL_ORDER_IDS:
+        assert order_id not in out
+    assert str(FILL_TRADE_ID) not in out
+
+
+@pytest.mark.parametrize(
+    ("over", "why"),
+    [
+        ({"confirm": True, "fills_minutes": 60}, "--fills reads only"),
+        ({"confirm": False, "fills_minutes": 0}, "between 1 and 10080"),
+        ({"confirm": False, "fills_minutes": 10081}, "between 1 and 10080"),
+    ],
+)
+async def test_fills_mode_refuses_confirm_and_a_window_out_of_range(
+    capsys: pytest.CaptureFixture[str], over: dict[str, Any], why: str
+) -> None:
+    venue = FakeBingx()
+
+    assert await _run(venue, **over) == 1
+
+    assert venue.calls == []
+    assert why in capsys.readouterr().err
 
 
 # -- the duplicate client order id --------------------------------------------------------------
