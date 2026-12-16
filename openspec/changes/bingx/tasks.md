@@ -138,12 +138,21 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
   coin, the opening with its stop attached, fills, stop watcher, reconciliation, pair catalogue.
   Built as units, one PR each from `main`, in this order. Nothing trades on BingX until the last
   one registers the adapter, so each earlier PR merges without changing behaviour.
-  - [ ] BX.6.1 Trade client and contract rules (`shared/infrastructure/bingx/`): the contract
+  - [x] BX.6.1 Trade client and contract rules (`shared/infrastructure/bingx/`): the contract
     row (`quantityPrecision`, `pricePrecision`, `tradeMinQuantity`, `tradeMinUSDT`, `status`,
     `apiStateOpen`), mark price, positions, position mode, margin type read and set, leverage
     read and set, the opening with its stop attached, the reduce-only close, the order lookup
     by client order id and by order id, open orders, and fills by order id. "No such order"
     (`109421`) is kept apart from every other refusal.
+    - Built as `instrument.py` (`BingxContract` and its rules), `trade_client.py`
+      (`BingxTradeClient`, the stable fill id) and `refusals.py` (the D8 code sets), with
+      `BingxTransport.get_public` for the unsigned market reads.
+    - `109421` reads as "no such order" only at HTTP 200; under a 5xx it still raises.
+    - An answer that wraps its rows under a name other than the expected one is an error,
+      never "no rows": read as empty, it would make every stop look missing and every fill
+      absent.
+    - The response wrappers (`order`, `orders`, `fill_orders`, a bare list for positions) follow
+      what BX.5 read live through a looser parser; BX.7 reads them through this client.
   - [ ] BX.6.2 Execution adapter (`BingxFuturesExchangeAdapter`, Bybit's shape: the stop rides
     on the opening), with `find_resting_stop` and `read_stop`: symbol spelling, the mode checks,
     isolated margin and leverage, sizing, placement, fills by client order id, and which
