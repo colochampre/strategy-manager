@@ -80,6 +80,56 @@ async def test_a_post_sends_the_signed_query_with_no_body_and_returns_the_data()
     assert seen[0].headers["X-BX-APIKEY"] == API_KEY
 
 
+async def test_a_json_value_reaches_the_wire_encoded_once() -> None:
+    """The signer URL-encodes values when one holds JSON; httpx must send that query as-is,
+    neither decoding it nor encoding its ``%`` a second time."""
+    seen: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={"code": 0, "msg": "", "data": {"order": {}}})
+
+    await _transport(answer).post(
+        "/openApi/swap/v2/trade/order", {"stopLoss": '{"stopPrice":180.5}', "symbol": "SOL-USDT"}
+    )
+
+    query = seen[0].url.query.decode()
+    assert query.startswith(
+        "stopLoss=%7B%22stopPrice%22%3A180.5%7D&symbol=SOL-USDT&timestamp=1765800000000&signature="
+    )
+
+
+async def test_a_delete_sends_the_signed_query_with_no_body_and_returns_the_data() -> None:
+    seen: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={"code": 0, "msg": "", "data": {"order": {"a": 1}}})
+
+    data = await _transport(answer).delete(
+        "/openApi/swap/v2/trade/order", {"symbol": "SOL-USDT", "orderId": "42"}
+    )
+
+    assert data == {"order": {"a": 1}}
+    assert seen[0].method == "DELETE"
+    assert seen[0].url.path == "/openApi/swap/v2/trade/order"
+    query = seen[0].url.query.decode()
+    assert query.startswith("orderId=42&symbol=SOL-USDT&timestamp=1765800000000&signature=")
+    assert seen[0].content == b""
+    assert seen[0].headers["X-BX-APIKEY"] == API_KEY
+
+
+async def test_a_delete_refusal_keeps_its_code_and_a_redacted_message() -> None:
+    body = {"code": 109421, "msg": f"order not exist for key {API_KEY} from {CALLER_IP}"}
+
+    with pytest.raises(BingxApiError) as raised:
+        await _transport(_answer(200, body)).delete("/openApi/swap/v2/trade/order", {})
+
+    assert raised.value.code == "109421"
+    for kept in (CALLER_IP, API_KEY):
+        assert kept not in str(raised.value)
+
+
 async def test_a_post_refusal_keeps_its_code_and_a_redacted_message() -> None:
     body = {"code": 100004, "msg": f"permission denied for key {API_KEY} from {CALLER_IP}"}
 

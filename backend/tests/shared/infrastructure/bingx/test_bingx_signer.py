@@ -3,7 +3,9 @@ sorted by key, joined raw as ``k=v&...``, signed with lowercase hex
 HMAC-SHA256, the signature appended as ``signature`` and the key sent in
 ``X-BX-APIKEY``. Rule 1: the key and secret below are made up."""
 
+import hmac
 from datetime import UTC, datetime
+from hashlib import sha256
 
 import pytest
 
@@ -38,6 +40,23 @@ def test_the_params_and_the_timestamp_are_sorted_and_signed_in_lowercase_hex() -
     )
     assert dict(signed.headers) == {KEY_HEADER: API_KEY}
     assert KEY_HEADER == "X-BX-APIKEY"
+
+
+def test_a_json_value_is_signed_raw_and_sent_with_its_values_url_encoded() -> None:
+    """BingX's authentication reference: the signature is computed over the raw string, and
+    when that string holds ``[`` or ``{`` every VALUE (never a key) travels URL-encoded, as
+    ``encodeURIComponent`` encodes it, a space as ``%20``. The expected values are written out
+    by hand; only the HMAC is computed here, over the raw string."""
+    stop = '{"type":"STOP_MARKET", "stopPrice":180.5}'
+    signed = _signer().sign({"symbol": "SOL-USDT", "stopLoss": stop, "note": "a(b)!~*'"})
+
+    raw = f"note=a(b)!~*'&stopLoss={stop}&symbol=SOL-USDT&timestamp=1765800000123"
+    signature = hmac.new(API_SECRET.encode(), raw.encode(), sha256).hexdigest()
+    assert signed.query == (
+        "note=a(b)!~*'"
+        "&stopLoss=%7B%22type%22%3A%22STOP_MARKET%22%2C%20%22stopPrice%22%3A180.5%7D"
+        f"&symbol=SOL-USDT&timestamp=1765800000123&signature={signature}"
+    )
 
 
 def test_no_params_still_signs_the_timestamp() -> None:

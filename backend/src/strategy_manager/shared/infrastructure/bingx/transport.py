@@ -56,6 +56,10 @@ class BingxTransport:
         and ccxt send it. Returns the envelope's ``data``; the caller checks it."""
         return await _send("POST", path, self._call(path, params, method="POST"), bare=False)
 
+    async def delete(self, path: str, params: Mapping[str, str] | None = None) -> Any:
+        """A signed cancel, sent like a write: the signed query in the URL and no body."""
+        return await _send("DELETE", path, self._call(path, params, method="DELETE"), bare=False)
+
     def _call(
         self, path: str, params: Mapping[str, str] | None, *, method: str = "GET"
     ) -> Callable[[], Awaitable[httpx.Response]]:
