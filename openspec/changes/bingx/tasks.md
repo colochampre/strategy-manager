@@ -81,8 +81,51 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
     account) and ccxt's `bingx.py`; BingX's docs site renders only in a browser.
   - Run live 2026-12-16 (delivery log).
 
-Later tasks are planned from the probe's findings, in the more-venues order: a write probe with
-funds, adapters, panel, one real round trip, and the guide.
+- [ ] BX.5 Write probe with funds (`backend/scripts/check_bingx_write.py`). Branch
+  `feat/bingx-write-probe`. It answers what BX.1 left open before the execution adapter is
+  specified, on `SOL-USDT` by default:
+  - **Signing values that carry JSON.** BingX signs the raw string, but when it contains `[` or
+    `{` the values (never the keys) travel URL-encoded in the request URL, as
+    `encodeURIComponent` does (BingX's authentication reference). `BingxSigner` does that, so the
+    stop attached to an opening (`stopLoss`, a JSON string) can be sent; a string with neither
+    character goes on the wire exactly as before.
+  - `BingxTransport.delete`, signed the same way, to cancel an order.
+  - It signs with the vault key of the user `--user-email` names and prints which key. It
+    previews by default with GETs only: whether the VPS has an IPv6 route to BingX (no address
+    printed), the symbol's catalogue row (`status`, `apiStateOpen`, steps and minimums), the mark
+    price, the position mode, the margin type and leverage, any position or open order on the
+    symbol, and the perpetual wallet's USDT row (`balance`, `equity`, `availableMargin`).
+  - `--confirm` writes only when the account is one-way (`dualSidePosition` false), holds no
+    position and no open order on the symbol, the symbol accepts openings over the API, and the
+    margin the opening needs is within the available margin. The system never switches the
+    position mode; the user does it in BingX's interface.
+  - With `--confirm`: the margin type is made `ISOLATED` and the leverage (`side` `BOTH`,
+    `--leverage`, 2 by default) set and read back. A one-way SHORT opens at market at the smallest
+    size meeting both minimums (`tradeMinQuantity`, `tradeMinUSDT`), with a client order id that
+    is a dashed UUID and a `STOP_MARKET` stop on the mark price `--distance` above the mark (30%
+    by default) attached as `stopLoss`. Then it reads: the opening by its client order id, the
+    position (side and sign of a one-way short), the resting stop in `openOrders`, and the wallet
+    row again (whether `equity` moves with the unrealized PnL in USDT or is a USD valuation).
+  - **A duplicate client order id**: the close is first sent as a reduce-only BUY reusing the
+    opening's client order id. A refusal is recorded with its code and the close is then sent
+    with a fresh id; an acceptance is recorded as "BingX does not refuse a reused id", and that
+    order is the close. Either way only a reduce-only order carries the reused id, so it cannot
+    open anything.
+  - After the close it reads the order, the position (how a flat position reads), whether the
+    stop still rests (cancelled with `DELETE` if it does), and the fills of both orders
+    (`allFillOrders`, `tradingUnit` `COIN`): side, quantity, price, fee and its sign, realized
+    PnL, and every field name a fill carries. Finally the leverage and the margin type are put
+    back as found.
+  - If anything fails after the opening was sent, it sends a reduce-only close and reads the
+    position; a position it cannot confirm flat, or a stop it cannot cancel, ends the run with
+    the words CLOSE BY HAND or CANCEL BY HAND. It never retries an opening.
+  - Nothing printed carries a key, an IP, an account id, an order or position id or a client
+    order id: ids are printed as their length, and venue messages are redacted.
+  - A fired stop is not exercised here (it needs the price to move); the round trip covers it.
+  - Owner-run on the VPS, after switching the account to one-way mode.
+
+Later tasks are planned from the probes' findings, in the more-venues order: adapters, panel, one
+real round trip, and the guide.
 
 ## What the published documentation says (to be confirmed by BX.1)
 
