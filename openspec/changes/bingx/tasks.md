@@ -81,7 +81,7 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
     account) and ccxt's `bingx.py`; BingX's docs site renders only in a browser.
   - Run live 2026-12-16 (delivery log).
 
-- [ ] BX.5 Write probe with funds (`backend/scripts/check_bingx_write.py`). Branch
+- [x] BX.5 Write probe with funds (`backend/scripts/check_bingx_write.py`). Branch
   `feat/bingx-write-probe`. It answers what BX.1 left open before the execution adapter is
   specified, on `SOL-USDT` by default:
   - **Signing values that carry JSON.** BingX signs the raw string, but when it contains `[` or
@@ -131,6 +131,7 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
     the last `--minutes` (120 by default, at most 7 days), writes nothing, and refuses
     `--confirm`.
   - Owner-run on the VPS, after switching the account to one-way mode.
+  - Run live 2026-12-16 (findings and delivery log below).
 
 Later tasks are planned from the probes' findings, in the more-venues order: adapters, panel, one
 real round trip, and the guide.
@@ -214,6 +215,62 @@ whether `equity` is a USD valuation, how a stop attached to the opening reads ov
 resting and once fired, the leverage and margin-type writes, and the venue's answer to a
 duplicate client order id.
 
+## Write probe findings (verified live 2026-12-16)
+
+One `--confirm` run of BX.5 from the VPS on `SOL-USDT`, with 5 USDT in the perpetual wallet,
+the account switched to one-way mode by the owner, followed by one `--fills` read.
+
+- **The VPS has an IPv6 route to BingX.** The key is bound to IPv4 addresses, so the IPv4
+  binding in `shared/infrastructure/bingx/http.py` is required, not a precaution: left to the
+  resolver, a call could leave over IPv6 and be refused.
+- **No setting write was needed.** SOL-USDT was already `ISOLATED` at 2x, so the margin-type and
+  leverage writes were not exercised and nothing had to be put back.
+- **The opening.** A market SELL of 0.05 SOL at 2x (the smallest size meeting both minimums at a
+  mark of 53.785), with a `stopLoss` JSON value, was acknowledged with a 19-character order id.
+  The signer's URL-encoding of JSON values works. The order read by its client order id
+  answered `FILLED`, `executedQty` 0.05, `avgPrice` 53.809, and echoed the client id
+  lower-cased.
+- **A one-way short reads `positionSide: SHORT` with a POSITIVE `positionAmt`.** The side is in
+  `positionSide`, not in the sign: reading the sign as on Binance would take a short for a long.
+- **The attached stop rests as its own order** in `openOrders`: `STOP_MARKET`, `stopPrice` as
+  sent, `workingType` `MARK_PRICE`, a 19-character order id and NO client order id. It is found
+  by symbol and type, not from the opening's client id.
+- **The wallet after the opening**: `balance` 5.0000 became 4.9986 (the opening's fee), `equity`
+  4.9986 with an unrealized PnL of 0.0000, `availableMargin` 3.6534. `equity` equalled
+  `balance` plus the unrealized PnL in USDT, which is weak evidence that it is not a USD
+  valuation, since the PnL was zero.
+- **A reused client order id is refused**: the reduce-only close carrying the opening's client
+  id answered `101400` "clientOrderID request mismatch", and no order was placed. The close went
+  again with a fresh id and filled 0.05 at an average of 53.810. So reusing an id with different
+  parameters is refused before anything executes. The codes documented for a duplicate
+  (`101481`, `109201`) were not seen, and resending the SAME request with the same id was not
+  tried.
+- **A flat position is not listed**: the positions read answered an empty list after the close.
+  An empty read is believed only with the care BX.5 describes, since a read can lag the write.
+- **A normal close removes the stop**, as on Bybit and Binance: nothing rested after the close,
+  and there was nothing to cancel.
+- **Fills** (`allFillOrders`, `tradingUnit` `COIN`) carry, for each order: `amount` (the notional
+  in USDT, 2.6905), `commission` (negative, -0.001345, that is 0.0005 of the notional),
+  `currency` `USDT`, `price`, `volume` (the base quantity, 0.05), `side`, `symbol`, `type`,
+  `orderId`, `filledTm` (an ISO time in UTC) and `filledTime` (the same instant at +08:00),
+  `positionSide` `BOTH` (the order's side, not the position's `SHORT`), `onlyOnePosition`,
+  `triggerOrderId` (one character), and empty `liquidatedPrice` and `liquidatedMarginRatio`.
+  - There is NO fill or trade id, and NO realized PnL: a fill is keyed by its `orderId` and
+    time, and PnL comes from the ledger's own fills.
+  - `clientOrderId` and `clientOrderID` are both present and EMPTY, although both orders were
+    sent with one: a fill is matched to its attempt through the order id.
+  - The fee is in USDT on both sides, so the base quantity is untouched by fees, as on Bybit.
+- **The run's cost** was 0.00274 USDT: fees 0.00269 (two of 0.001345) and a price move of
+  0.00005 against the short.
+- **The first run stopped at the fills print**, on a `fee` field that does not exist. The
+  safety net then read the position flat and no order resting, and the run ended "ENDED WITH
+  PROBLEMS" with nothing left open. Fills are now printed as BingX names them (PR #253).
+
+Still open: how a fired stop reads (order status, the order that fills it, its fill), whether
+one market order can produce several fills (and so whether `orderId` plus time is unique), the
+margin-type and leverage writes, `equity` with a non-zero unrealized PnL, and the busy and
+internal-error codes.
+
 ## Delivery log
 
 ### 2026-12-15, BX.1 and BX.2 (PRs #245 and #246)
@@ -269,3 +326,19 @@ duplicate client order id.
     at exactly 5. So the signed POST with the query in the URL and no body works, and the key's
     universal-transfer permission is enough for it.
   - The funding account reports `free` with 10 decimals; the perpetual wallet reports 4.
+
+### 2026-12-16, BX.5 (PRs #252 and #253)
+
+- **BX.5** (#252, merge `d3acbe22`). Gate: `ruff`, `mypy` and the full backend suite exit 0.
+- **Independent verification** found one blocker, fixed in the same PR: an empty position read
+  right after the opening was taken as flat, so the safety step would have cancelled the stop of
+  a position that had filled. The recheck found it fixed. Advisories left open: an interrupted
+  run (Ctrl-C) sends no safety close, and a stop price is formatted as a float, which could read
+  in exponent notation for a very small price.
+- **Fix** (#253, merge `0a1040d4`): fills are printed as BingX names them, and `--fills` reads
+  them without writing. Gate: `ruff`, `mypy` and the full backend suite exit 0.
+- **No deploy.** No application code path uses the script; the VPS checkout was pulled as the
+  service user and nothing was restarted.
+- **Live run**, owner-run on the VPS with the owner's vault key: the preview, then `--confirm`,
+  which opened and closed one 0.05 SOL short and stopped at the fills print with nothing left
+  open, then `--fills` after #253. The findings are above.
