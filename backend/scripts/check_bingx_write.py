@@ -29,8 +29,12 @@ nothing is written. The stop sits ``--distance`` above the mark price (30% by de
 **An opening is never retried.** If anything fails once the opening was sent, including an unknown
 outcome of the opening itself, the position is read and a reduce-only BUY close is sent; a position
 that cannot be confirmed flat ends the run with the words CLOSE BY HAND, a stop that cannot be
-cancelled with CANCEL BY HAND. The settings are put back whatever happened (a failed restore is
-reported, never raised). A fired stop is not exercised here: it needs the price to move.
+cancelled with CANCEL BY HAND. An empty position read is not taken as flat while the opening may
+have filled (a read can lag the write, CLAUDE.md "a lookup lags the write"): the opening is looked
+up by its client order id and the position read again, and if it still cannot be seen the stop is
+left resting and the run says CLOSE BY HAND. The settings are put back unless a position may still
+be open (a failed restore is reported, never raised). A fired stop is not exercised here: it needs
+the price to move.
 
 Nothing printed carries a key, an IP, an account id, an order or position id or a client order id:
 ids are printed as their length, and every venue message is redacted.
@@ -230,7 +234,8 @@ def _kind(data: Any) -> str:
 
 
 def _open_positions(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    return [row for row in rows if _dec(row.get("positionAmt", "0"), "positionAmt") != 0]
+    # A row without an amount is not read as flat: it fails as "not a number".
+    return [row for row in rows if _dec(row.get("positionAmt"), "positionAmt") != 0]
 
 
 def _sign(number: Decimal) -> str:
@@ -406,6 +411,9 @@ class _Round:
         self.margin_posted = False
         self.leverage_posted = False
         self.opening_sent = False
+        # Set once the close is followed by a flat read: from then on an empty position read
+        # is a fact, not possibly a read that lags the opening.
+        self.flat_after_close = False
         self.opening_id = ""
         self.opening_ts = 0
         self.order_ids: list[str] = []
@@ -645,6 +653,7 @@ class _Round:
         amounts = ",".join(str(row.get("positionAmt")) for row in rows)
         shape = f"{len(rows)} row(s), positionAmt={amounts}" if rows else f"{_kind(raw)} of 0 rows"
         print(f"  positions after the close: {shape} (flat)")
+        self.flat_after_close = True
         await self._cancel_resting()
         await self._print_fills()
 
@@ -701,12 +710,57 @@ class _Round:
 
     # -- the safety net ---------------------------------------------------------------------
 
+    async def _held(self) -> list[dict[str, Any]]:
+        return _open_positions(_rows(await self.venue.signed("GET", POSITIONS, self._symbol())))
+
+    async def _opening_executed(self) -> bool | None:
+        """Whether the opening filled, at least in part: True, False when it ended unfilled, or
+        None when its own record cannot say (a lookup miss can lag the write too)."""
+        await self.sleep(SETTLE_SECONDS)
+        try:
+            row = _one(
+                await self.venue.signed(
+                    "GET", ORDER, {**self._symbol(), "clientOrderId": self.opening_id}
+                )
+            )
+            executed = _dec(row.get("executedQty"), "executedQty")
+        except Exception as exc:
+            print(f"  the opening cannot be looked up: {_why(exc)}")
+            return None
+        status = str(row.get("status"))
+        print(f"  opening order: status={status} executedQty={row.get('executedQty')}")
+        if executed > 0:
+            return True
+        return False if status in {"CANCELLED", "FAILED"} else None
+
     async def _safety(self) -> None:
-        """After an opening was sent: read the position, close it reduce-only if there is one,
-        and remove a stop that still rests. Never opens anything."""
+        """After an opening was sent: find the position, close it reduce-only, and remove a stop
+        that still rests. Never opens anything.
+
+        An empty position read is believed only once the close has read flat, or when the
+        opening's own record says it never filled. Otherwise the position may simply not be
+        visible yet, and its stop is the only protection it has: the stop stays, nothing is put
+        back, and the run says CLOSE BY HAND."""
         print("\n  SAFETY: reading the position")
         try:
-            rows = _open_positions(_rows(await self.venue.signed("GET", POSITIONS, self._symbol())))
+            rows = await self._held()
+            if not rows and not self.flat_after_close:
+                executed = await self._opening_executed()
+                if executed is not False:
+                    for _ in range(ORDER_READS):
+                        await self.sleep(SETTLE_SECONDS)
+                        rows = await self._held()
+                        if rows:
+                            break
+                    if not rows:
+                        self.not_flat = True
+                        filled = "filled" if executed else "may have filled"
+                        self.problem(
+                            f"CLOSE BY HAND: the opening {filled}, but no position on "
+                            f"{self.symbol} reads yet. Check it in BingX's interface; its stop "
+                            "was left in place."
+                        )
+                        return
             if rows:
                 total = sum((abs(_dec(r["positionAmt"], "positionAmt")) for r in rows), Decimal(0))
                 print("  a position exists: sending a reduce-only close")
@@ -717,9 +771,7 @@ class _Round:
                 except Exception as exc:
                     print(f"  the close failed: {_why(exc)}")
                 await self.sleep(SETTLE_SECONDS)
-                rows = _open_positions(
-                    _rows(await self.venue.signed("GET", POSITIONS, self._symbol()))
-                )
+                rows = await self._held()
         except Exception as exc:
             self.not_flat = True
             self.problem(

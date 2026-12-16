@@ -118,7 +118,11 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
     back as found.
   - If anything fails after the opening was sent, it sends a reduce-only close and reads the
     position; a position it cannot confirm flat, or a stop it cannot cancel, ends the run with
-    the words CLOSE BY HAND or CANCEL BY HAND. It never retries an opening.
+    the words CLOSE BY HAND or CANCEL BY HAND. It never retries an opening. An empty position
+    read counts as flat only after the close read flat, or when the opening's own record says
+    it never filled: a read can lag the write, so otherwise the opening is looked up by its
+    client order id and the position read again, and if it still cannot be seen the stop is
+    left resting, nothing is put back, and the run says CLOSE BY HAND.
   - Nothing printed carries a key, an IP, an account id, an order or position id or a client
     order id: ids are printed as their length, and venue messages are redacted.
   - A fired stop is not exercised here (it needs the price to move); the round trip covers it.

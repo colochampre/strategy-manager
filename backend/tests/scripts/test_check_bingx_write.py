@@ -59,7 +59,17 @@ class FakeBingx:
         close_works: bool = True,
         leverage_sticks: bool = True,
         flat_as_zero_row: bool = False,
+        position_lag: int = 0,
+        lookup_fails: bool = False,
+        bare_position_row: bool = False,
     ) -> None:
+        self.bare_position_row = bare_position_row
+        # ``position_lag``: how many position reads after the opening still answer nothing, the
+        # lag CLAUDE.md records for Binance ("a lookup lags the write"). ``lookup_fails``: the
+        # order lookup answers 109421 even for a booked order.
+        self.position_lag = position_lag
+        self.lookup_fails = lookup_fails
+        self._lagging = 0
         self.dual = dual
         self.margin = margin
         self.long_leverage = leverage
@@ -142,7 +152,12 @@ class FakeBingx:
                 "maxShortLeverage": 300,
             }
         if path == POSITIONS:
+            if self.bare_position_row:
+                return [{"symbol": SYMBOL, "positionSide": "SHORT"}]
             if self.position is not None and self.position != 0:
+                if self._lagging > 0:
+                    self._lagging -= 1
+                    return []
                 return [
                     {
                         "symbol": SYMBOL,
@@ -161,6 +176,8 @@ class FakeBingx:
         if path == OPEN_ORDERS:
             return {"orders": list(self.orders)}
         if path == ORDER:
+            if self.lookup_fails:
+                raise BingxApiError("109421 order not exist", code="109421")
             return {"order": self._lookup(params)}
         if path.endswith("/v3/user/balance"):
             return [
@@ -226,6 +243,7 @@ class FakeBingx:
                     self.orders = []
         else:
             self.position = -Decimal(params["quantity"])
+            self._lagging = self.position_lag
             stop = json.loads(params["stopLoss"])
             self.orders = [
                 {
@@ -548,15 +566,74 @@ async def test_an_opening_with_an_unknown_outcome_is_never_repeated_and_a_positi
     assert "109500" in capsys.readouterr().err
 
 
-async def test_an_opening_that_never_reached_the_venue_finds_no_position_and_closes_nothing() -> (
-    None
-):
+async def test_an_opening_refused_with_a_busy_code_is_an_unknown_outcome_and_closes_nothing(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """109500 may come after the work was done (bingx BX.4): with no position to read and no
+    order to find, the probe cannot tell "never reached BingX" from "not visible yet", so it
+    sends nothing more and says to look by hand."""
     venue = FakeBingx(opening_error="before")
 
     assert await _run(venue) == 1
 
     assert len(venue.order_posts()) == 1
     assert venue.position is None
+    assert "CLOSE BY HAND" in capsys.readouterr().err
+
+
+async def test_a_position_row_without_an_amount_is_not_read_as_flat(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    venue = FakeBingx(bare_position_row=True)
+
+    assert await _run(venue) == 1
+
+    assert venue.writes() == []
+    assert "positionAmt is not a number" in capsys.readouterr().err
+
+
+def _writes_after_the_opening(venue: FakeBingx) -> list[Call]:
+    writes = venue.writes()
+    first = next(i for i, (_m, path, p) in enumerate(writes) if path == ORDER and "stopLoss" in p)
+    return writes[first + 1 :]
+
+
+async def test_a_position_that_shows_late_after_an_unknown_opening_is_found_and_closed() -> None:
+    venue = FakeBingx(opening_error="after", position_lag=1)
+
+    assert await _run(venue) == 1
+
+    openings = [p for p in venue.order_posts() if "reduceOnly" not in p]
+    closes = [p for p in venue.order_posts() if p.get("reduceOnly") == "true"]
+    assert len(openings) == 1
+    assert len(closes) == 1
+    assert venue.position is None
+
+
+async def test_a_position_that_shows_late_after_an_acknowledged_opening_is_found_and_closed() -> (
+    None
+):
+    venue = FakeBingx(position_lag=2)
+
+    assert await _run(venue) == 1
+
+    assert len([p for p in venue.order_posts() if "reduceOnly" not in p]) == 1
+    assert venue.position is None
+
+
+async def test_an_opening_that_cannot_be_seen_either_way_keeps_its_stop_and_says_close_by_hand(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Neither the position nor the order reads yet: the stop is the only protection a position
+    that may exist has, so it is left resting, and nothing is put back under it."""
+    venue = FakeBingx(opening_error="after", position_lag=99, lookup_fails=True)
+
+    assert await _run(venue) == 1
+
+    assert "CLOSE BY HAND" in capsys.readouterr().err
+    assert venue.position is not None
+    assert [o["type"] for o in venue.orders] == ["STOP_MARKET"]
+    assert _writes_after_the_opening(venue) == []
 
 
 async def test_a_position_that_is_not_flat_after_the_safety_close_says_close_by_hand(
