@@ -57,7 +57,7 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
     execution adapter is registered.
   - Deployed 2026-12-15 (delivery log).
 
-- [ ] BX.4 Move USDT into the perpetual wallet with the user's vault key. Branch
+- [x] BX.4 Move USDT into the perpetual wallet with the user's vault key. Branch
   `feat/bingx-transfer`. `backend/scripts/transfer_bingx_funds.py`, after Bybit's
   `transfer_bybit_funds.py`:
   - It signs with the vault key of the user `--user-email` names, prints which key, and previews
@@ -79,6 +79,7 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
     permission (code 4).
   - Sources: BingX's own API reference (`BingX-API/api-ai-skills` on GitHub, fund and spot
     account) and ccxt's `bingx.py`; BingX's docs site renders only in a browser.
+  - Run live 2026-12-16 (delivery log).
 
 Later tasks are planned from the probe's findings, in the more-venues order: a write probe with
 funds, adapters, panel, one real round trip, and the guide.
@@ -199,3 +200,21 @@ duplicate client order id.
   line since the restart.
 - The privacy policy (`2026-12-15-draft-19`) and the terms (`2026-12-15-draft-5`) went live with
   the deploy, so every user accepts them again before going on.
+
+### 2026-12-16, BX.4 (PR #250)
+
+- **BX.4** (#250, merge `427652c2`). Gate: `ruff`, `mypy` and the full backend suite exit 0.
+- **Independent verification** found no blockers. Two advisories were fixed in the same PR: a
+  "system busy" or internal-error code is an unknown outcome, never "nothing was moved", and
+  balances that cannot be read after an acknowledged transfer are reported as an unknown outcome
+  instead of a traceback.
+- **No deploy.** No application code path uses the script, so the VPS checkout was pulled as the
+  service user and nothing was restarted.
+- **Live run**, owner-run on the VPS with the owner's vault key:
+  - The preview read all three wallets: USDT free in the funding account, nothing in spot,
+    nothing in the perpetual wallet. Nothing was sent.
+  - `--confirm` moved 5 USDT from `fund` to `USDTMPerp`. BingX acknowledged it with a 19-character
+    transfer id, and the re-read showed the funding account 5 USDT lower and the perpetual wallet
+    at exactly 5. So the signed POST with the query in the URL and no body works, and the key's
+    universal-transfer permission is enough for it.
+  - The funding account reports `free` with 10 decimals; the perpetual wallet reports 4.
