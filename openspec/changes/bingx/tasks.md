@@ -133,8 +133,90 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
   - Owner-run on the VPS, after switching the account to one-way mode.
   - Run live 2026-12-16 (findings and delivery log below).
 
-Later tasks are planned from the probes' findings, in the more-venues order: adapters, panel, one
-real round trip, and the guide.
+- [ ] BX.6 Execution through `VenueExchangeRegistry`, after OKX.3b: modes read before each
+  opening, the margin type made isolated and the leverage set and read back, sizing in the base
+  coin, the opening with its stop attached, fills, stop watcher, reconciliation, pair catalogue.
+  Built as units, one PR each from `main`, in this order. Nothing trades on BingX until the last
+  one registers the adapter, so each earlier PR merges without changing behaviour.
+  - [ ] BX.6.1 Trade client and contract rules (`shared/infrastructure/bingx/`): the contract
+    row (`quantityPrecision`, `pricePrecision`, `tradeMinQuantity`, `tradeMinUSDT`, `status`,
+    `apiStateOpen`), mark price, positions, position mode, margin type read and set, leverage
+    read and set, the opening with its stop attached, the reduce-only close, the order lookup
+    by client order id and by order id, open orders, and fills by order id. "No such order"
+    (`109421`) is kept apart from every other refusal.
+  - [ ] BX.6.2 Execution adapter (`BingxFuturesExchangeAdapter`, Bybit's shape: the stop rides
+    on the opening), with `find_resting_stop` and `read_stop`: symbol spelling, the mode checks,
+    isolated margin and leverage, sizing, placement, fills by client order id, and which
+    refusals are definitive.
+  - [ ] BX.6.3 Reconciliation readers (positions and fills), reporting the bare spelling.
+  - [ ] BX.6.4 Pair catalogue and mark prices: the current mark for live use and a past
+    minute's for reconciled closes. Built, not registered.
+  - [ ] BX.6.5 Registration and wiring in `main.py`: BingX becomes tradeable. It registers the
+    adapter (built per user from that user's vault key, on the job's exit stack), BingX in the
+    reconciled exchanges, both readers, the simulated exchange with its fee rate, and the pair
+    catalogue source. It waits for BX.7.
+
+  Decisions for BX.6 (from BX.1 and BX.5 unless marked otherwise):
+  - **D1 Sizes are in the base coin at BingX too**, so no contract conversion: the quantity is
+    floored to `10^-quantityPrecision` and must meet `tradeMinQuantity` and, at the mark price,
+    `tradeMinUSDT`; otherwise the opening is refused before anything is sent. `size` in the
+    catalogue is not the step and is never read.
+  - **D2 Client order ids are the attempt's dashed UUID**, sent as it is. BingX lower-cases a
+    client id, and a UUID4's text is already lower case, so it round-trips unchanged.
+  - **D3 The stop rides on the opening** as `stopLoss` (`STOP_MARKET`, `stopPrice`, `workingType`
+    `MARK_PRICE`), so the adapter is `NoAfterFillStop`. `stopPrice` is formatted as a decimal at
+    `pricePrecision`, never through a float (BX.5's verifier advisory). A normal close leaves
+    nothing to cancel.
+  - **D4 The resting stop carries no client order id**, so it cannot be found from the opening's
+    id as on Bybit and OKX. `find_resting_stop` reads `openOrders` for the symbol and takes the
+    one `STOP_MARKET` order on the side opposite the opening. None is "not found"; more than one
+    is an `ExchangeError` naming the count, never a guess. The account is in one-way mode, so
+    one position per symbol has one stop. Its order id is stored as `venue_stop_id` at
+    confirmation (no schema change), and `read_stop` reads that order by id from then on.
+  - **D5 A fill has no venue fill id**, and `exchange_fill_id` must be stable, because the
+    ledger and reconciliation both key on it. It is built from what BingX returns:
+    `<orderId>:<filledTm in ms>:<volume>:<price>`, the same in the adapter and the fill reader.
+    Fills are found by order id (`allFillOrders`, `tradingUnit` `COIN`, a window of at most 7
+    days around the order's time), since a fill's `clientOrderId` is empty; `fetch_fills` first
+    reads the order by its client order id. The fee is `-commission`, in `currency` (USDT); the
+    time is `filledTm`; the quantity is `volume`.
+  - **D6 A position's side is `positionSide`** (`LONG` or `SHORT`), and its amount is always
+    positive: the signed position is built from both. It is open when `positionAmt` is not
+    zero; a flat position is not listed.
+  - **D7 Modes**: the account must be one-way (`dualSidePosition` `"false"`) and is never
+    switched; anything else refuses with `MarginNotIsolated` and a message saying where to
+    change it. The symbol is made `ISOLATED` before an opening, as on Binance, and the leverage
+    set with `side` `BOTH` and read back (`LeverageNotApplied` on a mismatch). A held position
+    at other settings is never changed underneath (`LeverageConflict`). Not verified live: both
+    writes (SOL-USDT was already isolated at 2x in BX.5).
+  - **D8 Definitive or ambiguous.** Ambiguous, so the reservation is kept and the job retries:
+    no answer, a timeout, a 5xx, a 408, a 429, and the busy or internal-error codes (`100500`,
+    `109500`, and any code BingX lists as busy). Definitive: the authentication codes
+    (`100001`, `100004`, `100413`, `100419`), a reused client id with other parameters
+    (`101400`, BX.5), and every other business code. A symbol in status 25 or with
+    `apiStateOpen` false is refused before sending. `109421` on a lookup is `OrderNotFound`, and
+    settle's lag rule applies (an attempt with an order id is never released on it). Not
+    verified live: the busy codes, and the answer to a reduce-only close of a flat position;
+    until it is seen, no code is read as "already flat".
+  - **D9 Spellings**: TradingView `SOLUSDT.P`, the ledger's bare `SOLUSDT`, BingX's
+    `SOL-USDT`. The adapter and readers convert at the boundary, and the readers report the
+    bare spelling (as OKX's D11).
+  - **D10 The pair catalogue** lists `currency` USDT contracts with `status` 1 and
+    `apiStateOpen` true. USDC-settled contracts are not served.
+  - **D11 The simulated fee rate is 0.0005 taker** (BX.1, and charged at 0.0005 on both legs in
+    BX.5). It enters the fee table in BX.6.5 with its simulated exchange, as OKX's D14.
+  - **D12 Every connection leaves over IPv4** with the explicit User-Agent, through
+    `bingx_http_client`: the VPS has an IPv6 route to BingX (BX.5) and keys are bound to IPv4
+    addresses.
+
+- [ ] BX.7 Stop and history probe from the VPS, before BX.6.5, after OKX.6b and OKX.6c: one
+  small position whose stop sits close enough to the mark to fire, then how the fired stop
+  reads by its order id (status, executed quantity, its fills, whether the position reads flat),
+  and GET-only: a past minute's mark price, the fills window's edges, and whether one order can
+  produce several fills. Its findings settle D4, D5 and D8 before BingX trades.
+
+Later tasks, in the more-venues order: the panel (BingX among the exchanges a strategy can be
+created on), one real round trip at the smallest size, and the guide.
 
 ## What the published documentation says (to be confirmed by BX.1)
 
