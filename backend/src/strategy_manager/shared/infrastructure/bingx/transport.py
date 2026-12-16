@@ -42,6 +42,12 @@ class BingxTransport:
         """The envelope's ``data``, whatever its shape; the caller checks it."""
         return await _send("GET", path, self._call(path, params), bare=False)
 
+    async def get_public(self, path: str, params: Mapping[str, str] | None = None) -> Any:
+        """An unsigned GET for market data (the catalogue, the mark price), which BX.5 read
+        live without a key. Nothing about the account travels on it. Same envelope rules."""
+        query = dict(params or {})
+        return await _send("GET", path, lambda: self._http.get(path, params=query), bare=False)
+
     async def get_bare(
         self, path: str, params: Mapping[str, str] | None = None
     ) -> Mapping[str, Any]:

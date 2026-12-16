@@ -206,3 +206,38 @@ async def test_the_bare_read_refuses_an_error_status_or_a_body_that_is_not_an_ob
         await _transport(_answer(status, body)).get_bare("/openApi/v1/account/apiPermissions")
 
     assert raised.value.code is None
+
+
+async def test_a_public_read_sends_the_plain_query_with_no_signature_and_no_key() -> None:
+    seen: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={"code": 0, "msg": "", "data": [{"symbol": "SOL-USDT"}]})
+
+    data = await _transport(answer).get_public(
+        "/openApi/swap/v2/quote/contracts", {"symbol": "SOL-USDT"}
+    )
+
+    assert data == [{"symbol": "SOL-USDT"}]
+    assert seen[0].method == "GET"
+    assert seen[0].url.path == "/openApi/swap/v2/quote/contracts"
+    assert seen[0].url.query.decode() == "symbol=SOL-USDT"
+    assert "X-BX-APIKEY" not in seen[0].headers
+
+
+async def test_a_public_refusal_keeps_its_code_and_a_redacted_message() -> None:
+    body = {"code": 109400, "msg": f"bad symbol from {CALLER_IP}"}
+
+    with pytest.raises(BingxApiError) as raised:
+        await _transport(_answer(200, body)).get_public("/openApi/swap/v2/quote/contracts")
+
+    assert raised.value.code == "109400"
+    assert CALLER_IP not in str(raised.value)
+
+
+async def test_a_public_read_refuses_a_body_that_is_not_the_envelope() -> None:
+    with pytest.raises(BingxApiError) as raised:
+        await _transport(_answer(200, {"not": "the envelope"})).get_public("/x")
+
+    assert raised.value.code is None

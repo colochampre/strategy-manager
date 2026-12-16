@@ -22,3 +22,15 @@ class BingxApiError(BingxError):
         super().__init__(message)
         self.code = code
         self.http_status = http_status
+
+
+class BingxRuleRefusal(BingxApiError):
+    """A contract rule the venue's own catalogue enforces, checked before any order is
+    sent: a symbol that takes no new positions or no openings over the API, one settled in
+    another currency, or a size under the quantity or notional minimum
+    (``BingxContract``).
+
+    Kept distinct from a plain ``BingxApiError`` so the adapter can translate EXACTLY this,
+    as it does OKX's ``OkxRuleRefusal``, without also catching a read that failed for an
+    unrelated reason.
+    """
