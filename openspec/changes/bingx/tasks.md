@@ -153,10 +153,22 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
       absent.
     - The response wrappers (`order`, `orders`, `fill_orders`, a bare list for positions) follow
       what BX.5 read live through a looser parser; BX.7 reads them through this client.
-  - [ ] BX.6.2 Execution adapter (`BingxFuturesExchangeAdapter`, Bybit's shape: the stop rides
+  - [x] BX.6.2 Execution adapter (`BingxFuturesExchangeAdapter`, Bybit's shape: the stop rides
     on the opening), with `find_resting_stop` and `read_stop`: symbol spelling, the mode checks,
     isolated margin and leverage, sizing, placement, fills by client order id, and which
     refusals are definitive.
+    - An existing order with no fills reads as no fills yet, as on OKX; settle keeps waiting.
+    - Fills are read over the last 7 days less an hour, since the order read carries no time.
+    - When the opening cannot be read yet, `find_resting_stop` raises an ambiguous error, so
+      the confirmation retries instead of closing a protected position.
+    - A close checks no minimum and no symbol status: only a size that floors to zero is
+      refused, so a position can always be closed.
+    - `read_stop` believes "no such order" only if `openOrders` does not list the stop either:
+      nothing live shows that the order lookup serves a stop that has not fired.
+    - Independent verification found no blocker. Open for BX.7: a stop that fires between the
+      opening and its confirmation is not in `openOrders`, so it reads as not found and the
+      position is safety-closed although already flat, with the stop's fills left to
+      reconciliation.
   - [ ] BX.6.3 Reconciliation readers (positions and fills), reporting the bare spelling.
   - [ ] BX.6.4 Pair catalogue and mark prices: the current mark for live use and a past
     minute's for reconciled closes. Built, not registered.
