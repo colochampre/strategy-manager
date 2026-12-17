@@ -60,6 +60,10 @@ FILLS_PATH: Final = "/openApi/swap/v2/trade/allFillOrders"
 
 # ``allFillOrders`` serves the last 7 days, and a window longer than that is refused.
 MAX_FILL_WINDOW_MS: Final = 7 * 24 * 60 * 60 * 1000
+# A symbol's fills over a window come in ONE answer with no page. Whether BingX caps it, and
+# where, is not verified (BX.7), so an answer this long is refused as possibly cut short. A
+# reconciliation window covers minutes around one discrepancy of one market, far below this.
+FILL_WINDOW_ROW_CAP: Final = 100
 
 BUY: Final = "BUY"
 SELL: Final = "SELL"
@@ -400,11 +404,7 @@ class BingxTradeClient:
         dropped, never booked. An empty list is "not published yet" or "none", never a
         verdict on the order.
         """
-        if start_ms < 0 or end_ms < start_ms or end_ms - start_ms > MAX_FILL_WINDOW_MS:
-            raise ValueError(
-                f"the fills window must run forward and span at most 7 days, got "
-                f"{start_ms}..{end_ms}"
-            )
+        _check_fill_window(start_ms, end_ms)
         data = await self._transport.get(
             FILLS_PATH,
             {
@@ -421,6 +421,41 @@ class BingxTradeClient:
                 continue
             fills.append(_fill(row))
         return fills
+
+    async def fills_in_window(self, symbol: str, *, start_ms: int, end_ms: int) -> list[BingxFill]:
+        """Every fill of ``symbol`` over ``[start_ms, end_ms]``, of any order, at most 7 days:
+        what the reconciliation fill reader books from.
+
+        ``allFillOrders`` takes no page and its row cap is not verified (BX.7). An answer of
+        ``FILL_WINDOW_ROW_CAP`` rows or more may have been cut short, and reading it as
+        complete would book part of a position without a word, so it raises. A row of another
+        symbol is dropped; a row that names none raises, because dropping it could hide a
+        fill of this one.
+        """
+        _check_fill_window(start_ms, end_ms)
+        data = await self._transport.get(
+            FILLS_PATH,
+            {
+                "symbol": symbol,
+                "tradingUnit": COIN,
+                "startTs": str(start_ms),
+                "endTs": str(end_ms),
+            },
+        )
+        rows = _rows(data, "fill_orders", FILLS_PATH)
+        if len(rows) >= FILL_WINDOW_ROW_CAP:
+            raise BingxApiError(
+                f"GET {FILLS_PATH} returned {len(rows)} fills for {symbol}, which may be cut "
+                f"short at an unverified cap; narrow the window"
+            )
+        return [_fill(row) for row in rows if _required_text(row, "symbol", FILLS_PATH) == symbol]
+
+
+def _check_fill_window(start_ms: int, end_ms: int) -> None:
+    if start_ms < 0 or end_ms < start_ms or end_ms - start_ms > MAX_FILL_WINDOW_MS:
+        raise ValueError(
+            f"the fills window must run forward and span at most 7 days, got {start_ms}..{end_ms}"
+        )
 
 
 def _order_row(data: Any) -> Mapping[str, Any]:
