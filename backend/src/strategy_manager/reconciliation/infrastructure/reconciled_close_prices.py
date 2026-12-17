@@ -5,7 +5,8 @@ and no way to authenticate.
 
 * ``candle_close``: the close of the 1-minute MARK-price candle of the minute the flat venue
   was first observed (Binance ``GET /fapi/v1/markPriceKlines``, Bybit ``GET
-  /v5/market/mark-price-kline``, category ``linear``). The mark, not the last trade, for the
+  /v5/market/mark-price-kline``, category ``linear``; OKX and BingX in their own spellings,
+  BingX only when its host is given). The mark, not the last trade, for the
   reason every other price here is: it is the price margin and liquidation are computed from,
   and one print on a thin book cannot move it.
 * ``mark_price``: the current mark price, the fallback when the candle cannot be read. It
@@ -22,9 +23,13 @@ from decimal import Decimal
 
 import httpx
 
+from strategy_manager.execution.infrastructure.bingx_futures_exchange import (
+    venue_symbol as bingx_venue_symbol,
+)
 from strategy_manager.execution.infrastructure.okx_futures_exchange import venue_symbol
 from strategy_manager.execution.infrastructure.venue_mark_prices import (
     BinancePublicMarkPrices,
+    BingxPublicMarkPrices,
     BybitPublicMarkPrices,
     MarkPriceSource,
     OkxPublicMarkPrices,
@@ -35,6 +40,10 @@ from strategy_manager.shared.domain.money import Exchange
 from strategy_manager.shared.infrastructure.binance import mark_price_klines as binance_klines
 from strategy_manager.shared.infrastructure.binance.errors import BinanceError
 from strategy_manager.shared.infrastructure.binance.transport import BinancePublicTransport
+from strategy_manager.shared.infrastructure.bingx import market_data as bingx_prices
+from strategy_manager.shared.infrastructure.bingx.errors import BingxError
+from strategy_manager.shared.infrastructure.bingx.http import bingx_http_client
+from strategy_manager.shared.infrastructure.bingx.transport import BingxPublicTransport
 from strategy_manager.shared.infrastructure.bybit import mark_price_kline as bybit_kline
 from strategy_manager.shared.infrastructure.bybit.catalogue_pages import LINEAR
 from strategy_manager.shared.infrastructure.bybit.errors import BybitError
@@ -57,7 +66,7 @@ def _minute_start_ms(at: datetime) -> int:
 
 class PublicReconciledClosePrices:
     """Implements ``ReconciledClosePricesPort`` for Binance and Bybit USDⓈ-M markets
-    and, when its host is given, OKX's."""
+    and, when their hosts are given, OKX's and BingX's."""
 
     def __init__(
         self,
@@ -65,6 +74,7 @@ class PublicReconciledClosePrices:
         bybit_base_url: str,
         binance_base_url: str,
         okx_base_url: str | None = None,
+        bingx_base_url: str | None = None,
         timeout_seconds: float,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
@@ -87,6 +97,12 @@ class PublicReconciledClosePrices:
             self._marks[Exchange.OKX.value] = OkxPublicMarkPrices(
                 okx_base_url, timeout_seconds, transport
             )
+        # BingX likewise; ``from_settings`` gives no BingX host until BX.6.5 registers it.
+        if bingx_base_url is not None:
+            self._base_urls[Exchange.BINGX.value] = bingx_base_url
+            self._marks[Exchange.BINGX.value] = BingxPublicMarkPrices(
+                bingx_base_url, timeout_seconds, transport
+            )
 
     @classmethod
     def from_settings(cls, settings: Settings) -> "PublicReconciledClosePrices":
@@ -107,6 +123,8 @@ class PublicReconciledClosePrices:
         end = start + _MINUTE_MS - 1
         if exchange == Exchange.OKX.value:
             return await self._okx_candle_close(base_url, market, start)
+        if exchange == Exchange.BINGX.value:
+            return await self._bingx_candle_close(base_url, market, start)
         try:
             async with httpx.AsyncClient(
                 base_url=base_url, timeout=self._timeout_seconds, transport=self._transport
@@ -169,11 +187,37 @@ class PublicReconciledClosePrices:
                 f"okx mark-price candle of {market} at {start} could not be read: {exc}"
             ) from exc
 
+    async def _bingx_candle_close(self, base_url: str, market: str, start: int) -> Decimal:
+        """The close of BingX's 1-minute mark-price candle opening at ``start``, asked over
+        that one minute in BingX's spelling (``STX-USDT``). The shape is ccxt's example and
+        the parser accepts only the candle whose ``openTime`` is ``start``. Not verified live
+        (BX.7)."""
+        bingx_symbol = bingx_venue_symbol(market)
+        try:
+            async with bingx_http_client(
+                base_url=base_url, timeout_seconds=self._timeout_seconds, transport=self._transport
+            ) as http:
+                data = await BingxPublicTransport(http).get(
+                    bingx_prices.MARK_PRICE_KLINES_PATH,
+                    {
+                        "symbol": bingx_symbol,
+                        "interval": bingx_prices.ONE_MINUTE,
+                        "startTime": str(start),
+                        "endTime": str(start + _MINUTE_MS - 1),
+                        "limit": "1",
+                    },
+                )
+            return bingx_prices.parse_candle_close(data, bingx_symbol, start)
+        except (BingxError, httpx.HTTPError) as exc:
+            raise ClosePriceReadError(
+                f"bingx mark-price candle of {market} at {start} could not be read: {exc}"
+            ) from exc
+
     async def mark_price(self, exchange: str, market: str) -> Decimal:
         self._served(exchange)
         try:
             return await self._marks[exchange].mark_price(market)
-        except (BinanceError, BybitError, OkxError, httpx.HTTPError) as exc:
+        except (BinanceError, BybitError, OkxError, BingxError, httpx.HTTPError) as exc:
             raise ClosePriceReadError(
                 f"{exchange} mark price of {market} could not be read: {exc}"
             ) from exc

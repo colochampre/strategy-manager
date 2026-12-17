@@ -181,8 +181,22 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
       of 100 rows or more is refused as possibly cut short (`FILL_WINDOW_ROW_CAP`), never read
       as complete. A reconciliation window covers minutes of one market. The cap itself is
       open for BX.7.
-  - [ ] BX.6.4 Pair catalogue and mark prices: the current mark for live use and a past
+  - [x] BX.6.4 Pair catalogue and mark prices: the current mark for live use and a past
     minute's for reconciled closes. Built, not registered.
+    - `BingxPublicTransport` reads market data with no key. The catalogue
+      (`BingxPublicCatalogue`, `BingxPairSource`) filters every contract through
+      `BingxContract.assert_can_open`, so it offers exactly what the adapter would open (D10),
+      as `SOLUSDT`. A non-empty listing with no served pair raises instead of reading as empty.
+    - `market_data.parse_mark_price` is shared by the trade client and the public mark source
+      (`BingxPublicMarkPrices`), so an opening and a simulated fill refuse the same answers. A
+      mark row that names another symbol is now refused, as on Bybit and OKX.
+    - A reconciled close reads the 1-minute mark-price candle
+      (`/openApi/swap/v1/market/markPriceKlines`, `interval` `1m`, the minute's first to last
+      millisecond) and takes the close of the candle whose `openTime` is that minute. The shape
+      is ccxt's example and is not verified live; BX.7 reads it.
+    - `PublicReconciledClosePrices` serves BingX only when given a BingX host, and
+      `from_settings` gives none yet; `public_mark_prices` and `VenuePairCatalog.for_settings`
+      do not list BingX either. BX.6.5 registers all three.
   - [ ] BX.6.5 Registration and wiring in `main.py`: BingX becomes tradeable. It registers the
     adapter (built per user from that user's vault key, on the job's exit stack), BingX in the
     reconciled exchanges, both readers, the simulated exchange with its fee rate, and the pair

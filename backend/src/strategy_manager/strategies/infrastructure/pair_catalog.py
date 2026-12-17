@@ -53,6 +53,9 @@ from strategy_manager.shared.infrastructure.binance.public_catalogue import (
     BinancePublicCatalogue,
 )
 from strategy_manager.shared.infrastructure.binance.transport import BinancePublicTransport
+from strategy_manager.shared.infrastructure.bingx.http import bingx_http_client
+from strategy_manager.shared.infrastructure.bingx.public_catalogue import BingxPublicCatalogue
+from strategy_manager.shared.infrastructure.bingx.transport import BingxPublicTransport
 from strategy_manager.shared.infrastructure.bybit.errors import BybitApiError
 from strategy_manager.shared.infrastructure.bybit.public_catalogue import BybitPublicCatalogue
 from strategy_manager.shared.infrastructure.bybit.transport import BybitPublicTransport
@@ -68,7 +71,13 @@ from strategy_manager.strategies.domain.pair_catalog import (
 
 logger = logging.getLogger(__name__)
 
-__all__ = ["CatalogueSource", "OkxPairSource", "PerpetualSymbolSource", "VenuePairCatalog"]
+__all__ = [
+    "BingxPairSource",
+    "CatalogueSource",
+    "OkxPairSource",
+    "PerpetualSymbolSource",
+    "VenuePairCatalog",
+]
 
 
 class PerpetualSymbolSource(Protocol):
@@ -251,6 +260,34 @@ class OkxPairSource:
             transport=self._transport,
         ) as http:
             catalogue = OkxPublicCatalogue(OkxPublicTransport(http), monotonic=self._monotonic)
+            return await catalogue.tradable_perpetuals(settlement_currency)
+
+
+class BingxPairSource:
+    """One public BingX contracts read per call, same lifetime rule. Built on
+    ``bingx_http_client`` (IPv4 only, explicit User-Agent, D12) and the keyless transport.
+    Not registered in ``for_settings`` yet: BX.6.5 does that, and that is what will show
+    BingX pairs to users."""
+
+    def __init__(
+        self,
+        base_url: str,
+        timeout_seconds: float,
+        transport: httpx.AsyncBaseTransport | None,
+        monotonic: Callable[[], float],
+    ) -> None:
+        self._base_url = base_url
+        self._timeout_seconds = timeout_seconds
+        self._transport = transport
+        self._monotonic = monotonic
+
+    async def tradable_perpetuals(self, settlement_currency: str) -> tuple[str, ...]:
+        async with bingx_http_client(
+            base_url=self._base_url,
+            timeout_seconds=self._timeout_seconds,
+            transport=self._transport,
+        ) as http:
+            catalogue = BingxPublicCatalogue(BingxPublicTransport(http), monotonic=self._monotonic)
             return await catalogue.tradable_perpetuals(settlement_currency)
 
 

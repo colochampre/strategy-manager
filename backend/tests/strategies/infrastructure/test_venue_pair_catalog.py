@@ -20,12 +20,14 @@ import pytest
 
 from strategy_manager.execution.domain.market_symbol import market_key
 from strategy_manager.shared.config import Settings, get_settings
+from strategy_manager.shared.infrastructure.bingx.errors import BingxApiError
 from strategy_manager.shared.infrastructure.okx.errors import OkxApiError
 from strategy_manager.strategies.domain.pair_catalog import (
     PairCatalogNotServed,
     PairCatalogUnavailable,
 )
 from strategy_manager.strategies.infrastructure.pair_catalog import (
+    BingxPairSource,
     CatalogueSource,
     OkxPairSource,
     VenuePairCatalog,
@@ -140,6 +142,61 @@ class TestOkxSource:
         for pool in (("okx", "spot", "USDT"), ("okx", "coin-m", "BTC")):
             with pytest.raises(PairCatalogNotServed):
                 await catalog.available_pairs(pool)
+
+
+class TestBingxSource:
+    """BingX's source (D10), built for BX.6.5 to register in ``for_settings``."""
+
+    BINGX_USDT = ("bingx", "usdt-m", "USDT")
+
+    @staticmethod
+    def _row(symbol: str, **overrides: Any) -> dict[str, Any]:
+        row: dict[str, Any] = {
+            "symbol": symbol,
+            "currency": "USDT",
+            "status": 1,
+            "apiStateOpen": "true",
+            "quantityPrecision": 0,
+            "pricePrecision": 4,
+            "tradeMinQuantity": 1,
+            "tradeMinUSDT": 2,
+        }
+        row.update(overrides)
+        return row
+
+    def _catalog(self, handle: Callable[[httpx.Request], httpx.Response]) -> VenuePairCatalog:
+        source = BingxPairSource(
+            "https://bingx.test", 5.0, httpx.MockTransport(handle), lambda: 0.0
+        )
+        return VenuePairCatalog({("bingx", "usdt-m"): CatalogueSource(source, BingxApiError)}, TTL)
+
+    async def test_a_listing_becomes_the_market_keys_a_strategy_saves_with_no_key(self) -> None:
+        asked: list[httpx.Request] = []
+        rows = [self._row("STX-USDT"), self._row("STX-USDC", currency="USDC")]
+
+        def handle(request: httpx.Request) -> httpx.Response:
+            asked.append(request)
+            return httpx.Response(200, json={"code": 0, "msg": "", "data": rows})
+
+        pairs = await self._catalog(handle).available_pairs(self.BINGX_USDT)
+
+        # The strategy's own spelling, STXUSDT.P, is stored as this key.
+        assert pairs == frozenset({market_key("STXUSDT.P")})
+        [request] = asked
+        assert (request.url.host, request.url.path) == (
+            "bingx.test",
+            "/openApi/swap/v2/quote/contracts",
+        )
+        assert dict(request.url.params) == {}
+        assert request.headers["User-Agent"] == "strategy-manager/1.0"
+        assert "X-BX-APIKEY" not in request.headers
+
+    async def test_a_venue_failure_is_unavailable_not_empty(self) -> None:
+        def handle(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, json={"code": 100410, "msg": "rate limited"})
+
+        with pytest.raises(PairCatalogUnavailable):
+            await self._catalog(handle).available_pairs(self.BINGX_USDT)
 
 
 class _VenueError(Exception):

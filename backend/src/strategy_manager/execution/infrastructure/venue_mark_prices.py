@@ -20,6 +20,9 @@ from typing import Protocol
 import httpx
 
 from strategy_manager.execution.domain.market_symbol import market_key
+from strategy_manager.execution.infrastructure.bingx_futures_exchange import (
+    venue_symbol as bingx_venue_symbol,
+)
 from strategy_manager.execution.infrastructure.okx_futures_exchange import venue_symbol
 from strategy_manager.shared.config import Settings
 from strategy_manager.shared.domain.money import Exchange
@@ -28,6 +31,14 @@ from strategy_manager.shared.infrastructure.binance.read_client import (
     parse_mark_price as parse_binance_mark_price,
 )
 from strategy_manager.shared.infrastructure.binance.transport import BinancePublicTransport
+from strategy_manager.shared.infrastructure.bingx.http import bingx_http_client
+from strategy_manager.shared.infrastructure.bingx.market_data import (
+    PREMIUM_INDEX_PATH as BINGX_PREMIUM_INDEX_PATH,
+)
+from strategy_manager.shared.infrastructure.bingx.market_data import (
+    parse_mark_price as parse_bingx_mark_price,
+)
+from strategy_manager.shared.infrastructure.bingx.transport import BingxPublicTransport
 from strategy_manager.shared.infrastructure.bybit.catalogue_pages import LINEAR
 from strategy_manager.shared.infrastructure.bybit.read_client import TICKERS_PATH
 from strategy_manager.shared.infrastructure.bybit.read_client import (
@@ -128,6 +139,39 @@ class OkxPublicMarkPrices:
                 OKX_MARK_PRICE_PATH, {"instType": "SWAP", "instId": inst_id}
             )
         return parse_okx_mark_price(data, inst_id)
+
+
+class BingxPublicMarkPrices:
+    """BingX's ``markPrice`` from ``/openApi/swap/v2/quote/premiumIndex``.
+
+    The symbol is turned into BingX's own spelling by the adapter's ``venue_symbol``, so
+    ``STXUSDT.P`` and ``STXUSDT`` both ask for ``STX-USDT``. The client comes from
+    ``bingx_http_client`` (IPv4 only, explicit User-Agent, D12) and the keyless transport;
+    the answer is parsed by the parser the trade client sizes an opening with. Built for
+    BX.6.5, which registers it in ``public_mark_prices``.
+    """
+
+    def __init__(
+        self,
+        base_url: str,
+        timeout_seconds: float,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        self._base_url = base_url
+        self._timeout_seconds = timeout_seconds
+        self._transport = transport
+
+    async def mark_price(self, symbol: str) -> Decimal:
+        bingx_symbol = bingx_venue_symbol(symbol)
+        async with bingx_http_client(
+            base_url=self._base_url,
+            timeout_seconds=self._timeout_seconds,
+            transport=self._transport,
+        ) as http:
+            data = await BingxPublicTransport(http).get(
+                BINGX_PREMIUM_INDEX_PATH, {"symbol": bingx_symbol}
+            )
+        return parse_bingx_mark_price(data, bingx_symbol)
 
 
 def public_mark_prices(

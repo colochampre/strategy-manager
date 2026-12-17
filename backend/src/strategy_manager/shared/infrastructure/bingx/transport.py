@@ -16,6 +16,9 @@ body without a ``code``. Both still read a failure envelope as a failure.
 A write (``post``) is signed the same way, with the signed query in the URL and
 no body.
 
+``BingxPublicTransport`` is the keyless half: the same envelope rules over an
+unsigned GET, for the catalogue and the price sources, which hold no key.
+
 Every message is redacted before it is kept.
 """
 
@@ -45,8 +48,7 @@ class BingxTransport:
     async def get_public(self, path: str, params: Mapping[str, str] | None = None) -> Any:
         """An unsigned GET for market data (the catalogue, the mark price), which BX.5 read
         live without a key. Nothing about the account travels on it. Same envelope rules."""
-        query = dict(params or {})
-        return await _send("GET", path, lambda: self._http.get(path, params=query), bare=False)
+        return await BingxPublicTransport(self._http).get(path, params)
 
     async def get_bare(
         self, path: str, params: Mapping[str, str] | None = None
@@ -73,6 +75,19 @@ class BingxTransport:
         return lambda: self._http.request(
             method, f"{path}?{signed.query}", headers=dict(signed.headers)
         )
+
+
+class BingxPublicTransport:
+    """Unsigned reads of public market data (the catalogue, the mark price and its candles)
+    for the API process and the price sources, which hold no key. Built without a signer,
+    so it cannot sign: nothing about any account can travel on it. Same envelope rules."""
+
+    def __init__(self, http: httpx.AsyncClient) -> None:
+        self._http = http
+
+    async def get(self, path: str, params: Mapping[str, str] | None = None) -> Any:
+        query = dict(params or {})
+        return await _send("GET", path, lambda: self._http.get(path, params=query), bare=False)
 
 
 async def _send(

@@ -47,9 +47,12 @@ from strategy_manager.shared.infrastructure.bingx.instrument import (
     CONTRACTS_PATH,
     BingxContract,
 )
+from strategy_manager.shared.infrastructure.bingx.market_data import (
+    PREMIUM_INDEX_PATH,
+    parse_mark_price,
+)
 from strategy_manager.shared.infrastructure.bingx.refusals import ORDER_NOT_FOUND_CODE
 
-PREMIUM_INDEX_PATH: Final = "/openApi/swap/v2/quote/premiumIndex"
 POSITIONS_PATH: Final = "/openApi/swap/v2/user/positions"
 DUAL_SIDE_PATH: Final = "/openApi/swap/v1/positionSide/dual"
 MARGIN_TYPE_PATH: Final = "/openApi/swap/v2/trade/marginType"
@@ -206,16 +209,10 @@ class BingxTradeClient:
         raise BingxApiError(f"BingX does not list {symbol!r} as a perpetual")
 
     async def mark_price(self, symbol: str) -> Decimal:
+        """The current mark, parsed as the public price source parses it (``market_data``),
+        so an opening and a simulated fill refuse the same answers."""
         data = await self._transport.get_public(PREMIUM_INDEX_PATH, {"symbol": symbol})
-        row = data[0] if isinstance(data, list) and data else data
-        if not isinstance(row, dict):
-            raise BingxApiError(f"GET {PREMIUM_INDEX_PATH} returned no row for {symbol}")
-        mark = _decimal(row, "markPrice", PREMIUM_INDEX_PATH)
-        if mark <= 0:
-            raise BingxApiError(
-                f"GET {PREMIUM_INDEX_PATH} returned a markPrice that is not positive"
-            )
-        return mark
+        return parse_mark_price(data, symbol)
 
     async def positions(self, symbol: str | None = None) -> list[BingxPosition]:
         """The open positions, of one symbol or of the whole account (reconciliation).
