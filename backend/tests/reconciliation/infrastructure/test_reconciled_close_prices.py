@@ -44,6 +44,7 @@ class Venue:
             bybit_base_url=BASE,
             binance_base_url=BASE,
             okx_base_url=BASE,
+            bingx_base_url=BASE,
             timeout_seconds=5.0,
             transport=httpx.MockTransport(handle),
         )
@@ -252,4 +253,97 @@ async def test_okx_is_not_served_when_no_okx_host_is_given_and_asks_nobody() -> 
         await prices.candle_close("okx", MARKET, FIRST_SEEN)
     with pytest.raises(ClosePriceReadError, match="okx"):
         await prices.mark_price("okx", MARKET)
+    assert requests == []
+
+
+BINGX_SYMBOL = "STX-USDT"
+BINGX_CANDLES = "/openApi/swap/v1/market/markPriceKlines"
+BINGX_MARK = "/openApi/swap/v2/quote/premiumIndex"
+
+
+def _bingx_envelope(data: Any) -> dict[str, Any]:
+    return {"code": 0, "msg": "", "data": data}
+
+
+def _bingx_candle(close: str = "0.4633", start: int = MINUTE_MS) -> dict[str, Any]:
+    return {
+        "open": "0.46",
+        "close": close,
+        "high": "0.47",
+        "low": "0.459",
+        "volume": "0.00",
+        "openTime": start,
+        "closeTime": start,
+    }
+
+
+async def test_bingx_candle_is_asked_in_bingxs_spelling_for_the_minute_and_its_close_read() -> None:
+    """The reconciliation hands the bare ``STXUSDT``; BingX is asked ``STX-USDT`` for the
+    one minute, from its first to its last millisecond."""
+    venue = Venue({BINGX_CANDLES: (200, _bingx_envelope([_bingx_candle("0.46330")]))})
+
+    price = await venue.prices().candle_close("bingx", MARKET, FIRST_SEEN)
+
+    assert price == Decimal("0.46330")
+    request = venue.only()
+    assert dict(request.url.params) == {
+        "symbol": BINGX_SYMBOL,
+        "interval": "1m",
+        "startTime": str(MINUTE_MS),
+        "endTime": str(MINUTE_MS + 59_999),
+        "limit": "1",
+    }
+    assert request.headers["User-Agent"] == "strategy-manager/1.0"
+    assert "X-BX-APIKEY" not in request.headers
+
+
+async def test_a_bingx_candle_of_another_minute_is_a_read_error() -> None:
+    previous = _bingx_envelope([_bingx_candle(start=MINUTE_MS - 60_000)])
+    venue = Venue({BINGX_CANDLES: (200, previous)})
+
+    with pytest.raises(ClosePriceReadError, match="bingx"):
+        await venue.prices().candle_close("bingx", MARKET, FIRST_SEEN)
+
+
+async def test_a_refusing_bingx_is_a_read_error() -> None:
+    venue = Venue({BINGX_CANDLES: (200, {"code": 100410, "msg": "rate limited"})})
+
+    with pytest.raises(ClosePriceReadError, match="bingx"):
+        await venue.prices().candle_close("bingx", MARKET, FIRST_SEEN)
+
+
+async def test_bingx_mark_price_is_the_public_premium_index_one() -> None:
+    row = {"symbol": BINGX_SYMBOL, "markPrice": "0.4703"}
+    venue = Venue({BINGX_MARK: (200, _bingx_envelope(row))})
+
+    assert await venue.prices().mark_price("bingx", MARKET) == Decimal("0.4703")
+    assert dict(venue.only().url.params) == {"symbol": BINGX_SYMBOL}
+
+
+async def test_a_failed_bingx_mark_read_is_a_read_error() -> None:
+    venue = Venue({BINGX_MARK: (500, {})})
+
+    with pytest.raises(ClosePriceReadError, match="bingx"):
+        await venue.prices().mark_price("bingx", MARKET)
+
+
+async def test_bingx_is_not_served_when_no_bingx_host_is_given_and_asks_nobody() -> None:
+    requests: list[httpx.Request] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(500)
+
+    prices = PublicReconciledClosePrices(
+        bybit_base_url=BASE,
+        binance_base_url=BASE,
+        okx_base_url=BASE,
+        timeout_seconds=5.0,
+        transport=httpx.MockTransport(handle),
+    )
+
+    with pytest.raises(ClosePriceReadError, match="bingx"):
+        await prices.candle_close("bingx", MARKET, FIRST_SEEN)
+    with pytest.raises(ClosePriceReadError, match="bingx"):
+        await prices.mark_price("bingx", MARKET)
     assert requests == []

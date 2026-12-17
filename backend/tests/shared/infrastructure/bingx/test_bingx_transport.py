@@ -15,7 +15,10 @@ import pytest
 
 from strategy_manager.shared.infrastructure.bingx.errors import BingxApiError
 from strategy_manager.shared.infrastructure.bingx.signer import BingxCredentials, BingxSigner
-from strategy_manager.shared.infrastructure.bingx.transport import BingxTransport
+from strategy_manager.shared.infrastructure.bingx.transport import (
+    BingxPublicTransport,
+    BingxTransport,
+)
 
 API_KEY = "Zq8VbN3kT6wR1yH5mJ2cX9pL4sD7fG0aE3uI6oK8nB1vC5xM"
 API_SECRET = "FAKE-BINGX-SECRET"
@@ -239,5 +242,45 @@ async def test_a_public_refusal_keeps_its_code_and_a_redacted_message() -> None:
 async def test_a_public_read_refuses_a_body_that_is_not_the_envelope() -> None:
     with pytest.raises(BingxApiError) as raised:
         await _transport(_answer(200, {"not": "the envelope"})).get_public("/x")
+
+    assert raised.value.code is None
+
+
+def _public(answer: Callable[[httpx.Request], httpx.Response]) -> BingxPublicTransport:
+    """The keyless transport the catalogue and the price sources build on: it is given no
+    signer, so it has nothing to sign with and no key to leak."""
+    http = httpx.AsyncClient(base_url="https://bingx.test", transport=httpx.MockTransport(answer))
+    return BingxPublicTransport(http)
+
+
+async def test_the_keyless_transport_sends_the_query_as_given_with_no_key_or_signature() -> None:
+    seen: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={"code": 0, "msg": "", "data": {"markPrice": "53.8"}})
+
+    data = await _public(answer).get("/openApi/swap/v2/quote/premiumIndex", {"symbol": "SOL-USDT"})
+
+    assert data == {"markPrice": "53.8"}
+    assert seen[0].method == "GET"
+    assert seen[0].url.path == "/openApi/swap/v2/quote/premiumIndex"
+    assert seen[0].url.query.decode() == "symbol=SOL-USDT"
+    assert "X-BX-APIKEY" not in seen[0].headers
+
+
+async def test_a_keyless_refusal_keeps_its_code_and_a_redacted_message() -> None:
+    body = {"code": 109400, "msg": f"bad symbol from {CALLER_IP}"}
+
+    with pytest.raises(BingxApiError) as raised:
+        await _public(_answer(200, body)).get("/openApi/swap/v2/quote/contracts")
+
+    assert raised.value.code == "109400"
+    assert CALLER_IP not in str(raised.value)
+
+
+async def test_a_keyless_read_refuses_a_body_that_is_not_the_envelope() -> None:
+    with pytest.raises(BingxApiError) as raised:
+        await _public(_answer(200, {"not": "the envelope"})).get("/x")
 
     assert raised.value.code is None

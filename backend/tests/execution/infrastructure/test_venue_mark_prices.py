@@ -16,6 +16,7 @@ import pytest
 
 from strategy_manager.execution.infrastructure.venue_mark_prices import (
     BinancePublicMarkPrices,
+    BingxPublicMarkPrices,
     BybitPublicMarkPrices,
     OkxPublicMarkPrices,
     public_mark_prices,
@@ -23,6 +24,11 @@ from strategy_manager.execution.infrastructure.venue_mark_prices import (
 from strategy_manager.shared.config import get_settings
 from strategy_manager.shared.infrastructure.binance.errors import BinanceApiError
 from strategy_manager.shared.infrastructure.binance.read_client import PREMIUM_INDEX_PATH
+from strategy_manager.shared.infrastructure.bingx.errors import BingxApiError
+from strategy_manager.shared.infrastructure.bingx.http import USER_AGENT as BINGX_USER_AGENT
+from strategy_manager.shared.infrastructure.bingx.market_data import (
+    PREMIUM_INDEX_PATH as BINGX_PREMIUM_INDEX_PATH,
+)
 from strategy_manager.shared.infrastructure.bybit.errors import BybitApiError
 from strategy_manager.shared.infrastructure.bybit.read_client import TICKERS_PATH
 from strategy_manager.shared.infrastructure.okx.errors import OkxApiError
@@ -180,3 +186,36 @@ async def test_production_reads_each_exchange_from_its_own_configured_host() -> 
         httpx.URL(settings.binance_futures_base_url).host,
         PREMIUM_INDEX_PATH,
     )
+
+
+BINGX_SYMBOL = "STX-USDT"
+
+
+def _bingx_mark(symbol: str = BINGX_SYMBOL, mark: str = "0.4633") -> dict[str, Any]:
+    return {"code": 0, "msg": "", "data": {"symbol": symbol, "markPrice": mark}}
+
+
+@pytest.mark.parametrize("symbol", [TRADINGVIEW_SYMBOL, VENUE_SYMBOL])
+async def test_bingx_reads_the_premium_index_mark_in_bingxs_own_spelling_with_no_key(
+    symbol: str,
+) -> None:
+    venue = Recorder(_bingx_mark())
+    prices = BingxPublicMarkPrices("https://bingx.test", 5.0, venue.transport())
+
+    assert await prices.mark_price(symbol) == Decimal("0.4633")
+
+    [request] = venue.requests
+    assert request.url.path == BINGX_PREMIUM_INDEX_PATH
+    assert dict(request.url.params) == {"symbol": BINGX_SYMBOL}
+    assert request.url.host == "bingx.test"
+    assert request.headers["User-Agent"] == BINGX_USER_AGENT
+    assert "X-BX-APIKEY" not in request.headers
+    assert "signature" not in request.url.query.decode()
+
+
+async def test_bingx_refuses_another_symbols_mark_rather_than_pricing_with_it() -> None:
+    venue = Recorder(_bingx_mark(symbol="BTC-USDT", mark="99000"))
+    prices = BingxPublicMarkPrices("https://bingx.test", 5.0, venue.transport())
+
+    with pytest.raises(BingxApiError):
+        await prices.mark_price(TRADINGVIEW_SYMBOL)
