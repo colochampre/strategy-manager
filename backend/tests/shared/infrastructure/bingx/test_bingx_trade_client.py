@@ -21,6 +21,7 @@ from strategy_manager.shared.infrastructure.bingx.errors import BingxApiError
 from strategy_manager.shared.infrastructure.bingx.factory import trade_client
 from strategy_manager.shared.infrastructure.bingx.signer import BingxCredentials
 from strategy_manager.shared.infrastructure.bingx.trade_client import (
+    FILL_WINDOW_ROW_CAP,
     MAX_FILL_WINDOW_MS,
     BingxFill,
     BingxLeverage,
@@ -782,6 +783,77 @@ async def test_a_window_of_exactly_seven_days_is_sent() -> None:
     await client.fills(SYMBOL, "1", start_ms=0, end_ms=MAX_FILL_WINDOW_MS)
 
     assert transport.calls[0][2]["endTs"] == str(MAX_FILL_WINDOW_MS)
+
+
+async def test_a_symbols_fills_are_read_in_coin_over_a_window_whatever_the_order() -> None:
+    """Reconciliation asks for every fill of a market, the ones of an order this system never
+    placed included, so the window read names no order."""
+    client, transport = _client(
+        {"fill_orders": [_fill_row(), _fill_row(orderId="42", side="BUY", volume="0.02")]}
+    )
+
+    fills = await client.fills_in_window(SYMBOL, start_ms=1_000, end_ms=2_000)
+
+    assert transport.calls == [
+        (
+            "GET",
+            "/openApi/swap/v2/trade/allFillOrders",
+            {"symbol": SYMBOL, "tradingUnit": "COIN", "startTs": "1000", "endTs": "2000"},
+        )
+    ]
+    assert [(fill.order_id, fill.side, fill.quantity) for fill in fills] == [
+        ("1234567890123456789", "SELL", Decimal("0.05")),
+        ("42", "BUY", Decimal("0.02")),
+    ]
+    assert fills[0].fee == Decimal("0.001345")
+
+
+async def test_a_window_fill_of_another_symbol_is_never_returned() -> None:
+    client, _ = _client({"fill_orders": [_fill_row(symbol="BTC-USDT")]})
+
+    assert await client.fills_in_window(SYMBOL, start_ms=1, end_ms=2) == []
+
+
+async def test_a_window_fill_that_names_no_symbol_is_an_error_never_booked() -> None:
+    # Without its symbol a fill cannot be put under a market, and dropping it would hide a
+    # fill of this one.
+    row = _fill_row()
+    del row["symbol"]
+    client, _ = _client({"fill_orders": [row]})
+
+    with pytest.raises(BingxApiError, match="symbol"):
+        await client.fills_in_window(SYMBOL, start_ms=1, end_ms=2)
+
+
+async def test_a_window_answer_as_long_as_the_row_cap_is_refused_as_possibly_cut_short() -> None:
+    """``allFillOrders`` takes no page and its row cap is not verified (BX.7): an answer that
+    reaches the cap may have dropped fills, so it is refused rather than read as complete."""
+    rows = [_fill_row(price=str(50 + index)) for index in range(FILL_WINDOW_ROW_CAP)]
+    client, _ = _client({"fill_orders": rows})
+
+    with pytest.raises(BingxApiError, match="cut short"):
+        await client.fills_in_window(SYMBOL, start_ms=1, end_ms=2)
+
+
+async def test_a_window_answer_one_row_under_the_cap_is_read() -> None:
+    rows = [_fill_row(price=str(50 + index)) for index in range(FILL_WINDOW_ROW_CAP - 1)]
+    client, _ = _client({"fill_orders": rows})
+
+    fills = await client.fills_in_window(SYMBOL, start_ms=1, end_ms=2)
+
+    assert len(fills) == FILL_WINDOW_ROW_CAP - 1
+
+
+@pytest.mark.parametrize(("start", "end"), [(5, 4), (0, MAX_FILL_WINDOW_MS + 1), (-1, 10)])
+async def test_a_symbol_window_longer_than_seven_days_or_backwards_is_refused_before_sending(
+    start: int, end: int
+) -> None:
+    client, transport = _client()
+
+    with pytest.raises(ValueError, match="window"):
+        await client.fills_in_window(SYMBOL, start_ms=start, end_ms=end)
+
+    assert transport.calls == []
 
 
 # --- factory -------------------------------------------------------------------------------

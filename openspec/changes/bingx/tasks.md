@@ -169,7 +169,18 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
       opening and its confirmation is not in `openOrders`, so it reads as not found and the
       position is safety-closed although already flat, with the stop's fills left to
       reconciliation.
-  - [ ] BX.6.3 Reconciliation readers (positions and fills), reporting the bare spelling.
+  - [x] BX.6.3 Reconciliation readers (positions and fills), reporting the bare spelling.
+    Built, not registered (`BingxVenuePositionReader`, `BingxVenueFillReader`).
+    - Positions are read for the whole account in one call, signed by `positionSide`, and
+      reported as `SOLUSDT`. A cross-margin position is still reported, with a warning; a
+      symbol that is not `BASE-QUOTE` fails the read.
+    - Fills come from `allFillOrders` by symbol, with no order id, so a fill of an order this
+      system never placed is reported too. Each is booked under the adapter's own fill id
+      (D5), so a fill settle already booked is not booked twice.
+    - `allFillOrders` takes no page, and whether it caps the rows is not verified. An answer
+      of 100 rows or more is refused as possibly cut short (`FILL_WINDOW_ROW_CAP`), never read
+      as complete. A reconciliation window covers minutes of one market. The cap itself is
+      open for BX.7.
   - [ ] BX.6.4 Pair catalogue and mark prices: the current mark for live use and a past
     minute's for reconciled closes. Built, not registered.
   - [ ] BX.6.5 Registration and wiring in `main.py`: BingX becomes tradeable. It registers the
@@ -233,8 +244,9 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
 - [ ] BX.7 Stop and history probe from the VPS, before BX.6.5, after OKX.6b and OKX.6c: one
   small position whose stop sits close enough to the mark to fire, then how the fired stop
   reads by its order id (status, executed quantity, its fills, whether the position reads flat),
-  and GET-only: a past minute's mark price, the fills window's edges, and whether one order can
-  produce several fills. Its findings settle D4, D5 and D8 before BingX trades.
+  and GET-only: a past minute's mark price, the fills window's edges, whether `allFillOrders`
+  by symbol caps its rows, and whether one order can produce several fills. Its findings settle
+  D4, D5 and D8 before BingX trades.
 
 Later tasks, in the more-venues order: the panel (BingX among the exchanges a strategy can be
 created on), one real round trip at the smallest size, and the guide.
