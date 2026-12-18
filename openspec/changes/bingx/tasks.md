@@ -255,7 +255,7 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
     `bingx_http_client`: the VPS has an IPv6 route to BingX (BX.5) and keys are bound to IPv4
     addresses.
 
-- [ ] BX.7 Stop and history probe from the VPS, before BX.6.5, after OKX.6b and OKX.6c: one
+- [x] BX.7 Stop and history probe from the VPS, before BX.6.5, after OKX.6b and OKX.6c: one
   small position whose stop sits close enough to the mark to fire, then how the fired stop
   reads by its order id (status, executed quantity, its fills, whether the position reads flat),
   and GET-only: a past minute's mark price, the fills window's edges, whether `allFillOrders`
@@ -299,6 +299,7 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
     stop's own `triggerOrderId` is never followed. The check verifies exactly this from the
     resting stop and records what the stop's own `triggerOrderId` names. It runs on the VPS
     again before BX.6.5.
+  - Run live 2026-12-18, the corrected check passing (findings and delivery log below).
 
 Later tasks, in the more-venues order: the panel (BingX among the exchanges a strategy can be
 created on), one real round trip at the smallest size, and the guide.
@@ -438,6 +439,48 @@ one market order can produce several fills (and so whether `orderId` plus time i
 margin-type and leverage writes, `equity` with a non-zero unrealized PnL, and the busy and
 internal-error codes.
 
+## Stop and history findings (verified live 2026-12-18)
+
+Owner-run on the VPS with the owner's vault key, SOL-USDT, one-way, isolated, 2x.
+
+- **The attached stop rests** as a `STOP_MARKET` on `MARK_PRICE` with no client order id,
+  as D4 says. One 0.04 SOL long opened at 55.977 with its stop at 55.915, 0.15% under the mark.
+  Ordinary volatility fired it within the 15 minutes.
+- **A fired stop is two `STOP_MARKET` orders, both `FILLED`:**
+  - **The resting stop**, the one `openOrders` listed, reads `FILLED`, SELL, `executedQty` 0.04
+    and `avgPrice` 55.905 by its own id. It holds NO fill and no longer rests.
+  - **The order it created** holds the one fill: SELL 0.04 at 55.905, fee 0.001118 USDT.
+    `allOrders` lists this order, not the resting stop, and it names the resting stop as its
+    `triggerOrderId`. Exactly one order did.
+  - **The resting stop's own `triggerOrderId`** names neither the opening nor the created
+    order. It names a `STOP_MARKET` SELL, `FILLED`, that holds no fill. It is never followed.
+  - The stop's raw row has `mainOrderId` empty, `positionID` reading `0`, and fields
+    `stopLoss`, `takeProfit`, `stopGuaranteed`, `triggerOrderId`, `onlyOnePosition` and
+    `advanceAttr`, among others.
+  - So D4 holds, with one amendment: the fills are read from the order that names the stop,
+    found in `allOrders` (#263).
+- **The fill** filled 0.01 under the trigger. Triggered on the mark, it fills at the last
+  price. The trip cost 0.005118 USDT: fees 0.002238 (0.05% of notional on each side, in USDT)
+  and a price move of 0.00288.
+- **The history endpoints** (`check_bingx_history.py`, all checks passed):
+  - The catalogue serves 1152 USDT perpetuals.
+  - The one-minute mark-price candle carries `open`, `close`, `high`, `low`, `volume`,
+    `openTime` and `closeTime`. `openTime` is an integer and `close` a string, as
+    `parse_candle_close` reads them.
+  - `allFillOrders` excludes a fill exactly at `startTs` and includes one exactly at `endTs`.
+    Reconciliation reads one window from a padded start, so the exclusive start loses nothing.
+  - Fill times arrive in whole seconds.
+  - A window over 7 days was NOT refused: it answered with the 2 rows it held. Whether it
+    silently trims to 7 days is not known. The client refuses such a window itself.
+- **D5 holds as far as seen:** each fill had a distinct id, and each order produced one fill.
+- **Still not verified live:**
+  - whether one order can produce several fills;
+  - `allFillOrders`' row cap and `allOrders`' limit;
+  - D8's busy and internal-error codes;
+  - the answer to a reduce-only close of a flat position.
+
+  Nothing here exercised an error code, so D8 stands as written.
+
 ## Delivery log
 
 ### 2026-12-15, BX.1 and BX.2 (PRs #245 and #246)
@@ -509,3 +552,31 @@ internal-error codes.
 - **Live run**, owner-run on the VPS with the owner's vault key: the preview, then `--confirm`,
   which opened and closed one 0.05 SOL short and stopped at the fills print with nothing left
   open, then `--fills` after #253. The findings are above.
+
+### 2026-12-16 to 2026-12-17, BX.6.1 to BX.6.4 (PRs #255 to #259)
+
+- **Spec** (#255, merge `23fd4110`): BX.6 and BX.7, decisions D1 to D12.
+- **BX.6.1** trade client (#256, merge `18fc8b0b`), **BX.6.2** execution adapter (#257, merge
+  `5c3785dd`), **BX.6.3** reconciliation readers (#258, merge `68797d8f`), **BX.6.4** pair
+  catalogue and mark prices (#259, merge `ec0c077d`). Each gate: `ruff`, `mypy` and the full
+  backend suite exit 0.
+- **No deploy.** Nothing registers BingX yet (BX.6.5), so production runs none of it.
+
+### 2026-12-18, BX.7 (PRs #260 to #263)
+
+- **Probes** (#260, merge `60c4fa2c`): `check_bingx_stop.py` and `check_bingx_history.py`.
+  Gate: `ruff`, `mypy` and the full backend suite exit 0.
+- **Live runs**, owner-run on the VPS, pulled as the service user with nothing restarted:
+  - the history probe, all checks passing;
+  - the stop probe's preview;
+  - `--confirm`, whose stop fired. It ended with exit 1 on its one PROBLEM line, that the
+    fired stop held no fills by its own id. The position read flat and nothing rested.
+- **Link check** (#261, merge `edb44d39`): `check_bingx_stop_fills.py`. Its first run read
+  FAIL, because it looked for the link in one direction only.
+- **First fix** (#262, merge `cd73d3cf`) followed the resting stop's own `triggerOrderId`. The
+  link check's second run showed that link does not hold, so #262 was wrong. No production
+  path ran it.
+- **Corrected fix** (#263, merge `e4a6a49c`): `read_stop` finds the order naming the stop in
+  `allOrders`. Gate: `ruff`, `mypy` and the full backend suite exit 0. The link check then
+  read `PASS created order`. The findings are above.
+- **No deploy.** BingX is still unregistered.
