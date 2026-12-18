@@ -298,7 +298,9 @@ def _bingx_fill(
     )
 
 
-def _bingx_order(order_id: str = "ORD-1", side: str = "BUY", status: str = "FILLED") -> BingxOrder:
+def _bingx_order(
+    order_id: str = "ORD-1", side: str = "BUY", status: str = "FILLED", trigger: str = ""
+) -> BingxOrder:
     return BingxOrder(
         order_id=order_id,
         client_order_id=CLIENT_ORDER_ID,
@@ -306,6 +308,7 @@ def _bingx_order(order_id: str = "ORD-1", side: str = "BUY", status: str = "FILL
         side=side,
         executed_quantity=Decimal("20"),
         average_price=Decimal("50"),
+        trigger_order_id=trigger,
     )
 
 
@@ -1160,7 +1163,7 @@ async def test_an_ambiguous_failure_finding_the_stop_propagates_so_the_job_retri
     assert not isinstance(caught.value, ExchangeError)
 
 
-# --- what became of the stop (not verified live: BX.7) ---------------------------------
+# --- what became of the stop (a fired one read live in BX.7) ----------------------------
 
 
 async def test_a_stop_without_a_recorded_venue_id_cannot_be_read() -> None:
@@ -1183,7 +1186,40 @@ async def test_a_resting_stop_rests_and_no_fills_are_asked_for(status: str) -> N
     assert client.fill_reads == []
 
 
-async def test_a_filled_stop_is_read_through_the_fills_of_its_own_order() -> None:
+async def test_a_fired_stop_is_booked_from_the_order_it_triggered() -> None:
+    """BX.7, live: the fired stop read FILLED by its own id, yet its one fill was booked
+    under the order it triggered, named by its ``triggerOrderId``. Its own id held none."""
+    client = FakeBingxClient(
+        stop_order=_bingx_order("STOP-1", side="SELL", status="FILLED", trigger="EXEC-1"),
+        order_fills={
+            "EXEC-1": [
+                _bingx_fill("EXEC-1", fee="0.001118", price="55.905", quantity="0.04"),
+            ]
+        },
+    )
+
+    reading = await _adapter(client).read_stop(_stop(), CLIENT_ORDER_ID)
+
+    assert [order_id for _, order_id, _, _ in client.fill_reads] == ["EXEC-1"]
+    assert isinstance(reading, StopFired)
+    assert reading.exchange_order_id == "EXEC-1"
+    assert [(f.exchange_order_id, f.quantity, f.price) for f in reading.fills] == [
+        ("EXEC-1", Decimal("0.04"), Decimal("55.905"))
+    ]
+
+
+async def test_a_fired_stops_triggered_order_with_no_fills_yet_is_still_fired() -> None:
+    client = FakeBingxClient(
+        stop_order=_bingx_order("STOP-1", side="SELL", status="FILLED", trigger="EXEC-1"),
+        order_fills={},
+    )
+
+    reading = await _adapter(client).read_stop(_stop(), CLIENT_ORDER_ID)
+
+    assert reading == StopFired(exchange_order_id="EXEC-1", fills=[])
+
+
+async def test_a_filled_stop_naming_no_triggered_order_is_read_through_its_own_order() -> None:
     client = FakeBingxClient(
         stop_order=_bingx_order("STOP-1", side="SELL", status="FILLED"),
         order_fills={

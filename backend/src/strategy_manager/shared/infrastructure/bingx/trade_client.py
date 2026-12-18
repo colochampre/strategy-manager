@@ -148,6 +148,7 @@ class BingxOrder:
     side: str
     executed_quantity: Decimal
     average_price: Decimal | None
+    trigger_order_id: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -373,6 +374,7 @@ class BingxTradeClient:
             side=str(row.get("side") or ""),
             executed_quantity=_decimal(row, "executedQty", ORDER_PATH),
             average_price=_optional_decimal(row, "avgPrice", ORDER_PATH),
+            trigger_order_id=_trigger_order_id(row),
         )
 
     async def open_orders(self, symbol: str) -> list[BingxOpenOrder]:
@@ -516,6 +518,13 @@ def _identifier(value: Any) -> str:
     if isinstance(value, (int, str)):
         return str(value).strip()
     return ""
+
+
+def _trigger_order_id(row: Mapping[str, Any]) -> str:
+    """The order a fired stop created, which holds its fills (BX.7), or ``""``. An absent id
+    may arrive as zero, as ``positionID`` did on a stop's row, and zero names no order."""
+    value = _identifier(row.get("triggerOrderId"))
+    return "" if value == "0" else value
 
 
 def _required_identifier(row: Mapping[str, Any], field: str, path: str) -> str:
