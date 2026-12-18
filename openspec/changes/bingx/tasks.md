@@ -274,6 +274,12 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
     fill ids. It also prints the raw candle's field names, each edge as inclusive or exclusive,
     the most fills one order produced, the row count against the unverified cap, and what BingX
     answers for a window past seven days.
+  - The stop probe's live run found the fired stop's fill booked under another order id than
+    the stop's own, while the stop's row carries a `triggerOrderId`. The adapter's `read_stop`
+    reads a fired stop's fills by the stop's own id, so it would find none. GET-only
+    `scripts/check_bingx_stop_fills.py` checks, for every stop that fired in a window, whether
+    its `triggerOrderId` holds fills for exactly the quantity it executed. `read_stop` is fixed
+    on that evidence before BX.6.5.
 
 Later tasks, in the more-venues order: the panel (BingX among the exchanges a strategy can be
 created on), one real round trip at the smallest size, and the guide.
