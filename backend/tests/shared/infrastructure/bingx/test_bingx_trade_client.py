@@ -532,6 +532,30 @@ async def test_an_order_is_read_by_its_order_id() -> None:
     assert order.executed_quantity == Decimal(0)
 
 
+@pytest.mark.parametrize("trigger", [1999000000000000002, "1999000000000000002"])
+async def test_a_fired_stop_names_the_order_it_triggered(trigger: Any) -> None:
+    """BX.7: a fired stop reads FILLED by its own id, but its fill is booked under the order
+    it triggered, which ``triggerOrderId`` names."""
+    client, _ = _client({"order": _order_row(type="STOP_MARKET", triggerOrderId=trigger)})
+
+    order = await client.order(SYMBOL, order_id="1234567890123456789")
+
+    assert order is not None
+    assert order.trigger_order_id == "1999000000000000002"
+
+
+@pytest.mark.parametrize("trigger", [None, "", 0, "0", False, 1.5])
+async def test_an_order_that_triggered_nothing_names_no_order(trigger: Any) -> None:
+    """An absent id may come as zero, as ``positionID`` does on a stop's row (BX.7)."""
+    row = _order_row() if trigger is None else _order_row(triggerOrderId=trigger)
+    client, _ = _client({"order": row})
+
+    order = await client.order(SYMBOL, client_order_id=OWN)
+
+    assert order is not None
+    assert order.trigger_order_id == ""
+
+
 async def test_an_order_that_never_filled_has_no_average_price_when_the_field_is_empty() -> None:
     client, _ = _client({"order": _order_row(status="NEW", executedQty="0", avgPrice="")})
 

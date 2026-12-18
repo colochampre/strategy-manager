@@ -280,6 +280,14 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
     `scripts/check_bingx_stop_fills.py` checks, for every stop that fired in a window, whether
     its `triggerOrderId` holds fills for exactly the quantity it executed. `read_stop` is fixed
     on that evidence before BX.6.5.
+  - The check's first live run showed a fired stop as two `STOP_MARKET` orders, both
+    `FILLED`. `allOrders` lists the executed one, which holds the fill. Its `triggerOrderId`
+    names the resting one, which holds none. The check now passes when the two orders name
+    each other and exactly one holds the whole executed quantity.
+  - `read_stop` now reads the fills of the order the fired stop's `triggerOrderId` names, and
+    returns that order as `exchange_order_id`, the order the stop created. The client reads
+    `triggerOrderId`; zero or absent names no order. The check runs again on the VPS before
+    BX.6.5 to confirm the resting stop's side of the link.
 
 Later tasks, in the more-venues order: the panel (BingX among the exchanges a strategy can be
 created on), one real round trip at the smallest size, and the guide.

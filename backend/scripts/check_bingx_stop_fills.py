@@ -2,25 +2,25 @@
 
 GET-only. Places nothing and changes no setting.
 
-**Why it exists.** BX.7's stop probe fired a real stop. Read by its own order id, the stop
-was ``FILLED`` with the right quantity, yet no fill was booked under that id: its one fill sat
-under another order id. The stop's row carries a ``triggerOrderId``. This check settles
-whether that field names the order holding the stop's fills, which is how the execution
-adapter must read them.
+**Why it exists.** BX.7's stop probe fired a real stop. Read by its own order id, the
+resting stop was ``FILLED`` with the right quantity, yet no fill was booked under that id:
+its one fill sat under another order id, and the stop's row carried a ``triggerOrderId``.
+A first run of this check then found a fired stop as two ``STOP_MARKET`` orders, both
+``FILLED``: ``allOrders`` lists the one that executed and holds the fill, and its
+``triggerOrderId`` names the other, which holds none. The execution adapter reads the
+resting stop by its id and its fills by its ``triggerOrderId``, so what must hold is that
+the two orders name each other and one of them holds the whole fill.
 
 Over the last ``--hours`` (24 by default, 1 to 167), it reads the symbol's orders
 (``trade/allOrders``) and fills (``trade/allFillOrders``). For every ``STOP_MARKET`` order
-that ``FILLED``, it prints:
+that ``FILLED``, it prints how many fills it holds against what it executed, the order its
+``triggerOrderId`` names (read by that id: type, side, status, ``reduceOnly``) and how many
+fills that order holds, whether each names the other, and which of the two holds the whole
+fill.
 
-  - how many fills its own order id holds;
-  - how many fills, and how much quantity, its ``triggerOrderId`` holds, against what the stop
-    executed;
-  - the triggered order read by that id: its type, side, status and ``reduceOnly``, and whether
-    its ``mainOrderId`` points back to the stop.
-
-``PASS trigger link`` when every fired stop's ``triggerOrderId`` holds fills for exactly the
-quantity the stop executed; ``FAIL`` when one does not; ``UNSETTLED`` when no stop fired in
-the window. Ids are never printed, only compared.
+``PASS trigger link`` when, for every fired stop, the two orders name each other and exactly
+one of them holds the whole executed quantity; ``FAIL`` when one does not; ``UNSETTLED``
+when no stop fired in the window. Ids are never printed, only compared.
 
 Exit code: 0 PASS, 1 FAIL, 2 UNSETTLED.
 
@@ -86,52 +86,68 @@ def _text(value: Any) -> str:
     return "" if value is None else str(value)
 
 
+def _order_id(value: Any) -> str:
+    """An order id as text; zero names no order, as an absent ``positionID`` reads."""
+    text = "" if value is None or isinstance(value, bool) else str(value).strip()
+    return "" if text == "0" else text
+
+
+def _held(fills: list[BingxFill], order_id: str) -> tuple[int, Decimal]:
+    mine = [fill for fill in fills if fill.order_id == order_id]
+    return len(mine), sum((fill.quantity for fill in mine), Decimal(0))
+
+
 async def _check_stop(
-    stop: dict[str, Any],
+    listed: dict[str, Any],
     fills: list[BingxFill],
     order_row: Callable[[str], Awaitable[Any]],
     say: Say,
 ) -> bool:
-    """Prints what one fired stop links to; True when its trigger holds its whole fill."""
-    stop_id = _text(stop.get("orderId"))
-    trigger = _text(stop.get("triggerOrderId"))
-    executed = _decimal(stop.get("executedQty"))
+    """Prints how one fired stop's two orders link; True when they name each other and
+    exactly one of them holds the whole executed quantity, so reading the other by its id
+    and following its ``triggerOrderId`` reaches the fills."""
+    listed_id = _order_id(listed.get("orderId"))
+    trigger = _order_id(listed.get("triggerOrderId"))
+    executed = _decimal(listed.get("executedQty"))
     say(
-        f"fired stop: side={stop.get('side')} executedQty={executed} "
-        f"avgPrice={stop.get('avgPrice')} stopPrice={stop.get('stopPrice')} "
-        f"workingType={stop.get('workingType')}"
+        f"fired stop: side={listed.get('side')} executedQty={executed} "
+        f"avgPrice={listed.get('avgPrice')} stopPrice={listed.get('stopPrice')} "
+        f"workingType={listed.get('workingType')}"
     )
-    own = [fill for fill in fills if fill.order_id == stop_id]
-    say(f"  its own order id holds {len(own)} fill(s)")
+    count, quantity = _held(fills, listed_id)
+    say(f"  this order holds {count} fill(s): {quantity} of the {executed} it executed")
     if not trigger:
-        say("  the stop names no triggerOrderId")
+        say("  it names no triggerOrderId")
         return False
-    held = [fill for fill in fills if fill.order_id == trigger]
-    quantity = sum((fill.quantity for fill in held), Decimal(0))
+    try:
+        data = await order_row(trigger)
+    except Exception as exc:  # noqa: BLE001 -- a probe reports a failed read, it never stops
+        say(f"  the order its triggerOrderId names cannot be read: {type(exc).__name__}: {exc}")
+        return False
+    row = data.get("order") if isinstance(data, dict) else None
+    if not isinstance(row, dict):
+        row = data if isinstance(data, dict) else {}
     say(
-        f"  its triggerOrderId holds {len(held)} fill(s): {quantity} of the {executed} the "
-        "stop executed"
+        f"  its triggerOrderId names an order: type={row.get('type')} side={row.get('side')} "
+        f"status={row.get('status')} reduceOnly={row.get('reduceOnly')}"
     )
-    for fill in held:
+    twin_count, twin_quantity = _held(fills, trigger)
+    say(f"  that order holds {twin_count} fill(s): {twin_quantity}")
+    for fill in [fill for fill in fills if fill.order_id in (listed_id, trigger)]:
         say(
             f"    fill: {fill.side} {fill.quantity} at {fill.price} fee {fill.fee} "
             f"{fill.fee_currency}"
         )
-    try:
-        data = await order_row(trigger)
-    except Exception as exc:  # noqa: BLE001 -- a probe reports a failed read, it never stops
-        say(f"  the triggered order cannot be read: {type(exc).__name__}: {exc}")
+    mutual = _order_id(row.get("triggerOrderId")) == listed_id
+    say(f"  the two orders name each other: {'yes' if mutual else 'no'}")
+    if quantity == executed and twin_count == 0:
+        holder = "this order"
+    elif twin_quantity == executed and count == 0:
+        holder = "the order its triggerOrderId names"
     else:
-        row = data.get("order") if isinstance(data, dict) else None
-        if not isinstance(row, dict):
-            row = data if isinstance(data, dict) else {}
-        say(
-            f"  the triggered order: type={row.get('type')} side={row.get('side')} "
-            f"status={row.get('status')} reduceOnly={row.get('reduceOnly')}"
-        )
-        points_back = _text(row.get("mainOrderId")) == stop_id
-        say(f"  its mainOrderId is the stop's order id: {'yes' if points_back else 'no'}")
-    return bool(held) and quantity == executed
+        holder = ""
+    say(f"  the whole fill is held by: {holder or 'neither alone'}")
+    return mutual and bool(holder) and executed > 0
 
 
 async def run_link_check(
@@ -159,9 +175,12 @@ async def run_link_check(
         return 2
     linked = [await _check_stop(stop, window_fills, order_row, say) for stop in stops]
     if all(linked):
-        say(f"{PASS} trigger link: every fired stop's triggerOrderId holds its whole fill")
+        say(
+            f"{PASS} trigger link: every fired stop's two orders name each other and one "
+            "holds the whole fill"
+        )
         return 0
-    say(f"{FAIL} trigger link: {linked.count(False)} fired stop(s) not held by their trigger")
+    say(f"{FAIL} trigger link: {linked.count(False)} fired stop(s) not linked that way")
     return 1
 
 

@@ -442,14 +442,18 @@ class BingxFuturesExchangeAdapter(NoAfterFillStop):
 
     async def read_stop(self, stop: ProtectiveStop, parent_client_order_id: str) -> StopReading:
         """What became of a stop found resting (SS.7), read by the order id recorded when it
-        was found (D4), then, once filled, by that order's fills (D5).
+        was found (D4), then, once filled, by the fills of the order it created (D5).
 
-        ``NEW`` and ``PENDING`` rest. ``FILLED`` fired, and its fills are the stop's. No
-        such order that ``openOrders`` does not list either, or one ``CANCELED`` or
-        ``EXPIRED``, is ``StopNotResting``: a normal
-        close removes the stop and it stops resting (BX.5). Any other status raises
+        ``NEW`` and ``PENDING`` rest. ``FILLED`` fired. No such order that ``openOrders``
+        does not list either, or one ``CANCELED`` or ``EXPIRED``, is ``StopNotResting``: a
+        normal close removes the stop and it stops resting (BX.5). Any other status raises
         ``ExchangeError``, because the port says a state the adapter cannot answer for is
-        not guessed. NOT VERIFIED LIVE (BX.7): no fired stop has been read yet.
+        not guessed.
+
+        Verified live in BX.7: a fired stop reads ``FILLED`` by its own id, but its fills
+        are booked under the order it created, which its ``triggerOrderId`` names; its own
+        id holds none. That order is the ``exchange_order_id`` returned, and its fills are
+        the stop's. A stop naming no such order is read by its own id.
 
         A stop with no id recorded cannot be looked up and is an ``ExchangeError``, as on
         Bybit; the parent's id is of no use because the stop carries none of its own. A fired
@@ -484,10 +488,12 @@ class BingxFuturesExchangeAdapter(NoAfterFillStop):
                     f"stop {stop.id} on {venue} is in status {order.status!r}, which this "
                     "adapter does not read as resting, fired or gone"
                 )
-            fills = await self._fills_of(venue, order.order_id)
+            # The fills sit under the order the stop created, not under the stop (BX.7).
+            fired_order_id = order.trigger_order_id or order.order_id
+            fills = await self._fills_of(venue, fired_order_id)
         except BingxApiError as exc:
             _raise_decided(exc)
-        return StopFired(exchange_order_id=order.order_id, fills=fills)
+        return StopFired(exchange_order_id=fired_order_id, fills=fills)
 
 
 def venue_symbol(symbol: str) -> str:
