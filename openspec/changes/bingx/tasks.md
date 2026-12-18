@@ -261,6 +261,19 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
   and GET-only: a past minute's mark price, the fills window's edges, whether `allFillOrders`
   by symbol caps its rows, and whether one order can produce several fills. Its findings settle
   D4, D5 and D8 before BingX trades.
+  - The two probes are built; the owner runs them on the VPS, and their findings are recorded
+    here.
+  - `scripts/check_bingx_stop.py` previews by default; `--confirm` opens the smallest long with
+    its stop 0.15% under the mark and waits up to 15 minutes for it to fire. It changes no
+    setting: the account must already be one-way and the symbol ISOLATED. When the fired stop's
+    fills do not come back by its own order id, it lists the symbol's fills since the opening,
+    each named by whose order it is. A stop that does not fire ends with exit 2, closed at
+    market. A failure or an interrupt closes the position.
+  - `scripts/check_bingx_history.py` is GET-only. It prints PASS, FAIL or UNSETTLED for the
+    catalogue, the mark, the one-minute candle, the window's begin and end filters and unique
+    fill ids. It also prints the raw candle's field names, each edge as inclusive or exclusive,
+    the most fills one order produced, the row count against the unverified cap, and what BingX
+    answers for a window past seven days.
 
 Later tasks, in the more-venues order: the panel (BingX among the exchanges a strategy can be
 created on), one real round trip at the smallest size, and the guide.
