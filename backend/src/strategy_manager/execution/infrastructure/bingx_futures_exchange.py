@@ -451,9 +451,10 @@ class BingxFuturesExchangeAdapter(NoAfterFillStop):
         not guessed.
 
         Verified live in BX.7: a fired stop reads ``FILLED`` by its own id, but its fills
-        are booked under the order it created, which its ``triggerOrderId`` names; its own
-        id holds none. That order is the ``exchange_order_id`` returned, and its fills are
-        the stop's. A stop naming no such order is read by its own id.
+        are booked under the order it created, and its own id holds none. That order names
+        the stop as its ``triggerOrderId`` and is found in ``allOrders``
+        (``_order_created_by``). It is the ``exchange_order_id`` returned, and its fills are
+        the stop's.
 
         A stop with no id recorded cannot be looked up and is an ``ExchangeError``, as on
         Bybit; the parent's id is of no use because the stop carries none of its own. A fired
@@ -489,11 +490,31 @@ class BingxFuturesExchangeAdapter(NoAfterFillStop):
                     "adapter does not read as resting, fired or gone"
                 )
             # The fills sit under the order the stop created, not under the stop (BX.7).
-            fired_order_id = order.trigger_order_id or order.order_id
+            fired_order_id = await self._order_created_by(venue, order.order_id)
             fills = await self._fills_of(venue, fired_order_id)
         except BingxApiError as exc:
             _raise_decided(exc)
         return StopFired(exchange_order_id=fired_order_id, fills=fills)
+
+    async def _order_created_by(self, symbol: str, stop_order_id: str) -> str:
+        """The order a fired stop created: the one ``allOrders`` lists naming the stop as its
+        ``triggerOrderId`` (BX.7). The stop's OWN ``triggerOrderId`` is never followed: live,
+        it named another order, and its fills would be booked as the stop's.
+
+        Not listed yet, it is the stop itself, whose fills read as not published yet, so the
+        watcher books nothing and looks again. Two orders naming the stop are an error, never
+        a guess between them."""
+        end_ms = _to_millis(self._clock())
+        orders = await self._client.orders_in_window(
+            symbol, start_ms=end_ms - _FILL_WINDOW_MS, end_ms=end_ms
+        )
+        created = [row.order_id for row in orders if row.trigger_order_id == stop_order_id]
+        if len(created) > 1:
+            raise ExchangeError(
+                f"{len(created)} orders on {symbol} name the same fired stop as their trigger, "
+                "so which one holds its fills is not guessed"
+            )
+        return created[0] if created else stop_order_id
 
 
 def venue_symbol(symbol: str) -> str:

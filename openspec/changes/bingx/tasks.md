@@ -284,10 +284,21 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
     `FILLED`. `allOrders` lists the executed one, which holds the fill. Its `triggerOrderId`
     names the resting one, which holds none. The check now passes when the two orders name
     each other and exactly one holds the whole executed quantity.
-  - `read_stop` now reads the fills of the order the fired stop's `triggerOrderId` names, and
-    returns that order as `exchange_order_id`, the order the stop created. The client reads
-    `triggerOrderId`; zero or absent names no order. The check runs again on the VPS before
-    BX.6.5 to confirm the resting stop's side of the link.
+  - `read_stop` was then changed to read the fills of the order the fired stop's own
+    `triggerOrderId` names. That inference was wrong. The check's second live run showed
+    that the resting stop's `triggerOrderId` names ANOTHER order, not the one it created.
+    Following it would have booked that order's fills as the stop's: a wrong fill, which the
+    stop watcher refuses as not fitting the ledger. Nothing was affected, since BingX is not
+    registered.
+  - Corrected: the link is one-way. The order a stop created names the resting stop as its
+    `triggerOrderId`, and `allOrders` lists it. `read_stop` now reads `allOrders` over the
+    fills' window (`BingxTradeClient.orders_in_window`; its 1000-row limit refuses as
+    possibly cut short) and takes the one order naming the stop. It books that order's fills
+    and returns it as `exchange_order_id`. Not listed yet, the stop's own fills are read,
+    which read as not published yet. Two orders naming the stop are an `ExchangeError`. The
+    stop's own `triggerOrderId` is never followed. The check verifies exactly this from the
+    resting stop and records what the stop's own `triggerOrderId` names. It runs on the VPS
+    again before BX.6.5.
 
 Later tasks, in the more-venues order: the panel (BingX among the exchanges a strategy can be
 created on), one real round trip at the smallest size, and the guide.
