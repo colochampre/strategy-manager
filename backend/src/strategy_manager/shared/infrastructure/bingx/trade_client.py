@@ -60,6 +60,9 @@ LEVERAGE_PATH: Final = "/openApi/swap/v2/trade/leverage"
 ORDER_PATH: Final = "/openApi/swap/v2/trade/order"
 OPEN_ORDERS_PATH: Final = "/openApi/swap/v2/trade/openOrders"
 FILLS_PATH: Final = "/openApi/swap/v2/trade/allFillOrders"
+ALL_ORDERS_PATH: Final = "/openApi/swap/v2/trade/allOrders"
+# The most rows ``allOrders`` is asked for; an answer this long may have more behind it.
+ORDERS_WINDOW_LIMIT: Final = 1000
 
 # ``allFillOrders`` serves the last 7 days, and a window longer than that is refused.
 MAX_FILL_WINDOW_MS: Final = 7 * 24 * 60 * 60 * 1000
@@ -367,15 +370,7 @@ class BingxTradeClient:
         row = _order_row(data)
         if not row:
             raise BingxApiError(f"GET {ORDER_PATH} returned no order")
-        return BingxOrder(
-            order_id=_required_identifier(row, "orderId", ORDER_PATH),
-            client_order_id=str(row.get("clientOrderId") or ""),
-            status=_required_text(row, "status", ORDER_PATH),
-            side=str(row.get("side") or ""),
-            executed_quantity=_decimal(row, "executedQty", ORDER_PATH),
-            average_price=_optional_decimal(row, "avgPrice", ORDER_PATH),
-            trigger_order_id=_trigger_order_id(row),
-        )
+        return _order(row, ORDER_PATH)
 
     async def open_orders(self, symbol: str) -> list[BingxOpenOrder]:
         """The orders resting on the symbol (the attached stop among them, D4)."""
@@ -448,6 +443,53 @@ class BingxTradeClient:
                 f"short at an unverified cap; narrow the window"
             )
         return [_fill(row) for row in rows if _required_text(row, "symbol", FILLS_PATH) == symbol]
+
+    async def orders_in_window(
+        self, symbol: str, *, start_ms: int, end_ms: int
+    ) -> list[BingxOrder]:
+        """Every order of ``symbol`` over ``[start_ms, end_ms]``, at most 7 days, each with
+        the order that triggered it.
+
+        BX.7: a fired stop's fills are booked under the order it created, and only that
+        order links the two, by naming the stop in its ``triggerOrderId``; the stop's own
+        ``triggerOrderId`` names another order. So the order a stop created is found here.
+        ``allOrders`` takes ``ORDERS_WINDOW_LIMIT`` rows at most, and an answer that long may
+        have been cut short, so it raises rather than miss the order. A row of another
+        symbol is dropped; a row that names none raises.
+        """
+        _check_fill_window(start_ms, end_ms)
+        data = await self._transport.get(
+            ALL_ORDERS_PATH,
+            {
+                "symbol": symbol,
+                "startTime": str(start_ms),
+                "endTime": str(end_ms),
+                "limit": str(ORDERS_WINDOW_LIMIT),
+            },
+        )
+        rows = _rows(data, "orders", ALL_ORDERS_PATH)
+        if len(rows) >= ORDERS_WINDOW_LIMIT:
+            raise BingxApiError(
+                f"GET {ALL_ORDERS_PATH} returned {len(rows)} orders for {symbol}, which may be "
+                "cut short at its limit; narrow the window"
+            )
+        return [
+            _order(row, ALL_ORDERS_PATH)
+            for row in rows
+            if _required_text(row, "symbol", ALL_ORDERS_PATH) == symbol
+        ]
+
+
+def _order(row: Mapping[str, Any], path: str) -> BingxOrder:
+    return BingxOrder(
+        order_id=_required_identifier(row, "orderId", path),
+        client_order_id=str(row.get("clientOrderId") or ""),
+        status=_required_text(row, "status", path),
+        side=str(row.get("side") or ""),
+        executed_quantity=_decimal(row, "executedQty", path),
+        average_price=_optional_decimal(row, "avgPrice", path),
+        trigger_order_id=_trigger_order_id(row),
+    )
 
 
 def _check_fill_window(start_ms: int, end_ms: int) -> None:

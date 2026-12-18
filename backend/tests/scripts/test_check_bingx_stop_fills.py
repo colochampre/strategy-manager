@@ -1,10 +1,11 @@
 """The BingX fired-stop fill link check (bingx BX.7), against scripted answers: no credential.
 
-Live, a fired stop was two ``STOP_MARKET`` orders, both ``FILLED``: the resting one, which
-holds no fill, and the one that executed, which holds it. ``allOrders`` listed the executed
-one, whose ``triggerOrderId`` named the resting one. The adapter reads the resting stop by its
-id and its fills by its ``triggerOrderId``, so the check passes when the two orders name each
-other and exactly one of them holds the whole executed quantity.
+What BX.7 read live: a fired stop is two ``STOP_MARKET`` orders, both ``FILLED``. The resting
+stop, the one the adapter records, holds no fill, and its own ``triggerOrderId`` names ANOTHER
+order. The order it created holds the fill and names the resting stop as its
+``triggerOrderId``; ``allOrders`` lists that one. The adapter finds it by that link, so the
+check passes when exactly one listed order names the resting stop and holds its whole
+executed quantity.
 """
 
 from decimal import Decimal
@@ -44,6 +45,7 @@ def _stop_row(
 def _opening_row() -> dict[str, Any]:
     return {
         "orderId": OPENING_ID,
+        "symbol": "SOL-USDT",
         "type": "MARKET",
         "side": "BUY",
         "status": "FILLED",
@@ -73,9 +75,16 @@ def _live_fills() -> list[BingxFill]:
     ]
 
 
+def _live_rows() -> dict[str, dict[str, Any]]:
+    return {
+        RESTING_ID: _stop_row(RESTING_ID, trigger=OPENING_ID),
+        EXECUTED_ID: _stop_row(EXECUTED_ID, trigger=RESTING_ID),
+        OPENING_ID: _opening_row(),
+    }
+
+
 class Venue:
-    """By default, what BX.7 read live: ``allOrders`` lists the executed order, which holds
-    the fill, and its ``triggerOrderId`` names the resting stop, which names it back."""
+    """By default, what BX.7 read live (see the module docstring)."""
 
     def __init__(
         self,
@@ -90,14 +99,7 @@ class Venue:
             else orders
         )
         self.fills_answer = _live_fills() if fills is None else fills
-        self.rows = (
-            {
-                RESTING_ID: _stop_row(RESTING_ID, trigger=EXECUTED_ID),
-                EXECUTED_ID: _stop_row(EXECUTED_ID, trigger=RESTING_ID),
-            }
-            if rows is None
-            else rows
-        )
+        self.rows = _live_rows() if rows is None else rows
         self.calls: list[tuple[Any, ...]] = []
 
     async def orders(self, start_ms: int, end_ms: int) -> Any:
@@ -133,36 +135,39 @@ def _assert_no_full_id(out: str) -> None:
         assert ident not in out
 
 
-async def test_the_live_shape_passes_the_executed_order_listed_holding_the_fill() -> None:
+async def test_the_live_shape_passes_one_order_naming_the_stop_holds_its_whole_fill() -> None:
     venue = Venue()
 
     code, out = await _run(venue)
 
     assert code == 0
     assert "1 fired stop(s)" in out
-    assert "this order holds 1 fill(s): 0.04 of the 0.04 it executed" in out
-    assert (
-        "its triggerOrderId names an order: type=STOP_MARKET side=SELL status=FILLED "
-        "reduceOnly=True" in out
-    )
-    assert "that order holds 0 fill(s): 0" in out
-    assert "the two orders name each other: yes" in out
-    assert "the whole fill is held by: this order" in out
-    assert "PASS trigger link" in out
+    assert "its own order id holds 0 fill(s)" in out
+    assert "its own triggerOrderId names: MARKET BUY FILLED, holding 1 fill(s)" in out
+    assert "orders naming it as their trigger: 1" in out
+    assert "that order holds 1 fill(s): 0.04 of the 0.04 the stop executed" in out
+    assert "PASS created order" in out
     assert ("order", RESTING_ID) in venue.calls
     _assert_no_full_id(out)
 
 
-async def test_the_resting_stop_listed_instead_passes_the_same_way() -> None:
-    venue = Venue(orders={"orders": [_stop_row(RESTING_ID, trigger=EXECUTED_ID)]})
+async def test_the_resting_stop_listed_too_is_checked_once() -> None:
+    venue = Venue(
+        orders={
+            "orders": [
+                _opening_row(),
+                _stop_row(RESTING_ID, trigger=OPENING_ID),
+                _stop_row(EXECUTED_ID, trigger=RESTING_ID),
+            ]
+        }
+    )
 
     code, out = await _run(venue)
 
     assert code == 0
-    assert "this order holds 0 fill(s): 0 of the 0.04 it executed" in out
-    assert "that order holds 1 fill(s): 0.04" in out
-    assert "the whole fill is held by: the order its triggerOrderId names" in out
-    assert "PASS trigger link" in out
+    assert "1 fired stop(s)" in out
+    assert out.count("orders naming it as their trigger") == 1
+    assert "PASS created order" in out
 
 
 async def test_the_orders_and_fills_are_read_over_the_hours_asked() -> None:
@@ -180,78 +185,93 @@ async def test_a_bare_list_of_orders_is_read_as_well() -> None:
     code, out = await _run(venue)
 
     assert code == 0
-    assert "PASS trigger link" in out
+    assert "PASS created order" in out
 
 
-async def test_orders_that_do_not_name_each_other_fail() -> None:
+async def test_a_resting_stop_no_listed_order_names_fails() -> None:
+    venue = Venue(orders={"orders": [_opening_row(), _stop_row(RESTING_ID, trigger=OPENING_ID)]})
+
+    code, out = await _run(venue)
+
+    assert code == 1
+    assert "orders naming it as their trigger: 0" in out
+    assert "FAIL created order" in out
+    _assert_no_full_id(out)
+
+
+async def test_two_orders_naming_the_resting_stop_fail() -> None:
     venue = Venue(
-        rows={
-            RESTING_ID: _stop_row(RESTING_ID, trigger=OTHER_ID),
-            EXECUTED_ID: _stop_row(EXECUTED_ID, trigger=RESTING_ID),
+        orders={
+            "orders": [
+                _stop_row(EXECUTED_ID, trigger=RESTING_ID),
+                _stop_row(OTHER_ID, trigger=RESTING_ID, executed="0"),
+            ]
         }
     )
 
     code, out = await _run(venue)
 
     assert code == 1
-    assert "the two orders name each other: no" in out
-    assert "FAIL trigger link" in out
-    _assert_no_full_id(out)
+    assert "orders naming it as their trigger: 2" in out
+    assert "FAIL created order" in out
 
 
-async def test_a_fill_held_by_neither_order_fails() -> None:
-    venue = Venue(fills=[_fill(OTHER_ID, "SELL", "0.04", "55.905")])
-
-    code, out = await _run(venue)
-
-    assert code == 1
-    assert "the whole fill is held by: neither alone" in out
-    assert "FAIL trigger link" in out
-
-
-async def test_a_fill_split_between_the_two_orders_fails() -> None:
-    venue = Venue(
-        fills=[
-            _fill(EXECUTED_ID, "SELL", "0.02", "55.905"),
-            _fill(RESTING_ID, "SELL", "0.02", "55.905"),
-        ]
-    )
-
-    code, out = await _run(venue)
-
-    assert code == 1
-    assert "the whole fill is held by: neither alone" in out
-
-
-async def test_an_order_holding_only_part_of_the_quantity_fails() -> None:
+async def test_a_created_order_holding_only_part_of_the_quantity_fails() -> None:
     venue = Venue(fills=[_fill(EXECUTED_ID, "SELL", "0.02", "55.905")])
 
     code, out = await _run(venue)
 
     assert code == 1
-    assert "0.02 of the 0.04 it executed" in out
-    assert "FAIL trigger link" in out
+    assert "that order holds 1 fill(s): 0.02 of the 0.04 the stop executed" in out
+    assert "FAIL created order" in out
 
 
-async def test_a_fired_stop_naming_no_order_fails_whether_absent_or_zero() -> None:
+async def test_a_resting_stop_holding_fills_of_its_own_fails() -> None:
+    # The adapter would book only the created order's fills and miss these.
+    venue = Venue(
+        orders={"orders": [_stop_row(RESTING_ID, trigger=OPENING_ID)]},
+        fills=[_fill(RESTING_ID, "SELL", "0.04", "55.905")],
+    )
+
+    code, out = await _run(venue)
+
+    assert code == 1
+    assert "FAIL created order" in out
+
+
+async def test_a_listed_order_holding_a_fill_and_naming_no_trigger_fails() -> None:
     for trigger in ("", 0, "0", None):
         venue = Venue(orders={"orders": [_stop_row(EXECUTED_ID, trigger=trigger)]})
 
         code, out = await _run(venue)
 
         assert code == 1
-        assert "it names no triggerOrderId" in out
-        assert not [call for call in venue.calls if call[0] == "order"]
+        assert "holds fills but names no triggerOrderId" in out
+        assert "FAIL created order" in out
 
 
-async def test_a_named_order_that_cannot_be_read_fails() -> None:
+async def test_a_resting_stop_that_cannot_be_read_fails() -> None:
     venue = Venue(rows={})
 
     code, out = await _run(venue)
 
     assert code == 1
     assert "cannot be read: LookupError" in out
-    assert "FAIL trigger link" in out
+    assert "FAIL created order" in out
+
+
+async def test_what_the_stops_own_trigger_names_is_read_when_not_listed() -> None:
+    rows = _live_rows()
+    rows[RESTING_ID] = _stop_row(RESTING_ID, trigger=OTHER_ID)
+    rows[OTHER_ID] = {**_opening_row(), "orderId": OTHER_ID, "type": "LIMIT"}
+    venue = Venue(rows=rows)
+
+    code, out = await _run(venue)
+
+    assert code == 0
+    assert "its own triggerOrderId names: LIMIT BUY FILLED, holding 0 fill(s)" in out
+    assert ("order", OTHER_ID) in venue.calls
+    _assert_no_full_id(out)
 
 
 async def test_no_fired_stop_in_the_window_is_unsettled() -> None:
@@ -268,7 +288,7 @@ async def test_no_fired_stop_in_the_window_is_unsettled() -> None:
 
     assert code == 2
     assert "0 fired stop(s)" in out
-    assert "UNSETTLED trigger link" in out
+    assert "UNSETTLED created order" in out
 
 
 async def test_hours_out_of_bounds_are_refused_before_any_read() -> None:

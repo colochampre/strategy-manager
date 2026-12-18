@@ -888,6 +888,69 @@ class FrozenClock:
         return datetime(2026, 12, 16, 12, 0, 0, tzinfo=UTC)
 
 
+async def test_a_symbols_orders_are_read_over_a_window_with_the_order_each_was_triggered_by() -> (
+    None
+):
+    """BX.7: a fired stop's fills sit under the order it created, and only that order names
+    the stop, in its ``triggerOrderId``. ``allOrders`` is where it is found."""
+    client, transport = _client(
+        {
+            "orders": [
+                _order_row(orderId=1999000000000000002, triggerOrderId=1999000000000000001),
+                _order_row(orderId="42", side="BUY", triggerOrderId=0),
+                _order_row(orderId="43", symbol="BTC-USDT"),
+            ]
+        }
+    )
+
+    orders = await client.orders_in_window(SYMBOL, start_ms=1_000, end_ms=2_000)
+
+    assert transport.calls == [
+        (
+            "GET",
+            "/openApi/swap/v2/trade/allOrders",
+            {"symbol": SYMBOL, "startTime": "1000", "endTime": "2000", "limit": "1000"},
+        )
+    ]
+    assert [(order.order_id, order.side, order.trigger_order_id) for order in orders] == [
+        ("1999000000000000002", "SELL", "1999000000000000001"),
+        ("42", "BUY", ""),
+    ]
+
+
+async def test_a_bare_list_of_orders_is_read_as_well() -> None:
+    client, _ = _client([_order_row(orderId="42")])
+
+    orders = await client.orders_in_window(SYMBOL, start_ms=1, end_ms=2)
+
+    assert [order.order_id for order in orders] == ["42"]
+
+
+async def test_an_orders_window_as_long_as_its_limit_is_refused_as_possibly_cut_short() -> None:
+    client, _ = _client({"orders": [_order_row(orderId=str(n)) for n in range(1000)]})
+
+    with pytest.raises(BingxApiError, match="cut short"):
+        await client.orders_in_window(SYMBOL, start_ms=1, end_ms=2)
+
+
+async def test_an_order_in_the_window_that_names_no_symbol_is_an_error() -> None:
+    row = _order_row()
+    del row["symbol"]
+    client, _ = _client({"orders": [row]})
+
+    with pytest.raises(BingxApiError, match="symbol"):
+        await client.orders_in_window(SYMBOL, start_ms=1, end_ms=2)
+
+
+async def test_an_orders_window_longer_than_seven_days_is_refused_before_sending() -> None:
+    client, transport = _client()
+
+    with pytest.raises(ValueError, match="7 days"):
+        await client.orders_in_window(SYMBOL, start_ms=0, end_ms=7 * 24 * 3_600_000 + 1)
+
+    assert transport.calls == []
+
+
 async def test_the_factory_yields_a_trade_client_for_the_credentials() -> None:
     settings = Settings(_env_file=None)  # type: ignore[call-arg]
 
