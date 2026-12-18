@@ -97,7 +97,7 @@ class PublicReconciledClosePrices:
             self._marks[Exchange.OKX.value] = OkxPublicMarkPrices(
                 okx_base_url, timeout_seconds, transport
             )
-        # BingX likewise; ``from_settings`` gives no BingX host until BX.6.5 registers it.
+        # BingX likewise; ``from_settings`` gives its host since BX.6.5.
         if bingx_base_url is not None:
             self._base_urls[Exchange.BINGX.value] = bingx_base_url
             self._marks[Exchange.BINGX.value] = BingxPublicMarkPrices(
@@ -110,10 +110,12 @@ class PublicReconciledClosePrices:
             bybit_base_url=settings.bybit_base_url,
             binance_base_url=settings.binance_futures_base_url,
             okx_base_url=settings.okx_base_url,
+            bingx_base_url=settings.bingx_base_url,
             timeout_seconds=max(
                 settings.bybit_timeout_seconds,
                 settings.binance_timeout_seconds,
                 settings.okx_timeout_seconds,
+                settings.bingx_timeout_seconds,
             ),
         )
 

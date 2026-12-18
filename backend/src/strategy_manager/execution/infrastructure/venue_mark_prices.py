@@ -191,4 +191,7 @@ def public_mark_prices(
         Exchange.OKX.value: OkxPublicMarkPrices(
             settings.okx_base_url, settings.okx_timeout_seconds, transport
         ),
+        Exchange.BINGX.value: BingxPublicMarkPrices(
+            settings.bingx_base_url, settings.bingx_timeout_seconds, transport
+        ),
     }

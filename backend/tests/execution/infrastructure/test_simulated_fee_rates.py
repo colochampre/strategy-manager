@@ -13,11 +13,12 @@ from strategy_manager.execution.infrastructure.simulated_fee_rates import (
 from strategy_manager.shared.domain.money import Exchange
 
 
-def test_the_table_holds_exactly_bybit_binance_and_okx_at_their_rates() -> None:
+def test_the_table_holds_exactly_bybit_binance_okx_and_bingx_at_their_rates() -> None:
     assert dict(SIMULATED_TAKER_FEE_RATES) == {
         "bybit": Decimal("0.00055"),
         "binance": Decimal("0.0005"),
         "okx": Decimal("0.0005"),
+        "bingx": Decimal("0.0005"),
     }
 
 
@@ -27,6 +28,7 @@ def test_no_other_exchange_has_a_rate() -> None:
         Exchange.BYBIT.value,
         Exchange.BINANCE.value,
         Exchange.OKX.value,
+        Exchange.BINGX.value,
     }
 
 
