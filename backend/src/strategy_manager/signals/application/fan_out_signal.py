@@ -28,7 +28,9 @@ delivery, under that user's own pool lock.
 
 A signal nobody is eligible for is settled ``REJECTED`` with a reason and logged,
 as ``ProcessSignalHandler`` settles a close with nothing to close (decision 27):
-it never stays ``ACCEPTED`` with no trace.
+it never stays ``ACCEPTED`` with no trace. A flat signal after a flat one
+(``0 -> 0``, a close whose opening never arrived) is settled the same way, as
+``NO_POSITION_CHANGE``, and logged at ERROR because the alert needs looking at.
 """
 
 import logging
@@ -51,6 +53,9 @@ from strategy_manager.signals.domain.position_transition import (
 )
 
 logger = logging.getLogger(__name__)
+
+#: The reason a ``0 -> 0`` signal ends ``REJECTED`` with.
+_NO_POSITION_CHANGE = "NO_POSITION_CHANGE"
 
 
 class DeliveryHalves(StrEnum):
@@ -148,8 +153,10 @@ class FanOutSignal:
 
     async def run(self, signal_id: UUID) -> FanOutResult:
         facts = await self._facts.load(signal_id)
-        transition = PositionTransition.classify(facts.prior_position_size, facts.position_size)
         policy = await self._strategy_policy.policy_for(facts.strategy_id)
+        if facts.position_size == 0 and not facts.prior_position_size:
+            return await self._refuse_no_position_change(signal_id, facts, policy.name)
+        transition = PositionTransition.classify(facts.prior_position_size, facts.position_size)
 
         # The archived refusal, with the reason and the text
         # ``ProcessSignalHandler._refuse_archived_strategy`` records: it applies to
@@ -210,6 +217,26 @@ class FanOutSignal:
             )
         await self._commit.commit()
         return FanOutResult(transition.kind.value, tuple(delivery_ids[key] for key in targets))
+
+    async def _refuse_no_position_change(
+        self, signal_id: UUID, facts: SignalFacts, strategy_name: str
+    ) -> FanOutResult:
+        """A flat signal after a flat one (``0 -> 0``) is no transition at all:
+        ``PositionTransition.classify`` refuses it, and raising here would retry a
+        deterministic failure until the watchdog reported a broken job. It almost
+        always means the strategy's opening never arrived (an alert left with an
+        invalid message, say), so it is rejected in one commit and said once, at
+        ERROR, in words that point at the alert."""
+        refused = (
+            f"signal {signal_id} for strategy {strategy_name} ({facts.strategy_id}) "
+            f"on {facts.symbol} "
+            f"asks for a flat position after a flat one (0 -> 0): its opening was "
+            f"probably never received; check the TradingView alert. Nothing was delivered"
+        )
+        logger.error("%s (%s)", refused, _NO_POSITION_CHANGE)
+        await self._outcomes.record(signal_id, SignalOutcome.rejected(_NO_POSITION_CHANGE, refused))
+        await self._commit.commit()
+        return FanOutResult("none", (), refused=refused)
 
     async def _settle(
         self, signal_id: UUID, transition: PositionTransition, reason: str, refused: str
