@@ -461,6 +461,35 @@ async def test_a_close_nobody_holds_is_logged_and_settles_the_signal(
     assert "NO_POSITION_TO_CLOSE" in traces[0].getMessage()
 
 
+async def test_a_flat_signal_after_a_flat_one_is_settled_and_said_once_at_error(
+    pg_session_factory: Factory,  # noqa: F811
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A close whose opening never reached the system (``0 -> 0``) settles the
+    signal instead of raising, so its job is never retried into FAILED."""
+    strategy_id = await seeds.strategy(pg_session_factory)
+    await _subscriber(pg_session_factory, strategy_id)
+    await _signal(pg_session_factory, strategy_id, position_size="0", minutes=1)
+    signal_id = await _signal(pg_session_factory, strategy_id, position_size="0", minutes=2)
+
+    with caplog.at_level(logging.INFO):
+        result = await _fan_out(pg_session_factory, signal_id)
+
+    row = await _signal_row(pg_session_factory, signal_id)
+    assert result.delivery_ids == ()
+    assert (row.status, row.outcome_reason) == ("REJECTED", "NO_POSITION_CHANGE")
+    assert row.decided_at is not None
+    assert await _delivered_to(pg_session_factory, signal_id) == {}
+    assert await _delivery_jobs(pg_session_factory) == {}
+    traces = [
+        record
+        for record in caplog.records
+        if record.levelno >= logging.ERROR and str(signal_id) in record.getMessage()
+    ]
+    assert len(traces) == 1
+    assert "NO_POSITION_CHANGE" in traces[0].getMessage()
+
+
 async def test_an_opening_with_no_active_subscription_is_logged_and_settles_the_signal(
     pg_session_factory: Factory,  # noqa: F811
     caplog: pytest.LogCaptureFixture,
