@@ -594,3 +594,25 @@ Owner-run on the VPS with the owner's vault key, SOL-USDT, one-way, isolated, 2x
   `allOrders`. Gate: `ruff`, `mypy` and the full backend suite exit 0. The link check then
   read `PASS created order`. The findings are above.
 - **No deploy.** BingX is still unregistered.
+
+### 2026-12-19, BX.6.5 (PR #265), deployed with PR #266
+
+- **BX.6.5** (#265, merge `67183125`). Gate: `ruff`, `mypy` and the full backend suite exit 0.
+  One concurrency test (`test_archive_vs_allocate_concurrency`) failed once under the full
+  suite's load and passed alone and on the batch's rerun; it touches nothing this PR changed.
+- **Independent verification** (real orders become possible): no blocker. Advisories left open:
+  the reconciliation booking window's 7-day maximum equals BingX's `allFillOrders` limit with
+  no margin, and `scripts/probe_credentials.py` has no BingX helper.
+- **Deployed with #266** (merge `022f2954`), a signals fix outside this change: a flat signal
+  after a flat one (`0 -> 0`, a close whose opening never arrived) failed its `signal.process`
+  job on every retry until the watchdog reported it. It is now settled `REJECTED` with
+  `NO_POSITION_CHANGE` and one ERROR line naming the strategy. Gate: `ruff`, `mypy` and the
+  full backend suite exit 0.
+- **Deploy**, owner-run at 16:19 UTC, 19 minutes into the 4h candle: checkout `e4a6a49c` to
+  `022f2954`, no migration (production and code both at `0064`), no panel change (the frontend
+  is unchanged since the served bundle `c934c8ed`), both services restarted and active. After
+  the restart the panel answered 200, the worker's simulated-exchange line named
+  `bingx=0.0005`, no line naming BingX was a WARNING or worse, and no ERROR, CRITICAL or
+  traceback line was logged. Production held
+  one active BingX key and one BingX pool.
+- **Next:** one real round trip at the smallest size through the application, then the guide.
