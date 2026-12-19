@@ -96,6 +96,7 @@ def test_a_dry_run_worker_logs_one_info_naming_each_exchange_and_its_taker_rate(
     assert "bybit=0.00055" in text
     assert "binance=0.0005" in text
     assert "okx=0.0005" in text
+    assert "bingx=0.0005" in text
     assert "dry run" not in text.lower()
 
 
@@ -111,6 +112,7 @@ def test_a_dry_run_worker_logs_the_rates_it_actually_built_the_exchanges_with(
         "bybit": Decimal("0.00055"),
         "binance": Decimal("0.0005"),
         "okx": Decimal("0.0005"),
+        "bingx": Decimal("0.0005"),
     }
     assert rates == dict(SIMULATED_TAKER_FEE_RATES)
     assert all(fake.fixed_fill_price is None for fake in built)
@@ -127,6 +129,7 @@ async def test_each_simulated_exchange_fills_at_its_own_venues_mark_never_the_al
         "bybit": Decimal("0.4633"),
         "binance": Decimal("0.4640"),
         "okx": Decimal("0.4651"),
+        "bingx": Decimal("0.4662"),
     }
     _build_worker(monkeypatch, [BYBIT_POOL])
 
@@ -148,6 +151,7 @@ async def test_each_simulated_exchange_fills_at_its_own_venues_mark_never_the_al
     assert printed == marks.by_exchange
     assert sorted(marks.asked) == [
         ("binance", "STXUSDT.P"),
+        ("bingx", "STXUSDT.P"),
         ("bybit", "STXUSDT.P"),
         ("okx", "STXUSDT.P"),
     ]
@@ -225,7 +229,7 @@ def test_an_exchange_with_a_pool_and_no_rate_has_no_simulated_exchange_and_two_w
 
     _build_worker(monkeypatch, [BYBIT_POOL, PIONEX_POOL])  # the worker still builds
 
-    assert sorted(fake.exchange for fake in built) == ["binance", "bybit", "okx"]
+    assert sorted(fake.exchange for fake in built) == ["binance", "bingx", "bybit", "okx"]
     warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
     unserved = [w for w in warnings if "enabled capital pools exist on" in w]
     assert len(unserved) == 2
@@ -255,7 +259,7 @@ def test_each_side_warns_about_the_pools_it_does_not_serve_whatever_the_brake(
     assert unserved.startswith("The live side (")
 
 
-def test_bybit_binance_and_okx_have_a_simulated_exchange_even_when_no_pool_names_them(
+def test_bybit_binance_okx_and_bingx_have_a_simulated_exchange_even_when_no_pool_names_them(
     monkeypatch: pytest.MonkeyPatch, built: list[FakeExchangeAdapter]
 ) -> None:
     """Decision 21 auto-enables a futures pool for any of them at any moment,
@@ -263,7 +267,7 @@ def test_bybit_binance_and_okx_have_a_simulated_exchange_even_when_no_pool_names
     ready (binding requirement 6)."""
     _build_worker(monkeypatch, [])
 
-    assert sorted(fake.exchange for fake in built) == ["binance", "bybit", "okx"]
+    assert sorted(fake.exchange for fake in built) == ["binance", "bingx", "bybit", "okx"]
 
 
 def test_the_simulated_exchanges_exist_with_the_brake_off_too(
@@ -277,5 +281,5 @@ def test_the_simulated_exchanges_exist_with_the_brake_off_too(
 
     _build_worker(monkeypatch, [BYBIT_POOL, PIONEX_POOL], dry_run=False)
 
-    assert sorted(fake.exchange for fake in built) == ["binance", "bybit", "okx"]
+    assert sorted(fake.exchange for fake in built) == ["binance", "bingx", "bybit", "okx"]
     assert len(_simulated_lines(caplog, logging.INFO)) == 1

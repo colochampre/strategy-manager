@@ -165,15 +165,23 @@ async def test_production_reads_each_exchange_from_its_own_configured_host() -> 
             return httpx.Response(200, content=json.dumps(_bybit_ticker(mark="0.46")))
         if request.url.path == OKX_MARK_PRICE_PATH:
             return httpx.Response(200, content=json.dumps(_okx_mark(mark="0.48")))
+        if request.url.path == BINGX_PREMIUM_INDEX_PATH:
+            return httpx.Response(200, content=json.dumps(_bingx_mark(mark="0.49")))
         return httpx.Response(200, content=json.dumps(_premium_index(mark="0.47")))
 
     prices = public_mark_prices(settings, httpx.MockTransport(handle))
 
-    assert sorted(prices) == ["binance", "bybit", "okx"]
+    assert sorted(prices) == ["binance", "bingx", "bybit", "okx"]
     assert await prices["bybit"].mark_price(TRADINGVIEW_SYMBOL) == Decimal("0.46")
     assert await prices["binance"].mark_price(TRADINGVIEW_SYMBOL) == Decimal("0.47")
     assert await prices["okx"].mark_price(TRADINGVIEW_SYMBOL) == Decimal("0.48")
-    bybit, binance, okx = asked
+    assert await prices["bingx"].mark_price(TRADINGVIEW_SYMBOL) == Decimal("0.49")
+    bybit, binance, okx, bingx = asked
+    assert (bingx.url.host, bingx.url.path) == (
+        httpx.URL(settings.bingx_base_url).host,
+        BINGX_PREMIUM_INDEX_PATH,
+    )
+    assert bingx.url.params["symbol"] == BINGX_SYMBOL
     assert (okx.url.host, okx.url.path) == (
         httpx.URL(settings.okx_base_url).host,
         OKX_MARK_PRICE_PATH,

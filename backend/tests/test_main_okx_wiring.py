@@ -103,7 +103,7 @@ def test_the_okx_adapter_is_registered_under_the_dry_run_invariant() -> None:
 def test_the_simulated_side_builds_an_okx_exchange_whatever_the_pools() -> None:
     body = _sliced("fakes_by_exchange = {", "simulated_venues = SimulatedVenues(")
 
-    assert "{BYBIT_EXCHANGE, BINANCE_EXCHANGE, OKX_EXCHANGE}" in body
+    assert "{BYBIT_EXCHANGE, BINANCE_EXCHANGE, OKX_EXCHANGE, BINGX_EXCHANGE}" in body
 
 
 def test_the_live_adapters_of_a_user_include_okx_signed_with_their_own_key() -> None:
@@ -259,6 +259,7 @@ async def test_a_users_okx_fill_reader_is_real_when_keyed_and_degraded_otherwise
         "okx": "OkxVenueFillReader",
         "bybit": "_DegradedVenueFillReader",
         "binance": "_DegradedVenueFillReader",
+        "bingx": "_DegradedVenueFillReader",
     }
     assert {r.exchange: type(r).__name__ for r in unkeyed}["okx"] == "_DegradedVenueFillReader"
     [real] = [r for r in keyed if r.exchange == "okx"]

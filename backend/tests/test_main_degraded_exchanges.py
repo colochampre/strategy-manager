@@ -396,6 +396,7 @@ async def test_a_users_fill_readers_are_real_where_keyed_and_degraded_elsewhere(
         "bybit": "BybitVenueFillReader",
         "binance": "_DegradedVenueFillReader",
         "okx": "_DegradedVenueFillReader",
+        "bingx": "_DegradedVenueFillReader",
     }
 
 

@@ -18,6 +18,9 @@ from strategy_manager.execution.application.ports import ExchangeError
 from strategy_manager.execution.infrastructure.binance_futures_exchange import (
     BinanceFuturesExchangeAdapter,
 )
+from strategy_manager.execution.infrastructure.bingx_futures_exchange import (
+    BingxFuturesExchangeAdapter,
+)
 from strategy_manager.execution.infrastructure.bybit_futures_exchange import (
     BybitFuturesExchangeAdapter,
 )
@@ -30,6 +33,7 @@ from strategy_manager.execution.infrastructure.okx_futures_exchange import (
 from strategy_manager.shared.infrastructure.binance.trade_client import (
     BinanceTradeClient,
 )
+from strategy_manager.shared.infrastructure.bingx.trade_client import BingxTradeClient
 from strategy_manager.shared.infrastructure.bybit.trade_client import BybitTradeClient
 from strategy_manager.shared.infrastructure.okx.trade_client import OkxTradeClient
 
@@ -120,24 +124,26 @@ def test_it_is_live_only_when_every_adapter_is() -> None:
     assert mixed.is_live is False
 
 
-def test_the_live_adapters_the_composition_root_registers_serve_all_three_exchanges() -> None:
-    """The real trio, not stubs: what ``live_adapters_for`` builds when every
-    vault credential loads. Bybit, Binance and OKX each declare ``usdt-m``, so
-    this is the collision the (exchange, venue) key exists to survive -- and the
-    clients are never touched during construction, which is why placeholders
+def test_the_live_adapters_the_composition_root_registers_serve_all_four_exchanges() -> None:
+    """The real four, not stubs: what ``live_adapters_for`` builds when every
+    vault credential loads. Bybit, Binance, OKX and BingX each declare ``usdt-m``,
+    so this is the collision the (exchange, venue) key exists to survive -- and
+    the clients are never touched during construction, which is why placeholders
     suffice."""
     bybit = BybitFuturesExchangeAdapter(cast(BybitTradeClient, object()))
     binance = BinanceFuturesExchangeAdapter(cast(BinanceTradeClient, object()))
     okx = OkxFuturesExchangeAdapter(cast(OkxTradeClient, object()))
+    bingx = BingxFuturesExchangeAdapter(cast(BingxTradeClient, object()))
 
-    registry = VenueExchangeRegistry([bybit, binance, okx])
+    registry = VenueExchangeRegistry([bybit, binance, okx, bingx])
 
     assert registry.pools == frozenset(
-        {("bybit", "usdt-m"), ("binance", "usdt-m"), ("okx", "usdt-m")}
+        {("bybit", "usdt-m"), ("binance", "usdt-m"), ("okx", "usdt-m"), ("bingx", "usdt-m")}
     )
     assert registry.for_pool("bybit", "usdt-m") is bybit
     assert registry.for_pool("binance", "usdt-m") is binance
     assert registry.for_pool("okx", "usdt-m") is okx
+    assert registry.for_pool("bingx", "usdt-m") is bingx
     assert registry.is_live is True
 
 

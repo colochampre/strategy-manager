@@ -197,10 +197,24 @@ up-to-date `main`. Runners: backend `uv run pytest`, frontend `npm test`; strict
     - `PublicReconciledClosePrices` serves BingX only when given a BingX host, and
       `from_settings` gives none yet; `public_mark_prices` and `VenuePairCatalog.for_settings`
       do not list BingX either. BX.6.5 registers all three.
-  - [ ] BX.6.5 Registration and wiring in `main.py`: BingX becomes tradeable. It registers the
+  - [x] BX.6.5 Registration and wiring in `main.py`: BingX becomes tradeable. It registers the
     adapter (built per user from that user's vault key, on the job's exit stack), BingX in the
     reconciled exchanges, both readers, the simulated exchange with its fee rate, and the pair
-    catalogue source. It waits for BX.7.
+    catalogue source. It waited for BX.7.
+    - `BingxFuturesExchangeAdapter` joins the adapters checked against the brake at startup.
+      `live_adapters_for` builds it from the user's own vault key through the trade client.
+    - BingX is a reconciled exchange: a position reader (the lazy one per job, and the one
+      the reconciliation cycle opens) and a fill reader, both on the trade client and signed
+      with that user's key. A user without a key gets the degraded fill reader, as on the
+      other venues.
+    - BingX gets a simulated exchange whatever the pools, charging 0.0005, the rate seen on
+      both legs of BX.5 and BX.7. It prints at BingX's own mark (`public_mark_prices`),
+      which also prices open positions in the panel.
+    - `PublicReconciledClosePrices.from_settings` and `VenuePairCatalog.for_settings` serve
+      BingX on `bingx_base_url`. Every all-venue timeout now waits for BingX's as well.
+    - With the pair catalogue serving BingX and an adapter registered, a strategy can be
+      created on BingX once deployed: the panel already names BingX, draws its mark and lists
+      it as served (BX.3). Its pool still comes only from a saved key (decision 21).
 
   Decisions for BX.6 (from BX.1 and BX.5 unless marked otherwise):
   - **D1 Sizes are in the base coin at BingX too**, so no contract conversion: the quantity is

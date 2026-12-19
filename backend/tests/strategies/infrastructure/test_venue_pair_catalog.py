@@ -145,9 +145,37 @@ class TestOkxSource:
 
 
 class TestBingxSource:
-    """BingX's source (D10), built for BX.6.5 to register in ``for_settings``."""
+    """BingX's source (D10), registered in ``for_settings`` by BX.6.5."""
 
     BINGX_USDT = ("bingx", "usdt-m", "USDT")
+
+    async def test_for_settings_serves_bingx_usdt_m_from_its_configured_host(self) -> None:
+        asked: list[httpx.Request] = []
+
+        def handle(request: httpx.Request) -> httpx.Response:
+            asked.append(request)
+            return httpx.Response(200, json={"code": 0, "msg": "", "data": [self._row("STX-USDT")]})
+
+        settings = get_settings()
+        catalog = VenuePairCatalog.for_settings(settings, transport=httpx.MockTransport(handle))
+
+        pairs = await catalog.available_pairs(self.BINGX_USDT)
+
+        assert pairs == frozenset({market_key("STXUSDT.P")})
+        [request] = asked
+        assert (request.url.host, request.url.path) == (
+            httpx.URL(settings.bingx_base_url).host,
+            "/openApi/swap/v2/quote/contracts",
+        )
+
+    async def test_for_settings_does_not_serve_bingx_spot_or_coin_m(self) -> None:
+        catalog = VenuePairCatalog.for_settings(
+            get_settings(), transport=httpx.MockTransport(lambda request: httpx.Response(500))
+        )
+
+        for pool in (("bingx", "spot", "USDT"), ("bingx", "coin-m", "BTC")):
+            with pytest.raises(PairCatalogNotServed):
+                await catalog.available_pairs(pool)
 
     @staticmethod
     def _row(symbol: str, **overrides: Any) -> dict[str, Any]:

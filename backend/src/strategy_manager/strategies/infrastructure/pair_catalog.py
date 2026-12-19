@@ -12,7 +12,7 @@ is involved.
 **One entry per pool, never shared.** The cache key is the full
 ``(exchange, venue, settlement_currency)`` triple, so one pool's list can never
 answer for another, even on the same venue. The registry is keyed
-``(exchange, venue)``: Bybit, Binance and OKX all serve ``usdt-m``. A pool with no
+``(exchange, venue)``: Bybit, Binance, OKX and BingX all serve ``usdt-m``. A pool with no
 registry entry (every Pionex pool: no public unsigned transport exists for it)
 raises ``PairCatalogNotServed``. There is no fallback and no empty set, the
 same rule as ``VenueExchangeRegistry``.
@@ -53,6 +53,7 @@ from strategy_manager.shared.infrastructure.binance.public_catalogue import (
     BinancePublicCatalogue,
 )
 from strategy_manager.shared.infrastructure.binance.transport import BinancePublicTransport
+from strategy_manager.shared.infrastructure.bingx.errors import BingxApiError
 from strategy_manager.shared.infrastructure.bingx.http import bingx_http_client
 from strategy_manager.shared.infrastructure.bingx.public_catalogue import BingxPublicCatalogue
 from strategy_manager.shared.infrastructure.bingx.transport import BingxPublicTransport
@@ -152,6 +153,15 @@ class VenuePairCatalog:
                         monotonic,
                     ),
                     OkxApiError,
+                ),
+                ("bingx", "usdt-m"): CatalogueSource(
+                    BingxPairSource(
+                        settings.bingx_base_url,
+                        settings.bingx_timeout_seconds,
+                        transport,
+                        monotonic,
+                    ),
+                    BingxApiError,
                 ),
             },
             settings.pair_catalogue_ttl_seconds,
@@ -266,8 +276,7 @@ class OkxPairSource:
 class BingxPairSource:
     """One public BingX contracts read per call, same lifetime rule. Built on
     ``bingx_http_client`` (IPv4 only, explicit User-Agent, D12) and the keyless transport.
-    Not registered in ``for_settings`` yet: BX.6.5 does that, and that is what will show
-    BingX pairs to users."""
+    Registered in ``for_settings`` by BX.6.5, which is what shows BingX pairs to users."""
 
     def __init__(
         self,

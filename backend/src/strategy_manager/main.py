@@ -126,6 +126,9 @@ from strategy_manager.execution.application.watch_protective_stops import WatchP
 from strategy_manager.execution.infrastructure.binance_futures_exchange import (
     BinanceFuturesExchangeAdapter,
 )
+from strategy_manager.execution.infrastructure.bingx_futures_exchange import (
+    BingxFuturesExchangeAdapter,
+)
 from strategy_manager.execution.infrastructure.bybit_futures_exchange import (
     BybitFuturesExchangeAdapter,
 )
@@ -226,6 +229,12 @@ from strategy_manager.reconciliation.infrastructure.binance_venue_fill_reader im
 from strategy_manager.reconciliation.infrastructure.binance_venue_position_reader import (
     BinanceVenuePositionReader,
 )
+from strategy_manager.reconciliation.infrastructure.bingx_venue_fill_reader import (
+    BingxVenueFillReader,
+)
+from strategy_manager.reconciliation.infrastructure.bingx_venue_position_reader import (
+    BingxVenuePositionReader,
+)
 from strategy_manager.reconciliation.infrastructure.booking_proposal_repository import (
     SqlAlchemyBookingProposalRepository,
 )
@@ -313,6 +322,9 @@ from strategy_manager.shared.infrastructure.binance.signer import BinanceCredent
 from strategy_manager.shared.infrastructure.bingx import EXCHANGE as BINGX_EXCHANGE
 from strategy_manager.shared.infrastructure.bingx.factory import (
     read_only_client as bingx_read_only_client,
+)
+from strategy_manager.shared.infrastructure.bingx.factory import (
+    trade_client as bingx_trade_client,
 )
 from strategy_manager.shared.infrastructure.bingx.signer import BingxCredentials
 from strategy_manager.shared.infrastructure.bybit import EXCHANGE as BYBIT_EXCHANGE
@@ -1219,7 +1231,7 @@ def _holds_pool(
 # Every exchange reconciliation reads: one position reader and one fill reader
 # each (``_user_position_readers``, ``_user_fill_readers``). An exchange missing
 # here is one whose positions nobody compares with the ledger.
-_RECONCILED_EXCHANGES = (BYBIT_EXCHANGE, BINANCE_EXCHANGE, OKX_EXCHANGE)
+_RECONCILED_EXCHANGES = (BYBIT_EXCHANGE, BINANCE_EXCHANGE, OKX_EXCHANGE, BINGX_EXCHANGE)
 
 
 def _reconciliation_markets_per_user(
@@ -1306,6 +1318,17 @@ async def _user_position_readers(
             okx_trade_client(settings, okx_credentials(credential))
         )
         readers.append(OkxVenuePositionReader(okx))
+    if BINGX_EXCHANGE in exchanges:
+        credential = await vault.load(user_id, BINGX_EXCHANGE)
+        # As OKX's: the reader needs the trade client's position and instrument
+        # reads, and never sends an order.
+        bingx = await clients.enter_async_context(
+            bingx_trade_client(
+                settings,
+                BingxCredentials(api_key=credential.api_key, api_secret=credential.api_secret),
+            )
+        )
+        readers.append(BingxVenuePositionReader(bingx))
     return readers
 
 
@@ -1348,6 +1371,7 @@ def _degraded_fill_readers(exchanges: Sequence[str]) -> list[VenueFillReaderPort
         BYBIT_EXCHANGE: BybitVenueFillReader.venues,
         BINANCE_EXCHANGE: BinanceVenueFillReader.venues,
         OKX_EXCHANGE: OkxVenueFillReader.venues,
+        BINGX_EXCHANGE: BingxVenueFillReader.venues,
     }
     return [_DegradedVenueFillReader(exchange, venues[exchange]) for exchange in exchanges]
 
@@ -1407,6 +1431,17 @@ async def _user_fill_readers(
                 okx, max_pages=settings.reconciliation_booking_prepare_max_pages
             )
         )
+    if BINGX_EXCHANGE in keyed:
+        credential = await vault.load(user_id, BINGX_EXCHANGE)
+        bingx = await clients.enter_async_context(
+            bingx_trade_client(
+                settings,
+                BingxCredentials(api_key=credential.api_key, api_secret=credential.api_secret),
+            )
+        )
+        # One window read per call, which refuses an answer that may have been cut
+        # short rather than paging (BX.6.3), so it takes no page settings.
+        readers.append(BingxVenueFillReader(bingx))
     readers.extend(
         _degraded_fill_readers([e for e in _RECONCILED_EXCHANGES if e not in keyed])
     )
@@ -1491,10 +1526,10 @@ def build_worker_runner(
     # class because the live adapter cannot exist yet — it needs a decrypted
     # credential and an open socket, and neither belongs to startup.
     #
-    # Bybit, Binance and OKX, not Pionex. Each is a venue that can actually
-    # execute: all three place futures orders over their API, each against its
-    # own account, and the registry keyed by (exchange, venue) is what keeps
-    # one exchange's signal from reaching another's wallet.
+    # Bybit, Binance, OKX and BingX, not Pionex. Each is a venue that can
+    # actually execute: all four place futures orders over their API, each
+    # against its own account, and the registry keyed by (exchange, venue) is
+    # what keeps one exchange's signal from reaching another's wallet.
     #
     # The Pionex adapters are complete, tested and correct, and they are
     # deliberately NOT registered: Pionex does not offer futures order placement
@@ -1506,6 +1541,7 @@ def build_worker_runner(
         BybitFuturesExchangeAdapter,
         BinanceFuturesExchangeAdapter,
         OkxFuturesExchangeAdapter,
+        BingxFuturesExchangeAdapter,
     )
     for adapter in registered:
         assert_dry_run_safe(dry_run=settings.dry_run, exchange=adapter)
@@ -1535,20 +1571,20 @@ def build_worker_runner(
             mark_prices=mark_prices[exchange],
         )
 
-    # BYBIT_EXCHANGE, BINANCE_EXCHANGE and OKX_EXCHANGE are unconditional, on
-    # top of whatever else the startup pool list names (e.g. Pionex's spot
-    # pools): decision 21 auto-enables a futures pool for any of them the
-    # moment a key is saved, at ANY point while the worker is already running,
-    # so a deployment that started with none configured still needs a DRY_RUN
-    # adapter ready for it (binding requirement 6) -- the live path already
-    # has this for free, since ``registered`` above is the fixed
-    # ``(Bybit..., Binance..., Okx...FuturesExchangeAdapter)`` tuple
+    # BYBIT_EXCHANGE, BINANCE_EXCHANGE, OKX_EXCHANGE and BINGX_EXCHANGE are
+    # unconditional, on top of whatever else the startup pool list names (e.g.
+    # Pionex's spot pools): decision 21 auto-enables a futures pool for any of
+    # them the moment a key is saved, at ANY point while the worker is already
+    # running, so a deployment that started with none configured still needs a
+    # DRY_RUN adapter ready for it (binding requirement 6) -- the live path
+    # already has this for free, since ``registered`` above is the fixed
+    # ``(Bybit..., Binance..., Okx..., Bingx...FuturesExchangeAdapter)`` tuple
     # regardless of ``pools``.
     #
     # Decision 45: a simulated exchange exists only for an exchange that has a
     # simulated taker fee rate, and its rate is read BY KEY from the table --
     # never with a default, because a default of zero would charge nothing
-    # without anyone deciding to. Bybit, Binance and OKX each have one.
+    # without anyone deciding to. Bybit, Binance, OKX and BingX each have one.
     #
     # They exist whatever the brake: a user in simulation trades on them with the
     # brake off (AD7). These instances are never traded on. They say what the
@@ -1558,7 +1594,7 @@ def build_worker_runner(
         exchange: simulated_exchange(exchange, None)
         for exchange in sorted(
             {pool.exchange.value for pool in pools}
-            | {BYBIT_EXCHANGE, BINANCE_EXCHANGE, OKX_EXCHANGE}
+            | {BYBIT_EXCHANGE, BINANCE_EXCHANGE, OKX_EXCHANGE, BINGX_EXCHANGE}
         )
         if exchange in SIMULATED_TAKER_FEE_RATES
     }
@@ -1836,6 +1872,16 @@ def build_worker_runner(
                 )
                 adapters.append(OkxFuturesExchangeAdapter(okx_futures))
 
+            bingx = await _vault_credential(vault, user_id, BINGX_EXCHANGE)
+            if bingx is not None:
+                bingx_futures = await clients.enter_async_context(
+                    bingx_trade_client(
+                        settings,
+                        BingxCredentials(api_key=bingx.api_key, api_secret=bingx.api_secret),
+                    )
+                )
+                adapters.append(BingxFuturesExchangeAdapter(bingx_futures))
+
             yield adapters
 
     exchanges_by_mode = ExchangesByMode(live=live_adapters_for, simulated=simulated_venues)
@@ -2052,6 +2098,18 @@ def build_worker_runner(
                 )
                 return OkxVenuePositionReader(okx)
 
+            async def bingx_position_reader() -> VenuePositionReaderPort:
+                credential = await vault.load(owner, BINGX_EXCHANGE)
+                bingx = await clients.enter_async_context(
+                    bingx_trade_client(
+                        settings,
+                        BingxCredentials(
+                            api_key=credential.api_key, api_secret=credential.api_secret
+                        ),
+                    )
+                )
+                return BingxVenuePositionReader(bingx)
+
             readers: list[VenuePositionReaderPort] = []
             if (
                 _holds_pool(pool_set.by_key, owner, BYBIT_EXCHANGE)
@@ -2078,6 +2136,15 @@ def build_worker_runner(
                 readers.append(
                     LazyVenuePositionReader(
                         OKX_EXCHANGE, frozenset({"usdt-m"}), okx_position_reader
+                    )
+                )
+            if (
+                _holds_pool(pool_set.by_key, owner, BINGX_EXCHANGE)
+                and (owner, BINGX_EXCHANGE) in active
+            ):
+                readers.append(
+                    LazyVenuePositionReader(
+                        BINGX_EXCHANGE, frozenset({"usdt-m"}), bingx_position_reader
                     )
                 )
             yield VenuePositionReaderRegistry(readers)
@@ -2873,6 +2940,7 @@ def create_app() -> FastAPI:
             settings.bybit_timeout_seconds,
             settings.binance_timeout_seconds,
             settings.okx_timeout_seconds,
+            settings.bingx_timeout_seconds,
         ),
     )
 

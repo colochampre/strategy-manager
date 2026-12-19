@@ -31,6 +31,10 @@ SIMULATED_TAKER_FEE_RATES = MappingProxyType(
         # charged on both legs of the real round trip (OKX.6). It enters the
         # table together with its simulated exchange (OKX.3b.6, D14).
         Exchange.OKX.value: Decimal("0.0005"),
+        # Charged on both legs of BingX's live runs (BX.5 and BX.7's fired stop):
+        # 0.05% of notional, in USDT. It enters the table with its simulated
+        # exchange (BX.6.5).
+        Exchange.BINGX.value: Decimal("0.0005"),
     }
 )
 
